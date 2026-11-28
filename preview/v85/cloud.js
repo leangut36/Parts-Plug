@@ -524,7 +524,7 @@ async function ordersPage() {
   content.append(target);
   try {
     const orders = unwrap(await db.from('marketplace_orders')
-      .select('id,buyer_id,seller_id,item_title,item_subtotal_cents,status,order_shipments(carrier,tracking_number)')
+      .select('id,buyer_id,seller_id,item_title,item_subtotal_cents,status,order_shipments(carrier,tracking_number),order_disputes(reason,details,status)')
       .order('created_at', { ascending: false }).limit(50));
     if (!target.isConnected || user?.id !== uid) return;
     if (!orders.length) line(target, 'No marketplace orders yet.');
@@ -587,6 +587,7 @@ async function ordersPage() {
         };
         card.append(form);
       }
+      addOrderDispute(card, order, uid, target);
       target.append(card);
     }
   } catch (error) {
@@ -594,6 +595,65 @@ async function ordersPage() {
     line(target, 'Orders could not load.');
     btn(target, 'Retry', ordersPage);
   }
+}
+const disputeReasons = {
+  item_not_received: 'Item hasn’t arrived',
+  not_as_described: 'Item differs from the listing',
+  other: 'Other order issue',
+};
+
+function addOrderDispute(card, order, uid, target) {
+  const dispute = order.order_disputes;
+  if (dispute) {
+    line(card, 'Order issue · ' + dispute.status.replaceAll('_', ' '));
+    line(card, disputeReasons[dispute.reason]);
+    line(card, dispute.details);
+    return;
+  }
+  if (order.status !== 'paid' || order.buyer_id !== uid) return;
+
+  const open = btn(card, 'Report an order issue', () => {
+    const form = document.createElement('form');
+    line(form, 'Describe the issue for the seller and PartsPlug support. Keep payment details private.');
+    const reason = document.createElement('select');
+    reason.setAttribute('aria-label', 'Reason for reporting an order issue');
+    for (const [value, label] of Object.entries(disputeReasons)) reason.add(new Option(label, value));
+    const details = document.createElement('textarea');
+    details.setAttribute('aria-label', 'Order issue details');
+    details.required = true;
+    details.maxLength = 2000;
+    const submit = document.createElement('button');
+    submit.textContent = 'Submit issue';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    form.append(reason, details, submit);
+    btn(form, 'Cancel', () => {
+      form.remove();
+      open.hidden = false;
+    });
+    form.append(status);
+    open.hidden = true;
+    open.after(form);
+    reason.focus();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (user?.id !== uid) return;
+      if (!details.value.trim()) {
+        status.textContent = 'Describe the issue before submitting.';
+        return;
+      }
+      submit.disabled = true;
+      try {
+        unwrap(await db.from('order_disputes').insert({
+          order_id: order.id, reason: reason.value, details: details.value.trim(),
+        }));
+        if (target.isConnected) await ordersPage();
+      } catch (error) {
+        status.textContent = error.code === '23505' ? 'An issue has already been submitted for this order.' : error.message;
+        submit.disabled = false;
+      }
+    };
+  });
 }
 btn(bar, 'Orders', ordersPage);
 })();
