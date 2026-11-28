@@ -375,7 +375,7 @@ if (uid && !demo) {
   content.append(actions, status);
 }
 if(uid&&uid!==user?.id&&!demo){const following=btn(head,'Follow seller',async()=>{if(!requireUser())return;following.disabled=true;try{const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());if(found)unwrap(await db.from('seller_follows').delete().eq('follower',user.id).eq('seller',uid));else unwrap(await db.from('seller_follows').insert({seller:uid}));following.textContent=found?'Follow seller':'Following'}finally{following.disabled=false}});if(user){const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());following.textContent=found?'Following':'Follow seller'}}if(uid&&uid===user?.id)btn(content,'Edit profile',()=>{const form=document.createElement('form');const nameInput=document.createElement('input'),specialty=document.createElement('input'),bio=document.createElement('textarea'),save=document.createElement('button'),status=document.createElement('p');nameInput.value=name;nameInput.required=true;nameInput.maxLength=40;nameInput.setAttribute('aria-label','Public display name');specialty.value=profile?.specialty||'';specialty.placeholder='Specialty (e.g. BMW performance)';specialty.maxLength=80;bio.value=profile?.bio||'';bio.placeholder='About your shop';bio.maxLength=500;save.textContent='Save profile';form.append(nameInput,specialty,bio,save,status);head.after(form);form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{unwrap(await db.from('seller_profiles').upsert({user_id:uid,display_name:nameInput.value.trim(),specialty:specialty.value.trim(),bio:bio.value.trim()}));await sellerProfile(uid)}catch(e){status.textContent=e.message;save.disabled=false}}});line(content,demo?'Sample inventory':rows.filter(p=>!p.sold).length+' available · '+rows.filter(p=>p.sold).length+' sold (up to 100 listings)');const tabs=document.createElement('div');tabs.className='seller-tabs';content.append(tabs);const grid=document.createElement('div');grid.className='grid seller-grid';content.append(grid);function draw(sold){grid.replaceChildren();for(const p of rows.filter(p=>!!p.sold===sold)){const a=document.createElement('article');a.className='card';const im=document.createElement('div');im.className='photo';im.innerHTML=photo(p);a.append(im);line(a,p.title);line(a,(p.sold?'SOLD · ':'')+'$'+Number(p.price).toFixed(2));btn(a,'View item',()=>{parts=[...parts.filter(x=>x.id!==p.id),p];view(p.id)});if(p.original_price&&!p.sold){const old=document.createElement('s');old.textContent='$'+Number(p.original_price).toFixed(2);a.append(old)}grid.append(a)}if(!grid.children.length)line(grid,'No listings here yet.')}btn(tabs,'Available',()=>draw(false));btn(tabs,'Sold',()=>draw(true));draw(false)}
-btn(header,'My profile',()=>{if(requireUser())return sellerProfile(user.id)}).classList.add('mobile-profile');window.openMobileProfile=()=>{show('Profile');const menu=document.createElement('div');menu.className='mobile-profile-menu';content.append(menu);btn(menu,user?'My seller profile':'Sign in / Register',()=>{if(requireUser())return sellerProfile(user.id)});btn(menu,'My garage',()=>{panel.hidden=true;product.hidden=true;openGarage()});btn(menu,'Offers',allOffers);btn(menu,'Recently viewed',()=>list('pp-recent','Recently viewed'));btn(menu,'Following',async()=>{if(!requireUser())return;show('Following');const target=document.createElement('div');content.append(target);const rows=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).limit(100));if(!target.isConnected)return;if(!rows.length)line(target,'Follow sellers to find their shops here.');for(const s of rows){const profile=unwrap(await db.from('seller_profiles').select('display_name').eq('user_id',s.seller).maybeSingle());if(target.isConnected)btn(target,profile?.display_name||'Seller '+s.seller.slice(0,8),()=>sellerProfile(s.seller))}});btn(menu,'For you',recommendations);btn(menu,'Community builds',communityBuilds);btn(menu,'Notifications',()=>{show('Notifications');btn(content,'Open messages',messages);line(content,'Message alerts appear while PartsPlug is open. Background push is not yet available.');btn(content,'Enable device notifications',async()=>{if(!('Notification' in window)){line(content,'This browser does not support device notifications.');return}const permission=await Notification.requestPermission();line(content,permission==='granted'?'Device notifications enabled while the site is running.':'Device notifications not enabled.')})});btn(menu,'Account',()=>$('accountButton').click());btn(menu,'Settings',()=>$('openSettings').click());btn(menu,'Install app',()=>$('appDownload').click())};window.openMobileHome=(search=false)=>{panel.hidden=true;product.hidden=true;marketMode('all');if(search){$('search').scrollIntoView({block:'center'});$('search').focus()}};
+btn(header,'My profile',()=>{if(requireUser())return sellerProfile(user.id)}).classList.add('mobile-profile');window.openMobileProfile=()=>{show('Profile');const menu=document.createElement('div');menu.className='mobile-profile-menu';content.append(menu);btn(menu,user?'My seller profile':'Sign in / Register',()=>{if(requireUser())return sellerProfile(user.id)});btn(menu,'My garage',()=>{panel.hidden=true;product.hidden=true;openGarage()});btn(menu,'Offers',allOffers);btn(menu,'Orders',ordersPage);btn(menu,'Recently viewed',()=>list('pp-recent','Recently viewed'));btn(menu,'Following',async()=>{if(!requireUser())return;show('Following');const target=document.createElement('div');content.append(target);const rows=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).limit(100));if(!target.isConnected)return;if(!rows.length)line(target,'Follow sellers to find their shops here.');for(const s of rows){const profile=unwrap(await db.from('seller_profiles').select('display_name').eq('user_id',s.seller).maybeSingle());if(target.isConnected)btn(target,profile?.display_name||'Seller '+s.seller.slice(0,8),()=>sellerProfile(s.seller))}});btn(menu,'For you',recommendations);btn(menu,'Community builds',communityBuilds);btn(menu,'Notifications',()=>{show('Notifications');btn(content,'Open messages',messages);line(content,'Message alerts appear while PartsPlug is open. Background push is not yet available.');btn(content,'Enable device notifications',async()=>{if(!('Notification' in window)){line(content,'This browser does not support device notifications.');return}const permission=await Notification.requestPermission();line(content,permission==='granted'?'Device notifications enabled while the site is running.':'Device notifications not enabled.')})});btn(menu,'Account',()=>$('accountButton').click());btn(menu,'Settings',()=>$('openSettings').click());btn(menu,'Install app',()=>$('appDownload').click())};window.openMobileHome=(search=false)=>{panel.hidden=true;product.hidden=true;marketMode('all');if(search){$('search').scrollIntoView({block:'center'});$('search').focus()}};
 const soldPhoto=photo;photo=p=>soldPhoto(p)+(p.sold?'<span style="position:absolute;top:8px;left:8px;background:#111;color:white;padding:5px 9px;font-weight:bold">SOLD</span>':'');
 
 function saleEditor(parent,p){const form=document.createElement('form');form.className='sale-editor';const label=document.createElement('label');label.textContent='Sale price ($)';const input=document.createElement('input');input.type='number';input.min='0.01';input.step='0.01';input.required=true;input.max=(Number(p.original_price||p.price)-.01).toFixed(2);input.value=p.original_price?p.price:'';label.append(input);const submit=document.createElement('button');submit.textContent=p.original_price?'Update sale':'Put on sale';const note=document.createElement('small');form.append(label,submit,note);parent.append(form);async function change(price,original_price){unwrap(await db.from('listings').update({price,original_price}).eq('id',p.id).eq('user_id',user.id).eq('sold',false).select('id').single());cache.clear();await view(p.id)}form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{await change(Number(input.value),Number(p.original_price||p.price))}catch(e){note.textContent=e.message}finally{submit.disabled=false}};if(p.original_price)btn(form,'End sale',()=>change(Number(p.original_price),null))}
@@ -509,4 +509,91 @@ const linkedSeller = new URLSearchParams(location.search).get('seller');
 if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(linkedSeller || '')) {
   sellerProfile(linkedSeller.toLowerCase()).catch(error => line(content, error.message));
 }
+const trackingSites = {
+  USPS: 'https://tools.usps.com/go/TrackConfirmAction?tLabels=',
+  UPS: 'https://www.ups.com/track?tracknum=',
+  FedEx: 'https://www.fedex.com/fedextrack/?trknbr=',
+  DHL: 'https://www.dhl.com/us-en/home/tracking.html?tracking-id=',
+};
+
+async function ordersPage() {
+  if (!requireUser()) return;
+  const uid = user.id;
+  show('Orders');
+  const target = document.createElement('div');
+  content.append(target);
+  try {
+    const orders = unwrap(await db.from('marketplace_orders')
+      .select('id,buyer_id,seller_id,item_title,item_subtotal_cents,status,order_shipments(carrier,tracking_number)')
+      .order('created_at', { ascending: false }).limit(50));
+    if (!target.isConnected || user?.id !== uid) return;
+    if (!orders.length) line(target, 'No marketplace orders yet.');
+    for (const order of orders) {
+      const seller = order.seller_id === uid;
+      const shipment = order.order_shipments;
+      const card = document.createElement('article');
+      const title = document.createElement('h3');
+      title.textContent = order.item_title;
+      card.append(title);
+      line(card, (seller ? 'Sale' : 'Purchase') + ' · $' + (order.item_subtotal_cents / 100).toFixed(2));
+      if (order.status === 'refunded') line(card, 'Refunded');
+      if (shipment && Object.hasOwn(trackingSites, shipment.carrier)) {
+        const link = document.createElement('a');
+        link.href = trackingSites[shipment.carrier] + encodeURIComponent(shipment.tracking_number);
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Track on ' + shipment.carrier;
+        card.append(link);
+      } else {
+        line(card, 'Tracking pending');
+      }
+      if (seller && order.status === 'paid') {
+        const form = document.createElement('form');
+        const carrier = document.createElement('select');
+        carrier.setAttribute('aria-label', 'Shipping carrier');
+        for (const name of Object.keys(trackingSites)) carrier.add(new Option(name, name));
+        carrier.value = shipment?.carrier || 'USPS';
+        const number = document.createElement('input');
+        number.setAttribute('aria-label', 'Tracking number');
+        number.placeholder = 'Tracking number';
+        number.maxLength = 60;
+        number.required = true;
+        number.value = shipment?.tracking_number || '';
+        const submit = document.createElement('button');
+        submit.textContent = shipment ? 'Update tracking' : 'Save tracking';
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        form.append(carrier, number, submit, status);
+        form.onsubmit = async event => {
+          event.preventDefault();
+          if (user?.id !== uid) return;
+          const tracking_number = number.value.toUpperCase().replace(/[\s-]/g, '');
+          if (!/^[A-Z0-9]{8,40}$/.test(tracking_number)) {
+            status.textContent = 'Enter a valid tracking number.';
+            return;
+          }
+          submit.disabled = true;
+          const values = { carrier: carrier.value, tracking_number };
+          try {
+            const shipments = db.from('order_shipments');
+            const query = shipment ? shipments.update(values).eq('order_id', order.id)
+              : shipments.insert({ order_id: order.id, ...values });
+            unwrap(await query.select('order_id').single());
+            if (target.isConnected) await ordersPage();
+          } catch (error) {
+            status.textContent = error.message;
+            submit.disabled = false;
+          }
+        };
+        card.append(form);
+      }
+      target.append(card);
+    }
+  } catch (error) {
+    if (!target.isConnected) return;
+    line(target, 'Orders could not load.');
+    btn(target, 'Retry', ordersPage);
+  }
+}
+btn(bar, 'Orders', ordersPage);
 })();
