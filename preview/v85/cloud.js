@@ -366,7 +366,108 @@ const salePhoto=photo;photo=p=>salePhoto(p)+(p.original_price&&!p.sold?'<span cl
 function sponsoredPreview(){show('Sponsored listings');line(content,'Featured demo listings · no paid placements');const grid=document.createElement('div');grid.className='grid seller-grid';content.append(grid);for(const p of samples.filter((p,i)=>i%3===0).slice(0,8)){const a=document.createElement('article');const im=document.createElement('div');im.className='photo';im.innerHTML=photo(p);a.append(im);const tag=document.createElement('small');tag.className='sponsor-label';tag.textContent='Sponsored · Demo';a.append(tag);line(a,p.title);line(a,'$'+Number(p.price).toFixed(2));btn(a,'View item',()=>{if(!parts.some(x=>x.id===p.id))parts.push(p);view(p.id)});grid.append(a)}}
 const featured=document.createElement('section');featured.className='featured-strip';const ft=document.createElement('strong');ft.textContent='Sponsored listings';featured.append(ft);const sub=document.createElement('small');sub.textContent='Demo placements';featured.append(sub);btn(featured,'View featured parts',sponsoredPreview);
 const priorViewSponsored=view;view=async id=>{await priorViewSponsored(id);const p=parts.find(x=>x.id===id);if(!p||p.demo||p.sold||p.user_id!==user?.id)return;const area=document.createElement('section');area.className='sale-editor';line(area,'Promote your listing');line(area,'Preview sponsored placement. Paid promotion is not active.');btn(area,'Preview promotion',()=>{show('Promotion preview');line(content,p.title);line(content,'Sponsored placement preview · no charge');btn(content,'Back to listing',()=>view(id))});document.getElementById('productPage').append(area)};
-const galleryView=view;let gallerySeq=0;view=async id=>{const seq=++gallerySeq;await galleryView(id);if(seq!==gallerySeq||product.hidden)return;const p=parts.find(x=>x.id===id);if(!p||p.demo)return;const result=await db.from('listings').select('photo_path,extra_photos').eq('id',id).maybeSingle();if(result.error||!result.data||seq!==gallerySeq||product.hidden)return;const paths=[result.data.photo_path,...result.data.extra_photos].filter(Boolean);if(paths.length<2)return;const target=product.querySelector('.product-photo');if(!target)return;const strip=document.createElement('div');strip.className='photo-strip';strip.setAttribute('aria-label','Listing photos');for(const [i,path] of paths.entries()){const img=document.createElement('img');img.src=db.storage.from('listing-photos').getPublicUrl(path).data.publicUrl;img.alt='Part photo '+(i+1);img.loading=i?'lazy':'eager';strip.append(img)}const controls=document.createElement('div');controls.className='photo-controls';paths.forEach((_,i)=>btn(controls,String(i+1),()=>strip.scrollTo({left:i*strip.clientWidth,behavior:'smooth'})));target.replaceChildren(strip,controls)};async function communityBuilds(){show('Community builds');const target=document.createElement('div');content.append(target);btn(target,'Publish a build',()=>{if(!requireUser())return;const form=document.createElement('form');const title=document.createElement('input'),vehicle=document.createElement('input'),description=document.createElement('textarea'),submit=document.createElement('button'),status=document.createElement('p');title.placeholder='Build name';title.maxLength=60;title.required=true;vehicle.placeholder='Year, make and model';vehicle.maxLength=120;vehicle.required=true;description.placeholder='Describe your modifications';description.maxLength=1500;submit.textContent='Publish publicly';line(form,'Only the text entered here will be public. Do not include your VIN, address or plate number.');form.append(title,vehicle,description,submit,status);target.prepend(form);form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{unwrap(await db.from('community_builds').insert({title:title.value.trim(),vehicle:vehicle.value.trim(),description:description.value.trim()}));await communityBuilds()}catch(e){status.textContent=e.message;submit.disabled=false}}});const rows=unwrap(await db.from('community_builds').select('*').order('created_at',{ascending:false}).limit(50));if(!target.isConnected)return;if(!rows.length)line(target,'Be the first to share your build.');for(const b of rows){const card=document.createElement('article');card.className='community-build';const title=document.createElement('h3');title.textContent=b.title;card.append(title);line(card,b.vehicle);line(card,b.description);btn(card,'View creator',()=>sellerProfile(b.owner));if(user?.id===b.owner)btn(card,'Remove build',async()=>{if(!confirm('Remove this public build?'))return;unwrap(await db.from('community_builds').delete().eq('id',b.id).eq('owner',user.id));await communityBuilds()});target.append(card)}}btn(bar,'Community',communityBuilds);const reportView=view;view=async id=>{await reportView(id);const p=parts.find(x=>x.id===id);if(!p||p.demo||p.user_id===user?.id||product.hidden)return;const area=document.createElement('section');btn(area,'Report listing',()=>{if(!requireUser())return;const form=document.createElement('form');const reason=document.createElement('select');reason.setAttribute('aria-label','Report reason');for(const r of ['suspected scam','prohibited item','misleading listing','other'])reason.add(new Option(r,r));const details=document.createElement('textarea');details.maxLength=1000;details.placeholder='Optional details';const submit=document.createElement('button');submit.textContent='Submit report';const status=document.createElement('p');form.append(reason,details,submit,status);area.replaceChildren(form);form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{unwrap(await db.from('listing_reports').insert({listing_id:id,reason:reason.value,details:details.value.trim()}));area.textContent='Report submitted. It is not an automatic removal.'}catch(e){status.textContent=e.message;submit.disabled=false}}});product.append(area)};$('modelFilter')?.addEventListener('change',()=>page(true));$('brand').addEventListener('change',()=>page(true));$('category').addEventListener('change',()=>page(true));window.refreshMarketplace=async()=>{cache.clear();clearTimeout(timer);return await page(true)};window.loadNextMarketplace=()=>page();
+const galleryView=view;let gallerySeq=0;view=async id=>{const seq=++gallerySeq;await galleryView(id);if(seq!==gallerySeq||product.hidden)return;const p=parts.find(x=>x.id===id);if(!p||p.demo)return;const result=await db.from('listings').select('photo_path,extra_photos').eq('id',id).maybeSingle();if(result.error||!result.data||seq!==gallerySeq||product.hidden)return;const paths=[result.data.photo_path,...result.data.extra_photos].filter(Boolean);if(paths.length<2)return;const target=product.querySelector('.product-photo');if(!target)return;const strip=document.createElement('div');strip.className='photo-strip';strip.setAttribute('aria-label','Listing photos');for(const [i,path] of paths.entries()){const img=document.createElement('img');img.src=db.storage.from('listing-photos').getPublicUrl(path).data.publicUrl;img.alt='Part photo '+(i+1);img.loading=i?'lazy':'eager';strip.append(img)}const controls=document.createElement('div');controls.className='photo-controls';paths.forEach((_,i)=>btn(controls,String(i+1),()=>strip.scrollTo({left:i*strip.clientWidth,behavior:'smooth'})));target.replaceChildren(strip,controls)};
+async function communityBuilds() {
+  show('Community builds');
+  const target = document.createElement('div');
+  content.append(target);
+
+  function publishForm() {
+    if (!requireUser()) return;
+    const form = document.createElement('form');
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    const fields = [
+      ['title', 'Build name', 'input', 60],
+      ['vehicle', 'Year, make and model', 'input', 120],
+      ['description', 'Describe your modifications', 'textarea', 1500],
+    ];
+    line(form, 'Only the text entered here will be public. Keep your VIN, address and plate number private.');
+    for (const [name, labelText, tag, max] of fields) {
+      const label = document.createElement('label');
+      const input = document.createElement(tag);
+      input.name = name;
+      input.required = name !== 'description';
+      input.maxLength = max;
+      label.append(labelText, input);
+      form.append(label);
+    }
+    const submit = document.createElement('button');
+    submit.textContent = 'Publish publicly';
+    form.append(submit);
+    btn(form, 'Cancel', () => {
+      form.remove();
+      publish.hidden = false;
+      publish.focus();
+    });
+    form.append(status);
+    publish.hidden = true;
+    publish.after(form);
+    form.elements.title.focus();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+      if (!values.title || !values.vehicle) {
+        status.textContent = 'Enter a build name and vehicle.';
+        return;
+      }
+      submit.disabled = true;
+      try {
+        unwrap(await db.from('community_builds').insert(values));
+        if (target.isConnected) await communityBuilds();
+      } catch (error) {
+        status.textContent = error.message;
+        submit.disabled = false;
+      }
+    };
+  }
+
+  const publish = btn(target, 'Publish a build', publishForm);
+  const feed = document.createElement('section');
+  target.append(feed);
+  let rows;
+  try {
+    rows = unwrap(await db.from('community_builds')
+      .select('id,owner,title,vehicle,description').order('created_at', { ascending: false }).limit(50));
+  } catch {
+    if (!target.isConnected) return;
+    line(feed, 'Community builds could not load.');
+    btn(feed, 'Retry', communityBuilds);
+    return;
+  }
+  if (!target.isConnected) return;
+  if (!rows.length) line(feed, 'Be the first to share your build.');
+  for (const build of rows) {
+    const card = document.createElement('article');
+    card.className = 'community-build';
+    const title = document.createElement('h3');
+    title.textContent = build.title;
+    card.append(title);
+    line(card, build.vehicle);
+    if (build.description) line(card, build.description);
+    btn(card, 'View creator', () => sellerProfile(build.owner));
+    if (user?.id === build.owner) {
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      const remove = btn(card, 'Remove build', async () => {
+        if (!confirm('Remove this public build?')) return;
+        remove.disabled = true;
+        try {
+          const deleted = unwrap(await db.from('community_builds').delete()
+            .eq('id', build.id).eq('owner', build.owner).select('id').maybeSingle());
+          if (!deleted) throw new Error('This build could not be removed.');
+          if (target.isConnected) await communityBuilds();
+        } catch (error) {
+          status.textContent = error.message;
+          remove.disabled = false;
+        }
+      });
+      card.append(status);
+    }
+    feed.append(card);
+  }
+}
+btn(bar,'Community',communityBuilds);const reportView=view;view=async id=>{await reportView(id);const p=parts.find(x=>x.id===id);if(!p||p.demo||p.user_id===user?.id||product.hidden)return;const area=document.createElement('section');btn(area,'Report listing',()=>{if(!requireUser())return;const form=document.createElement('form');const reason=document.createElement('select');reason.setAttribute('aria-label','Report reason');for(const r of ['suspected scam','prohibited item','misleading listing','other'])reason.add(new Option(r,r));const details=document.createElement('textarea');details.maxLength=1000;details.placeholder='Optional details';const submit=document.createElement('button');submit.textContent='Submit report';const status=document.createElement('p');form.append(reason,details,submit,status);area.replaceChildren(form);form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{unwrap(await db.from('listing_reports').insert({listing_id:id,reason:reason.value,details:details.value.trim()}));area.textContent='Report submitted. It is not an automatic removal.'}catch(e){status.textContent=e.message;submit.disabled=false}}});product.append(area)};$('modelFilter')?.addEventListener('change',()=>page(true));$('brand').addEventListener('change',()=>page(true));$('category').addEventListener('change',()=>page(true));window.refreshMarketplace=async()=>{cache.clear();clearTimeout(timer);return await page(true)};window.loadNextMarketplace=()=>page();
 const editListingView = view;
 let editListingViewSequence = 0;
 view = async id => {
