@@ -233,7 +233,7 @@ function offerField(parent,label,submit,amountLabel='Your offer ($)'){const form
   saveButton.disabled=true;
   try{bookmarkIcon(saveButton,await toggleBookmark(p),true)}
   finally{saveButton.disabled=false}
-});saveButton.className='save-item-button';bookmarkIcon(saveButton,hasBookmark(id),true);$('market').hidden=true;$('garagePanel').hidden=true;panel.hidden=true;product.hidden=false;window.scrollTo(0,0);const s=snap(p);put('pp-recent',[s,...get('pp-recent').filter(x=>x.id!==id)].slice(0,30));const counts=get('pp-views'),old=counts.find(x=>x.id===id);put('pp-views',[{...s,count:(old?.count||0)+1},...counts.filter(x=>x.id!==id)].slice(0,100));if(!p.sold&&(p.demo||p.user_id!==user?.id)){const already=get('pp-cart').some(x=>x.id===id);const add=btn(body,already?'View cart':'Add to cart',()=>{if(!get('pp-cart').some(x=>x.id===id)){put('pp-cart',[...get('pp-cart'),s]);if(!get('pp-cart').some(x=>x.id===id))throw Error('Cart storage unavailable. Enable browser storage and try again.')}list('pp-cart','Shopping cart')});add.className='primary cart-add'}else if(!p.sold)line(body,'Your listing · use a demo item or another seller’s listing to test checkout.');if(!p.demo){const seller=btn(body,'View seller profile',()=>sellerProfile(p.user_id));seller.className='seller-link';db.from('seller_profiles').select('display_name').eq('user_id',p.user_id).maybeSingle().then(({data})=>{if(data)seller.textContent=data.display_name+' · View shop'});if(p.user_id===user?.id&&!p.sold)saleEditor(body,p);if(p.user_id===user?.id&&!p.sold)btn(body,'Mark as sold',async()=>{if(!confirm('Mark this item as sold?'))return;unwrap(await db.from('listings').update({sold:true}).eq('id',id).eq('user_id',user.id).select('id').single());p.sold=true;cache.clear();await view(id)});if(p.sold){line(body,'This item is no longer available.');return}}else btn(body,'View demo seller',()=>sellerProfile(null,p));const negotiation=document.createElement('section');negotiation.className='negotiation-bar';body.append(negotiation);line(negotiation,'Make an offer');if(!p.demo)btn(negotiation,'View offers for this item',()=>inbox(id));line(negotiation,'Minimum $'+(Math.ceil(Number(p.price)*70)/100).toFixed(2)+' · Unlimited offers');if(p.demo){btn(negotiation,'Negotiate with demo seller',()=>demoChat(p));line(body,'Demo only — no seller contacted.');return;}if(p.user_id!==user?.id)offerField(negotiation,'Send offer',async amount=>{if(!requireUser())throw Error('Sign in to send an offer');unwrap(await db.from('offers').insert({listing_id:id,amount}))});const reviews=document.createElement('section');body.append(reviews);line(reviews,'Seller feedback · unverified, for this listing');try{const rows=unwrap(await db.from('seller_reviews').select('rating,body').eq('listing_id',id).limit(50));for(const r of rows)line(reviews,'★'.repeat(r.rating)+' · '+r.body);if(!rows.length)line(reviews,'No feedback yet.')}catch(e){line(reviews,'Feedback unavailable')}if(p.user_id!==user?.id)btn(reviews,'Write feedback',async()=>{if(!requireUser())return;const rating=Number(prompt('Rating (1–5)'));if(!Number.isInteger(rating)||rating<1||rating>5)return;const body=prompt('Your feedback');if(!body?.trim())return;unwrap(await db.from('seller_reviews').insert({listing_id:id,rating,body:body.trim()}));alert('Feedback posted');view(id)})};
+});saveButton.className='save-item-button';bookmarkIcon(saveButton,hasBookmark(id),true);$('market').hidden=true;$('garagePanel').hidden=true;panel.hidden=true;product.hidden=false;window.scrollTo(0,0);const s=snap(p);put('pp-recent',[s,...get('pp-recent').filter(x=>x.id!==id)].slice(0,30));const counts=get('pp-views'),old=counts.find(x=>x.id===id);put('pp-views',[{...s,count:(old?.count||0)+1},...counts.filter(x=>x.id!==id)].slice(0,100));if(!p.sold&&(p.demo||p.user_id!==user?.id)){const already=get('pp-cart').some(x=>x.id===id);const add=btn(body,already?'View cart':'Add to cart',()=>{if(!get('pp-cart').some(x=>x.id===id)){put('pp-cart',[...get('pp-cart'),s]);if(!get('pp-cart').some(x=>x.id===id))throw Error('Cart storage unavailable. Enable browser storage and try again.')}list('pp-cart','Shopping cart')});add.className='primary cart-add'}else if(!p.sold)line(body,'Your listing · use a demo item or another seller’s listing to test checkout.');if(!p.demo){const seller=btn(body,'View seller profile',()=>sellerProfile(p.user_id));seller.className='seller-link';db.from('seller_profiles').select('display_name').eq('user_id',p.user_id).maybeSingle().then(({data})=>{if(data)seller.textContent=data.display_name+' · View shop'});if(p.user_id===user?.id&&!p.sold)saleEditor(body,p);if(p.user_id===user?.id&&!p.sold)btn(body,'Mark as sold',async()=>{if(!confirm('Mark this item as sold?'))return;unwrap(await db.from('listings').update({sold:true}).eq('id',id).eq('user_id',user.id).select('id').single());p.sold=true;cache.clear();await view(id)});if(p.sold){line(body,'This item is no longer available.');return}}else btn(body,'View demo seller',()=>sellerProfile(null,p));const negotiation=document.createElement('section');negotiation.className='negotiation-bar';body.append(negotiation);line(negotiation,'Make an offer');if(!p.demo)btn(negotiation,'View offers for this item',()=>inbox(id));line(negotiation,'Minimum $'+(Math.ceil(Number(p.price)*70)/100).toFixed(2)+' · Unlimited offers');if(p.demo){btn(negotiation,'Negotiate with demo seller',()=>demoChat(p));line(body,'Demo only — no seller contacted.');return;}if(p.user_id!==user?.id)offerField(negotiation,'Send offer',async amount=>{if(!requireUser())throw Error('Sign in to send an offer');unwrap(await db.from('offers').insert({listing_id:id,amount}))});const reviews=document.createElement('section');body.append(reviews);line(reviews,'Seller feedback · unverified, for this listing');try{const rows=unwrap(await db.from('seller_reviews').select('rating,body').eq('listing_id',id).limit(50));for(const r of rows)line(reviews,'★'.repeat(r.rating)+' · '+r.body);if(!rows.length)line(reviews,'No feedback yet.')}catch(e){line(reviews,'Feedback unavailable')}};
 document.querySelectorAll('header button, nav button').forEach(b=>{if(/^(Browse|Explore|Saved|My garage|Garage)$/.test(b.textContent.trim()))b.addEventListener('click',()=>{product.hidden=true;panel.hidden=true})});
 let chatSeq=0;
 async function messages(){if(!requireUser())return;show('Messages');const seq=++chatSeq;const rows=unwrap(await db.from('listing_messages').select('listing_id,buyer,body,created_at,listings(title)').order('created_at',{ascending:false}).limit(200));if(seq!==chatSeq||panel.hidden)return;const seen=new Set();for(const m of rows){const key=m.listing_id+':'+m.buyer;if(seen.has(key))continue;seen.add(key);btn(content,(m.listings?.title||'Listing')+' · '+m.body.slice(0,60),()=>thread(m.listing_id,m.buyer,m.listings?.title||'Listing'))}if(!seen.size)line(content,'No messages yet. Open a listing to contact its seller.')}
@@ -373,6 +373,7 @@ if (uid && !demo) {
     }
   });
   content.append(actions, status);
+  void addVerifiedReviews(content, uid);
 }
 if(uid&&uid!==user?.id&&!demo){const following=btn(head,'Follow seller',async()=>{if(!requireUser())return;following.disabled=true;try{const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());if(found)unwrap(await db.from('seller_follows').delete().eq('follower',user.id).eq('seller',uid));else unwrap(await db.from('seller_follows').insert({seller:uid}));following.textContent=found?'Follow seller':'Following'}finally{following.disabled=false}});if(user){const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());following.textContent=found?'Following':'Follow seller'}}if(uid&&uid===user?.id)btn(content,'Edit profile',()=>{const form=document.createElement('form');const nameInput=document.createElement('input'),specialty=document.createElement('input'),bio=document.createElement('textarea'),save=document.createElement('button'),status=document.createElement('p');nameInput.value=name;nameInput.required=true;nameInput.maxLength=40;nameInput.setAttribute('aria-label','Public display name');specialty.value=profile?.specialty||'';specialty.placeholder='Specialty (e.g. BMW performance)';specialty.maxLength=80;bio.value=profile?.bio||'';bio.placeholder='About your shop';bio.maxLength=500;save.textContent='Save profile';form.append(nameInput,specialty,bio,save,status);head.after(form);form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{unwrap(await db.from('seller_profiles').upsert({user_id:uid,display_name:nameInput.value.trim(),specialty:specialty.value.trim(),bio:bio.value.trim()}));await sellerProfile(uid)}catch(e){status.textContent=e.message;save.disabled=false}}});line(content,demo?'Sample inventory':rows.filter(p=>!p.sold).length+' available · '+rows.filter(p=>p.sold).length+' sold (up to 100 listings)');const tabs=document.createElement('div');tabs.className='seller-tabs';content.append(tabs);const grid=document.createElement('div');grid.className='grid seller-grid';content.append(grid);function draw(sold){grid.replaceChildren();for(const p of rows.filter(p=>!!p.sold===sold)){const a=document.createElement('article');a.className='card';const im=document.createElement('div');im.className='photo';im.innerHTML=photo(p);a.append(im);line(a,p.title);line(a,(p.sold?'SOLD · ':'')+'$'+Number(p.price).toFixed(2));btn(a,'View item',()=>{parts=[...parts.filter(x=>x.id!==p.id),p];view(p.id)});if(p.original_price&&!p.sold){const old=document.createElement('s');old.textContent='$'+Number(p.original_price).toFixed(2);a.append(old)}grid.append(a)}if(!grid.children.length)line(grid,'No listings here yet.')}btn(tabs,'Available',()=>draw(false));btn(tabs,'Sold',()=>draw(true));draw(false)}
 btn(header,'My profile',()=>{if(requireUser())return sellerProfile(user.id)}).classList.add('mobile-profile');window.openMobileProfile=()=>{show('Profile');const menu=document.createElement('div');menu.className='mobile-profile-menu';content.append(menu);btn(menu,user?'My seller profile':'Sign in / Register',()=>{if(requireUser())return sellerProfile(user.id)});btn(menu,'My garage',()=>{panel.hidden=true;product.hidden=true;openGarage()});btn(menu,'Offers',allOffers);btn(menu,'Orders',ordersPage);btn(menu,'Recently viewed',()=>list('pp-recent','Recently viewed'));btn(menu,'Following',async()=>{if(!requireUser())return;show('Following');const target=document.createElement('div');content.append(target);const rows=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).limit(100));if(!target.isConnected)return;if(!rows.length)line(target,'Follow sellers to find their shops here.');for(const s of rows){const profile=unwrap(await db.from('seller_profiles').select('display_name').eq('user_id',s.seller).maybeSingle());if(target.isConnected)btn(target,profile?.display_name||'Seller '+s.seller.slice(0,8),()=>sellerProfile(s.seller))}});btn(menu,'For you',recommendations);btn(menu,'Community builds',communityBuilds);btn(menu,'Notifications',()=>{show('Notifications');btn(content,'Open messages',messages);line(content,'Message alerts appear while PartsPlug is open. Background push is not yet available.');btn(content,'Enable device notifications',async()=>{if(!('Notification' in window)){line(content,'This browser does not support device notifications.');return}const permission=await Notification.requestPermission();line(content,permission==='granted'?'Device notifications enabled while the site is running.':'Device notifications not enabled.')})});btn(menu,'Account',()=>$('accountButton').click());btn(menu,'Settings',()=>$('openSettings').click());btn(menu,'Install app',()=>$('appDownload').click())};window.openMobileHome=(search=false)=>{panel.hidden=true;product.hidden=true;marketMode('all');if(search){$('search').scrollIntoView({block:'center'});$('search').focus()}};
@@ -588,6 +589,7 @@ async function ordersPage() {
         card.append(form);
       }
       addOrderDispute(card, order, uid, target);
+      addOrderReview(card, order, uid);
       target.append(card);
     }
   } catch (error) {
@@ -651,6 +653,74 @@ function addOrderDispute(card, order, uid, target) {
       } catch (error) {
         status.textContent = error.code === '23505' ? 'An issue has already been submitted for this order.' : error.message;
         submit.disabled = false;
+      }
+    };
+  });
+}
+async function addVerifiedReviews(parent, uid) {
+  const section = document.createElement('section');
+  const title = document.createElement('h3');
+  title.textContent = 'Verified purchase reviews';
+  section.append(title);
+  parent.append(section);
+  try {
+    const reviews = unwrap(await db.from('verified_purchase_reviews').select('rating,body')
+      .eq('seller_id', uid).order('created_at', { ascending: false }).limit(20));
+    if (!section.isConnected) return;
+    for (const review of reviews) line(section, review.rating + '/5 · ' + review.body);
+    if (!reviews.length) line(section, 'No verified reviews yet.');
+  } catch {
+    if (section.isConnected) line(section, 'Reviews could not load.');
+  }
+}
+
+function addOrderReview(card, order, uid) {
+  if (order.buyer_id !== uid || order.status !== 'paid') return;
+  const open = btn(card, 'Review this purchase', () => {
+    const form = document.createElement('form');
+    const rating = document.createElement('select');
+    rating.setAttribute('aria-label', 'Rating');
+    for (const value of [5, 4, 3, 2, 1]) rating.add(new Option(value + ' out of 5', value));
+    const body = document.createElement('textarea');
+    body.setAttribute('aria-label', 'Public review');
+    body.placeholder = 'Share your experience with this purchase';
+    body.maxLength = 1000;
+    body.required = true;
+    const submit = document.createElement('button');
+    submit.textContent = 'Publish verified review';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    form.append(rating, body, submit);
+    btn(form, 'Cancel', () => {
+      form.remove();
+      open.hidden = false;
+    });
+    form.append(status);
+    open.hidden = true;
+    open.after(form);
+    rating.focus();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (user?.id !== uid) return;
+      if (!body.value.trim()) {
+        status.textContent = 'Write a review before publishing.';
+        return;
+      }
+      submit.disabled = true;
+      try {
+        unwrap(await db.from('verified_purchase_reviews').insert({
+          order_id: order.id, seller_id: order.seller_id, rating: Number(rating.value), body: body.value.trim(),
+        }));
+        form.replaceChildren(status);
+        status.textContent = 'Verified review published.';
+      } catch (error) {
+        if (error.code === '23505') {
+          form.replaceChildren(status);
+          status.textContent = 'You’ve already reviewed this purchase.';
+        } else {
+          status.textContent = error.message;
+          submit.disabled = false;
+        }
       }
     };
   });
