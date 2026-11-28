@@ -356,7 +356,25 @@ async function openCheckout(rows) {
   }
 }
 
-async function sellerProfile(uid,demo){show('Seller profile');const anchor=document.createElement('span');content.append(anchor);let rows,name,profile;if(demo){name='Demo seller';rows=samples.filter(x=>x.brand===demo.brand).slice(0,12)}else{profile=unwrap(await db.from('seller_profiles').select('display_name,bio,specialty').eq('user_id',uid).maybeSingle());name=profile?.display_name||'Seller '+uid.slice(0,8);rows=unwrap(await db.from('listings').select('*').eq('user_id',uid).order('sold').order('created_at',{ascending:false}).limit(100)).map(p=>({...p,photo:p.photo_path?db.storage.from('listing-photos').getPublicUrl(p.photo_path).data.publicUrl:''}))}if(!anchor.isConnected)return;anchor.remove();const head=document.createElement('div');head.className='seller-head';const avatar=document.createElement('span');avatar.className='seller-avatar';avatar.textContent=name.slice(0,1).toUpperCase();const h=document.createElement('h2');h.textContent=name;head.append(avatar,h);content.append(head);if(profile?.specialty)line(content,profile.specialty);if(profile?.bio)line(content,profile.bio);if(uid&&uid!==user?.id&&!demo){const following=btn(head,'Follow seller',async()=>{if(!requireUser())return;following.disabled=true;try{const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());if(found)unwrap(await db.from('seller_follows').delete().eq('follower',user.id).eq('seller',uid));else unwrap(await db.from('seller_follows').insert({seller:uid}));following.textContent=found?'Follow seller':'Following'}finally{following.disabled=false}});if(user){const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());following.textContent=found?'Following':'Follow seller'}}if(uid&&uid===user?.id)btn(content,'Edit profile',()=>{const form=document.createElement('form');const nameInput=document.createElement('input'),specialty=document.createElement('input'),bio=document.createElement('textarea'),save=document.createElement('button'),status=document.createElement('p');nameInput.value=name;nameInput.required=true;nameInput.maxLength=40;nameInput.setAttribute('aria-label','Public display name');specialty.value=profile?.specialty||'';specialty.placeholder='Specialty (e.g. BMW performance)';specialty.maxLength=80;bio.value=profile?.bio||'';bio.placeholder='About your shop';bio.maxLength=500;save.textContent='Save profile';form.append(nameInput,specialty,bio,save,status);head.after(form);form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{unwrap(await db.from('seller_profiles').upsert({user_id:uid,display_name:nameInput.value.trim(),specialty:specialty.value.trim(),bio:bio.value.trim()}));await sellerProfile(uid)}catch(e){status.textContent=e.message;save.disabled=false}}});line(content,demo?'Sample inventory':rows.filter(p=>!p.sold).length+' available · '+rows.filter(p=>p.sold).length+' sold (up to 100 listings)');const tabs=document.createElement('div');tabs.className='seller-tabs';content.append(tabs);const grid=document.createElement('div');grid.className='grid seller-grid';content.append(grid);function draw(sold){grid.replaceChildren();for(const p of rows.filter(p=>!!p.sold===sold)){const a=document.createElement('article');a.className='card';const im=document.createElement('div');im.className='photo';im.innerHTML=photo(p);a.append(im);line(a,p.title);line(a,(p.sold?'SOLD · ':'')+'$'+Number(p.price).toFixed(2));btn(a,'View item',()=>{parts=[...parts.filter(x=>x.id!==p.id),p];view(p.id)});if(p.original_price&&!p.sold){const old=document.createElement('s');old.textContent='$'+Number(p.original_price).toFixed(2);a.append(old)}grid.append(a)}if(!grid.children.length)line(grid,'No listings here yet.')}btn(tabs,'Available',()=>draw(false));btn(tabs,'Sold',()=>draw(true));draw(false)}
+async function sellerProfile(uid,demo){show('Seller profile');const anchor=document.createElement('span');content.append(anchor);let rows,name,profile;if(demo){name='Demo seller';rows=samples.filter(x=>x.brand===demo.brand).slice(0,12)}else{profile=unwrap(await db.from('seller_profiles').select('display_name,bio,specialty').eq('user_id',uid).maybeSingle());name=profile?.display_name||'Seller '+uid.slice(0,8);rows=unwrap(await db.from('listings').select('*').eq('user_id',uid).order('sold').order('created_at',{ascending:false}).limit(100)).map(p=>({...p,photo:p.photo_path?db.storage.from('listing-photos').getPublicUrl(p.photo_path).data.publicUrl:''}))}if(!anchor.isConnected)return;anchor.remove();const head=document.createElement('div');head.className='seller-head';const avatar=document.createElement('span');avatar.className='seller-avatar';avatar.textContent=name.slice(0,1).toUpperCase();const h=document.createElement('h2');h.textContent=name;head.append(avatar,h);content.append(head);if(profile?.specialty)line(content,profile.specialty);if(profile?.bio)line(content,profile.bio);
+if (uid && !demo) {
+  const actions = document.createElement('div');
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  btn(actions, 'View public builds', () => communityBuilds(uid, name));
+  btn(actions, 'Copy profile link', async () => {
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set('seller', uid);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      status.textContent = 'Profile link copied.';
+    } catch {
+      status.textContent = url.href;
+    }
+  });
+  content.append(actions, status);
+}
+if(uid&&uid!==user?.id&&!demo){const following=btn(head,'Follow seller',async()=>{if(!requireUser())return;following.disabled=true;try{const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());if(found)unwrap(await db.from('seller_follows').delete().eq('follower',user.id).eq('seller',uid));else unwrap(await db.from('seller_follows').insert({seller:uid}));following.textContent=found?'Follow seller':'Following'}finally{following.disabled=false}});if(user){const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());following.textContent=found?'Following':'Follow seller'}}if(uid&&uid===user?.id)btn(content,'Edit profile',()=>{const form=document.createElement('form');const nameInput=document.createElement('input'),specialty=document.createElement('input'),bio=document.createElement('textarea'),save=document.createElement('button'),status=document.createElement('p');nameInput.value=name;nameInput.required=true;nameInput.maxLength=40;nameInput.setAttribute('aria-label','Public display name');specialty.value=profile?.specialty||'';specialty.placeholder='Specialty (e.g. BMW performance)';specialty.maxLength=80;bio.value=profile?.bio||'';bio.placeholder='About your shop';bio.maxLength=500;save.textContent='Save profile';form.append(nameInput,specialty,bio,save,status);head.after(form);form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{unwrap(await db.from('seller_profiles').upsert({user_id:uid,display_name:nameInput.value.trim(),specialty:specialty.value.trim(),bio:bio.value.trim()}));await sellerProfile(uid)}catch(e){status.textContent=e.message;save.disabled=false}}});line(content,demo?'Sample inventory':rows.filter(p=>!p.sold).length+' available · '+rows.filter(p=>p.sold).length+' sold (up to 100 listings)');const tabs=document.createElement('div');tabs.className='seller-tabs';content.append(tabs);const grid=document.createElement('div');grid.className='grid seller-grid';content.append(grid);function draw(sold){grid.replaceChildren();for(const p of rows.filter(p=>!!p.sold===sold)){const a=document.createElement('article');a.className='card';const im=document.createElement('div');im.className='photo';im.innerHTML=photo(p);a.append(im);line(a,p.title);line(a,(p.sold?'SOLD · ':'')+'$'+Number(p.price).toFixed(2));btn(a,'View item',()=>{parts=[...parts.filter(x=>x.id!==p.id),p];view(p.id)});if(p.original_price&&!p.sold){const old=document.createElement('s');old.textContent='$'+Number(p.original_price).toFixed(2);a.append(old)}grid.append(a)}if(!grid.children.length)line(grid,'No listings here yet.')}btn(tabs,'Available',()=>draw(false));btn(tabs,'Sold',()=>draw(true));draw(false)}
 btn(header,'My profile',()=>{if(requireUser())return sellerProfile(user.id)}).classList.add('mobile-profile');window.openMobileProfile=()=>{show('Profile');const menu=document.createElement('div');menu.className='mobile-profile-menu';content.append(menu);btn(menu,user?'My seller profile':'Sign in / Register',()=>{if(requireUser())return sellerProfile(user.id)});btn(menu,'My garage',()=>{panel.hidden=true;product.hidden=true;openGarage()});btn(menu,'Offers',allOffers);btn(menu,'Recently viewed',()=>list('pp-recent','Recently viewed'));btn(menu,'Following',async()=>{if(!requireUser())return;show('Following');const target=document.createElement('div');content.append(target);const rows=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).limit(100));if(!target.isConnected)return;if(!rows.length)line(target,'Follow sellers to find their shops here.');for(const s of rows){const profile=unwrap(await db.from('seller_profiles').select('display_name').eq('user_id',s.seller).maybeSingle());if(target.isConnected)btn(target,profile?.display_name||'Seller '+s.seller.slice(0,8),()=>sellerProfile(s.seller))}});btn(menu,'For you',recommendations);btn(menu,'Community builds',communityBuilds);btn(menu,'Notifications',()=>{show('Notifications');btn(content,'Open messages',messages);line(content,'Message alerts appear while PartsPlug is open. Background push is not yet available.');btn(content,'Enable device notifications',async()=>{if(!('Notification' in window)){line(content,'This browser does not support device notifications.');return}const permission=await Notification.requestPermission();line(content,permission==='granted'?'Device notifications enabled while the site is running.':'Device notifications not enabled.')})});btn(menu,'Account',()=>$('accountButton').click());btn(menu,'Settings',()=>$('openSettings').click());btn(menu,'Install app',()=>$('appDownload').click())};window.openMobileHome=(search=false)=>{panel.hidden=true;product.hidden=true;marketMode('all');if(search){$('search').scrollIntoView({block:'center'});$('search').focus()}};
 const soldPhoto=photo;photo=p=>soldPhoto(p)+(p.sold?'<span style="position:absolute;top:8px;left:8px;background:#111;color:white;padding:5px 9px;font-weight:bold">SOLD</span>':'');
 
@@ -367,8 +385,8 @@ function sponsoredPreview(){show('Sponsored listings');line(content,'Featured de
 const featured=document.createElement('section');featured.className='featured-strip';const ft=document.createElement('strong');ft.textContent='Sponsored listings';featured.append(ft);const sub=document.createElement('small');sub.textContent='Demo placements';featured.append(sub);btn(featured,'View featured parts',sponsoredPreview);
 const priorViewSponsored=view;view=async id=>{await priorViewSponsored(id);const p=parts.find(x=>x.id===id);if(!p||p.demo||p.sold||p.user_id!==user?.id)return;const area=document.createElement('section');area.className='sale-editor';line(area,'Promote your listing');line(area,'Preview sponsored placement. Paid promotion is not active.');btn(area,'Preview promotion',()=>{show('Promotion preview');line(content,p.title);line(content,'Sponsored placement preview · no charge');btn(content,'Back to listing',()=>view(id))});document.getElementById('productPage').append(area)};
 const galleryView=view;let gallerySeq=0;view=async id=>{const seq=++gallerySeq;await galleryView(id);if(seq!==gallerySeq||product.hidden)return;const p=parts.find(x=>x.id===id);if(!p||p.demo)return;const result=await db.from('listings').select('photo_path,extra_photos').eq('id',id).maybeSingle();if(result.error||!result.data||seq!==gallerySeq||product.hidden)return;const paths=[result.data.photo_path,...result.data.extra_photos].filter(Boolean);if(paths.length<2)return;const target=product.querySelector('.product-photo');if(!target)return;const strip=document.createElement('div');strip.className='photo-strip';strip.setAttribute('aria-label','Listing photos');for(const [i,path] of paths.entries()){const img=document.createElement('img');img.src=db.storage.from('listing-photos').getPublicUrl(path).data.publicUrl;img.alt='Part photo '+(i+1);img.loading=i?'lazy':'eager';strip.append(img)}const controls=document.createElement('div');controls.className='photo-controls';paths.forEach((_,i)=>btn(controls,String(i+1),()=>strip.scrollTo({left:i*strip.clientWidth,behavior:'smooth'})));target.replaceChildren(strip,controls)};
-async function communityBuilds() {
-  show('Community builds');
+async function communityBuilds(owner, name) {
+  show(owner ? 'Builds by ' + name : 'Community builds');
   const target = document.createElement('div');
   content.append(target);
 
@@ -414,7 +432,7 @@ async function communityBuilds() {
       submit.disabled = true;
       try {
         unwrap(await db.from('community_builds').insert(values));
-        if (target.isConnected) await communityBuilds();
+        if (target.isConnected) await communityBuilds(owner, name);
       } catch (error) {
         status.textContent = error.message;
         submit.disabled = false;
@@ -422,21 +440,23 @@ async function communityBuilds() {
     };
   }
 
-  const publish = btn(target, 'Publish a build', publishForm);
+  const publish = owner ? null : btn(target, 'Publish a build', publishForm);
+  if (owner) btn(target, 'All community builds', () => communityBuilds());
   const feed = document.createElement('section');
   target.append(feed);
   let rows;
   try {
-    rows = unwrap(await db.from('community_builds')
-      .select('id,owner,title,vehicle,description').order('created_at', { ascending: false }).limit(50));
+    let query = db.from('community_builds').select('id,owner,title,vehicle,description');
+    if (owner) query = query.eq('owner', owner);
+    rows = unwrap(await query.order('created_at', { ascending: false }).limit(50));
   } catch {
     if (!target.isConnected) return;
     line(feed, 'Community builds could not load.');
-    btn(feed, 'Retry', communityBuilds);
+    btn(feed, 'Retry', () => communityBuilds(owner, name));
     return;
   }
   if (!target.isConnected) return;
-  if (!rows.length) line(feed, 'Be the first to share your build.');
+  if (!rows.length) line(feed, owner ? 'No public builds yet.' : 'Be the first to share your build.');
   for (const build of rows) {
     const card = document.createElement('article');
     card.className = 'community-build';
@@ -456,7 +476,7 @@ async function communityBuilds() {
           const deleted = unwrap(await db.from('community_builds').delete()
             .eq('id', build.id).eq('owner', build.owner).select('id').maybeSingle());
           if (!deleted) throw new Error('This build could not be removed.');
-          if (target.isConnected) await communityBuilds();
+          if (target.isConnected) await communityBuilds(owner, name);
         } catch (error) {
           status.textContent = error.message;
           remove.disabled = false;
@@ -484,4 +504,9 @@ view = async id => {
   edit.dataset.editListing = id;
 };
 
+
+const linkedSeller = new URLSearchParams(location.search).get('seller');
+if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(linkedSeller || '')) {
+  sellerProfile(linkedSeller.toLowerCase()).catch(error => line(content, error.message));
+}
 })();
