@@ -32,7 +32,9 @@ function demoChat(p){show('Demo seller · '+p.title);const history=document.crea
 async function deals(){show('Deals');const grid=document.createElement('div');grid.className='grid deals-grid';content.append(grid);const result=await db.from('listings').select('*').eq('sold',false).not('original_price','is',null).order('created_at',{ascending:false}).limit(100);if(!grid.isConnected)return;if(result.error){line(grid,'Unable to load deals. Please try again.');return}if(!result.data.length){line(grid,'No deals yet. Check back when sellers put parts on sale.');return}for(const row of result.data){const p={...row,photo:row.photo_path?db.storage.from('listing-photos').getPublicUrl(row.photo_path).data.publicUrl:''};const item=document.createElement('article');item.className='deal-card';const im=document.createElement('div');im.className='photo deal-photo';im.innerHTML=photo(p);item.append(im);line(item,p.title);const prices=document.createElement('div');prices.className='deal-prices';const now=document.createElement('strong');now.textContent='$'+Number(p.price).toFixed(2);const was=document.createElement('s');was.textContent='$'+Number(p.original_price).toFixed(2);prices.append(now,was);item.append(prices);btn(item,'View part',()=>{parts=[...parts.filter(x=>x.id!==p.id),p];view(p.id)});grid.append(item)}}
 btn(header,'Deals',deals).classList.add('mobile-secondary');btn(bar,'Deals',deals);
 
-async function checkoutPreview(rows){show('Checkout');rows=rows.map(p=>({...p}));for(const p of rows.filter(x=>!x.demo)){const current=unwrap(await db.from('listings').select('sold,price').eq('id',p.id).maybeSingle());if(!current||current.sold){line(content,p.title+' is no longer available.');btn(content,'Back to cart',()=>list('pp-cart','Shopping cart'));return}p.price=current.price}const total=rows.reduce((a,p)=>a+Number(p.price),0);const layout=document.createElement('div');layout.className='cart-layout';content.append(layout);const pay=document.createElement('section');pay.className='payment-panel';layout.append(pay);line(pay,'Payment method');line(pay,'Demo checkout — no real payment. Do not enter card information.');const methods=document.createElement('div');methods.className='payment-methods';pay.append(methods);const fields=document.createElement('div');pay.append(fields);let selected='Card';const choices=[];function select(method){selected=method;choices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.method===method)));fields.replaceChildren();if(method==='Card'){for(const [label,value] of [['Card number','4242 4242 4242 4242'],['Expiration','12 / 30'],['Security code','123']]){const l=document.createElement('label');l.textContent=label;const input=document.createElement('input');input.value=value;input.readOnly=true;input.setAttribute('aria-label',label+' — sample only');l.append(input);fields.append(l)}line(fields,'Visa · Mastercard · Discover — sample card only')}else line(fields,method+' wallet simulation. No wallet will be opened.');}for(const method of ['Card','Apple Pay','Google Pay']){const b=btn(methods,method,()=>select(method));b.dataset.method=method;choices.push(b)}select('Card');const summary=document.createElement('aside');summary.className='cart-summary';layout.append(summary);line(summary,'Order summary');for(const p of rows)line(summary,p.title+' · $'+Number(p.price).toFixed(2));line(summary,'Subtotal: $'+total.toFixed(2));line(summary,'Shipping and taxes not calculated');btn(summary,'Pay $'+total.toFixed(2)+' · Demo',()=>{show('Demo payment successful');line(content,'Payment method: '+selected);line(content,'Simulated total: $'+total.toFixed(2));line(content,'No money was charged, no order was created, and no real listing was sold.');if(rows.every(p=>p.demo))put('pp-cart',get('pp-cart').filter(p=>!rows.some(x=>x.id===p.id)));btn(content,'Continue shopping',()=>panel.close())}).classList.add('primary');btn(summary,'Back to cart',()=>list('pp-cart','Shopping cart'))}
+async function checkoutPreview(rows){
+  if (marketplaceSandboxCheckout(rows)) return;
+show('Checkout');rows=rows.map(p=>({...p}));for(const p of rows.filter(x=>!x.demo)){const current=unwrap(await db.from('listings').select('sold,price').eq('id',p.id).maybeSingle());if(!current||current.sold){line(content,p.title+' is no longer available.');btn(content,'Back to cart',()=>list('pp-cart','Shopping cart'));return}p.price=current.price}const total=rows.reduce((a,p)=>a+Number(p.price),0);const layout=document.createElement('div');layout.className='cart-layout';content.append(layout);const pay=document.createElement('section');pay.className='payment-panel';layout.append(pay);line(pay,'Payment method');line(pay,'Demo checkout — no real payment. Do not enter card information.');const methods=document.createElement('div');methods.className='payment-methods';pay.append(methods);const fields=document.createElement('div');pay.append(fields);let selected='Card';const choices=[];function select(method){selected=method;choices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.method===method)));fields.replaceChildren();if(method==='Card'){for(const [label,value] of [['Card number','4242 4242 4242 4242'],['Expiration','12 / 30'],['Security code','123']]){const l=document.createElement('label');l.textContent=label;const input=document.createElement('input');input.value=value;input.readOnly=true;input.setAttribute('aria-label',label+' — sample only');l.append(input);fields.append(l)}line(fields,'Visa · Mastercard · Discover — sample card only')}else line(fields,method+' wallet simulation. No wallet will be opened.');}for(const method of ['Card','Apple Pay','Google Pay']){const b=btn(methods,method,()=>select(method));b.dataset.method=method;choices.push(b)}select('Card');const summary=document.createElement('aside');summary.className='cart-summary';layout.append(summary);line(summary,'Order summary');for(const p of rows)line(summary,p.title+' · $'+Number(p.price).toFixed(2));line(summary,'Subtotal: $'+total.toFixed(2));line(summary,'Shipping and taxes not calculated');btn(summary,'Pay $'+total.toFixed(2)+' · Demo',()=>{show('Demo payment successful');line(content,'Payment method: '+selected);line(content,'Simulated total: $'+total.toFixed(2));line(content,'No money was charged, no order was created, and no real listing was sold.');if(rows.every(p=>p.demo))put('pp-cart',get('pp-cart').filter(p=>!rows.some(x=>x.id===p.id)));btn(content,'Continue shopping',()=>panel.close())}).classList.add('primary');btn(summary,'Back to cart',()=>list('pp-cart','Shopping cart'))}
 
 async function sellerProfile(uid,demo){show('Seller profile');const anchor=document.createElement('span');content.append(anchor);let rows,name,profile;if(demo){name='Demo seller';rows=samples.filter(x=>x.brand===demo.brand).slice(0,12)}else{profile=unwrap(await db.from('seller_profiles').select('display_name,bio,specialty').eq('user_id',uid).maybeSingle());name=profile?.display_name||'Seller '+uid.slice(0,8);rows=unwrap(await db.from('listings').select('*').eq('user_id',uid).order('sold').order('created_at',{ascending:false}).limit(100)).map(p=>({...p,photo:p.photo_path?db.storage.from('listing-photos').getPublicUrl(p.photo_path).data.publicUrl:''}))}if(!anchor.isConnected)return;anchor.remove();const head=document.createElement('div');head.className='seller-head';const avatar=document.createElement('span');avatar.className='seller-avatar';avatar.textContent=name.slice(0,1).toUpperCase();const h=document.createElement('h2');h.textContent=name;head.append(avatar,h);content.append(head);if(profile?.specialty)line(content,profile.specialty);if(profile?.bio)line(content,profile.bio);
 if (uid && !demo) {
@@ -292,7 +294,7 @@ async function ordersPage() {
   content.append(target);
   try {
     const orders = unwrap(await db.from('marketplace_orders')
-      .select('id,buyer_id,seller_id,item_title,item_subtotal_cents,item_condition,item_fitment,item_description,status,order_shipments(carrier,tracking_number),order_disputes(reason,details,status)')
+      .select('id,buyer_id,seller_id,item_title,item_subtotal_cents,item_condition,item_fitment,item_description,status,is_sandbox,order_shipments(carrier,tracking_number),order_disputes(reason,details,status)')
       .order('created_at', { ascending: false }).limit(50));
     if (!target.isConnected || user?.id !== uid) return;
     if (!orders.length) line(target, 'No marketplace orders yet.');
@@ -304,6 +306,7 @@ async function ordersPage() {
       title.textContent = order.item_title;
       card.append(title);
       line(card, (seller ? 'Sale' : 'Purchase') + ' · $' + (order.item_subtotal_cents / 100).toFixed(2));
+      if (order.is_sandbox) line(card, 'Stripe sandbox order');
       if (order.status === 'refunded') line(card, 'Refunded');
       addOrderDetails(card, order);
       if (shipment && Object.hasOwn(trackingSites, shipment.carrier)) {
@@ -443,7 +446,7 @@ async function addVerifiedReviews(parent, uid) {
 }
 
 function addOrderReview(card, order, uid) {
-  if (order.buyer_id !== uid || order.status !== 'paid') return;
+  if (order.buyer_id !== uid || order.status !== 'paid' || order.is_sandbox) return;
   const open = btn(card, 'Review this purchase', () => {
     const form = document.createElement('form');
     const rating = document.createElement('select');
@@ -508,4 +511,43 @@ function addOrderDetails(card, order) {
   card.append(details);
 }
 btn(bar, 'Orders', ordersPage);
+function marketplaceSandboxCheckout(rows) {
+  const search = new URLSearchParams(location.search);
+  if (search.get('sandboxCheckout') !== '1' || rows.some(part => part.demo)) return false;
+  show('Marketplace sandbox checkout');
+  btn(content, 'Back to cart', () => list('pp-cart', 'Shopping cart'));
+  if (rows.length !== 1) {
+    line(content, 'Choose one test listing per checkout.');
+    return true;
+  }
+  if (!requireUser()) return true;
+  const uid = user.id;
+  const area = document.createElement('section');
+  content.append(area);
+  line(area, 'Use Stripe test card details for this sandbox order.');
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  const pay = btn(area, 'Continue to Stripe test checkout', async () => {
+    if (user?.id !== uid) return;
+    pay.disabled = true;
+    try {
+      const data = unwrap(await db.functions.invoke('marketplace-test-checkout', { body: { listingId: rows[0].id } }));
+      const destination = new URL(data.url);
+      if (destination.origin !== 'https://checkout.stripe.com') throw new Error('Invalid checkout URL');
+      if (area.isConnected && user?.id === uid) location.assign(destination.href);
+    } catch {
+      status.textContent = 'Sandbox checkout is unavailable for this listing.';
+    } finally {
+      pay.disabled = false;
+    }
+  });
+  area.append(status);
+  return true;
+}
+
+if (new URLSearchParams(location.search).get('orders') === '1') {
+  show('Checkout return');
+  line(content, 'Open Orders to check whether Stripe confirmed your sandbox payment.');
+  btn(content, 'Open Orders', ordersPage);
+}
 })();

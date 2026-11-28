@@ -281,6 +281,8 @@ function warmStripe(rows, endpoint = user ? 'demo-stripe-checkout' : 'guest-demo
 }
 
 async function openCheckout(rows) {
+  if (marketplaceSandboxCheckout(rows)) return;
+
   const demoCheckout = inventoryDemo && rows.length && rows.every(part => part.demo);
   show('Checkout');
   btn(content, 'Back to cart', () => list('pp-cart', 'Shopping cart'));
@@ -630,7 +632,7 @@ async function ordersPage() {
   content.append(target);
   try {
     const orders = unwrap(await db.from('marketplace_orders')
-      .select('id,buyer_id,seller_id,item_title,item_subtotal_cents,item_condition,item_fitment,item_description,status,order_shipments(carrier,tracking_number),order_disputes(reason,details,status)')
+      .select('id,buyer_id,seller_id,item_title,item_subtotal_cents,item_condition,item_fitment,item_description,status,is_sandbox,order_shipments(carrier,tracking_number),order_disputes(reason,details,status)')
       .order('created_at', { ascending: false }).limit(50));
     if (!target.isConnected || user?.id !== uid) return;
     if (!orders.length) line(target, 'No marketplace orders yet.');
@@ -642,6 +644,7 @@ async function ordersPage() {
       title.textContent = order.item_title;
       card.append(title);
       line(card, (seller ? 'Sale' : 'Purchase') + ' · $' + (order.item_subtotal_cents / 100).toFixed(2));
+      if (order.is_sandbox) line(card, 'Stripe sandbox order');
       if (order.status === 'refunded') line(card, 'Refunded');
       addOrderDetails(card, order);
       if (shipment && Object.hasOwn(trackingSites, shipment.carrier)) {
@@ -781,7 +784,7 @@ async function addVerifiedReviews(parent, uid) {
 }
 
 function addOrderReview(card, order, uid) {
-  if (order.buyer_id !== uid || order.status !== 'paid') return;
+  if (order.buyer_id !== uid || order.status !== 'paid' || order.is_sandbox) return;
   const open = btn(card, 'Review this purchase', () => {
     const form = document.createElement('form');
     const rating = document.createElement('select');
@@ -846,4 +849,43 @@ function addOrderDetails(card, order) {
   card.append(details);
 }
 btn(bar, 'Orders', ordersPage);
+function marketplaceSandboxCheckout(rows) {
+  const search = new URLSearchParams(location.search);
+  if (search.get('sandboxCheckout') !== '1' || rows.some(part => part.demo)) return false;
+  show('Marketplace sandbox checkout');
+  btn(content, 'Back to cart', () => list('pp-cart', 'Shopping cart'));
+  if (rows.length !== 1) {
+    line(content, 'Choose one test listing per checkout.');
+    return true;
+  }
+  if (!requireUser()) return true;
+  const uid = user.id;
+  const area = document.createElement('section');
+  content.append(area);
+  line(area, 'Use Stripe test card details for this sandbox order.');
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  const pay = btn(area, 'Continue to Stripe test checkout', async () => {
+    if (user?.id !== uid) return;
+    pay.disabled = true;
+    try {
+      const data = unwrap(await db.functions.invoke('marketplace-test-checkout', { body: { listingId: rows[0].id } }));
+      const destination = new URL(data.url);
+      if (destination.origin !== 'https://checkout.stripe.com') throw new Error('Invalid checkout URL');
+      if (area.isConnected && user?.id === uid) location.assign(destination.href);
+    } catch {
+      status.textContent = 'Sandbox checkout is unavailable for this listing.';
+    } finally {
+      pay.disabled = false;
+    }
+  });
+  area.append(status);
+  return true;
+}
+
+if (new URLSearchParams(location.search).get('orders') === '1') {
+  show('Checkout return');
+  line(content, 'Open Orders to check whether Stripe confirmed your sandbox payment.');
+  btn(content, 'Open Orders', ordersPage);
+}
 })();
