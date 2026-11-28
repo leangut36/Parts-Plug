@@ -187,7 +187,7 @@ async function ordersPage() {
   content.append(target);
   try {
     const orders = unwrap(await db.from('marketplace_orders')
-      .select('id,buyer_id,seller_id,item_title,item_subtotal_cents,status,order_shipments(carrier,tracking_number),order_disputes(reason,details,status)')
+      .select('id,buyer_id,seller_id,item_title,item_subtotal_cents,item_condition,item_fitment,item_description,status,order_shipments(carrier,tracking_number),order_disputes(reason,details,status)')
       .order('created_at', { ascending: false }).limit(50));
     if (!target.isConnected || user?.id !== uid) return;
     if (!orders.length) line(target, 'No marketplace orders yet.');
@@ -200,6 +200,7 @@ async function ordersPage() {
       card.append(title);
       line(card, (seller ? 'Sale' : 'Purchase') + ' · $' + (order.item_subtotal_cents / 100).toFixed(2));
       if (order.status === 'refunded') line(card, 'Refunded');
+      addOrderDetails(card, order);
       if (shipment && Object.hasOwn(trackingSites, shipment.carrier)) {
         const link = document.createElement('a');
         link.href = trackingSites[shipment.carrier] + encodeURIComponent(shipment.tracking_number);
@@ -386,6 +387,20 @@ function addOrderReview(card, order, uid) {
       }
     };
   });
+}
+function addOrderDetails(card, order) {
+  const fields = [
+    ['Condition', order.item_condition],
+    ['Seller-listed fitment', order.item_fitment],
+    ['Listing description', order.item_description],
+  ].filter(([, value]) => value);
+  if (!fields.length) return;
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = 'Listing details at purchase';
+  details.append(summary);
+  for (const [label, value] of fields) line(details, label + ' · ' + value);
+  card.append(details);
 }
 btn(bar, 'Orders', ordersPage);
 })();
