@@ -1,0 +1,16 @@
+{
+  "name": "partsplug-mobile",
+  "private": true,
+  "scripts": {
+    "build": "node prepare-web.mjs",
+    "sync": "npm run build && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}
