@@ -362,6 +362,7 @@ if (uid && !demo) {
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   btn(actions, 'View public builds', () => communityBuilds(uid, name));
+  if (uid === user?.id) btn(actions, 'Seller setup', sellerSetup);
   btn(actions, 'Copy profile link', async () => {
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set('seller', uid);
@@ -376,7 +377,7 @@ if (uid && !demo) {
   void addVerifiedReviews(content, uid);
 }
 if(uid&&uid!==user?.id&&!demo){const following=btn(head,'Follow seller',async()=>{if(!requireUser())return;following.disabled=true;try{const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());if(found)unwrap(await db.from('seller_follows').delete().eq('follower',user.id).eq('seller',uid));else unwrap(await db.from('seller_follows').insert({seller:uid}));following.textContent=found?'Follow seller':'Following'}finally{following.disabled=false}});if(user){const found=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).eq('seller',uid).maybeSingle());following.textContent=found?'Following':'Follow seller'}}if(uid&&uid===user?.id)btn(content,'Edit profile',()=>{const form=document.createElement('form');const nameInput=document.createElement('input'),specialty=document.createElement('input'),bio=document.createElement('textarea'),save=document.createElement('button'),status=document.createElement('p');nameInput.value=name;nameInput.required=true;nameInput.maxLength=40;nameInput.setAttribute('aria-label','Public display name');specialty.value=profile?.specialty||'';specialty.placeholder='Specialty (e.g. BMW performance)';specialty.maxLength=80;bio.value=profile?.bio||'';bio.placeholder='About your shop';bio.maxLength=500;save.textContent='Save profile';form.append(nameInput,specialty,bio,save,status);head.after(form);form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{unwrap(await db.from('seller_profiles').upsert({user_id:uid,display_name:nameInput.value.trim(),specialty:specialty.value.trim(),bio:bio.value.trim()}));await sellerProfile(uid)}catch(e){status.textContent=e.message;save.disabled=false}}});line(content,demo?'Sample inventory':rows.filter(p=>!p.sold).length+' available · '+rows.filter(p=>p.sold).length+' sold (up to 100 listings)');const tabs=document.createElement('div');tabs.className='seller-tabs';content.append(tabs);const grid=document.createElement('div');grid.className='grid seller-grid';content.append(grid);function draw(sold){grid.replaceChildren();for(const p of rows.filter(p=>!!p.sold===sold)){const a=document.createElement('article');a.className='card';const im=document.createElement('div');im.className='photo';im.innerHTML=photo(p);a.append(im);line(a,p.title);line(a,(p.sold?'SOLD · ':'')+'$'+Number(p.price).toFixed(2));btn(a,'View item',()=>{parts=[...parts.filter(x=>x.id!==p.id),p];view(p.id)});if(p.original_price&&!p.sold){const old=document.createElement('s');old.textContent='$'+Number(p.original_price).toFixed(2);a.append(old)}grid.append(a)}if(!grid.children.length)line(grid,'No listings here yet.')}btn(tabs,'Available',()=>draw(false));btn(tabs,'Sold',()=>draw(true));draw(false)}
-btn(header,'My profile',()=>{if(requireUser())return sellerProfile(user.id)}).classList.add('mobile-profile');window.openMobileProfile=()=>{show('Profile');const menu=document.createElement('div');menu.className='mobile-profile-menu';content.append(menu);btn(menu,user?'My seller profile':'Sign in / Register',()=>{if(requireUser())return sellerProfile(user.id)});btn(menu,'My garage',()=>{panel.hidden=true;product.hidden=true;openGarage()});btn(menu,'Offers',allOffers);btn(menu,'Orders',ordersPage);btn(menu,'Recently viewed',()=>list('pp-recent','Recently viewed'));btn(menu,'Following',async()=>{if(!requireUser())return;show('Following');const target=document.createElement('div');content.append(target);const rows=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).limit(100));if(!target.isConnected)return;if(!rows.length)line(target,'Follow sellers to find their shops here.');for(const s of rows){const profile=unwrap(await db.from('seller_profiles').select('display_name').eq('user_id',s.seller).maybeSingle());if(target.isConnected)btn(target,profile?.display_name||'Seller '+s.seller.slice(0,8),()=>sellerProfile(s.seller))}});btn(menu,'For you',recommendations);btn(menu,'Community builds',communityBuilds);btn(menu,'Notifications',()=>{show('Notifications');btn(content,'Open messages',messages);line(content,'Message alerts appear while PartsPlug is open. Background push is not yet available.');btn(content,'Enable device notifications',async()=>{if(!('Notification' in window)){line(content,'This browser does not support device notifications.');return}const permission=await Notification.requestPermission();line(content,permission==='granted'?'Device notifications enabled while the site is running.':'Device notifications not enabled.')})});btn(menu,'Account',()=>$('accountButton').click());btn(menu,'Settings',()=>$('openSettings').click());btn(menu,'Install app',()=>$('appDownload').click())};window.openMobileHome=(search=false)=>{panel.hidden=true;product.hidden=true;marketMode('all');if(search){$('search').scrollIntoView({block:'center'});$('search').focus()}};
+btn(header,'My profile',()=>{if(requireUser())return sellerProfile(user.id)}).classList.add('mobile-profile');window.openMobileProfile=()=>{show('Profile');const menu=document.createElement('div');menu.className='mobile-profile-menu';content.append(menu);btn(menu,user?'My seller profile':'Sign in / Register',()=>{if(requireUser())return sellerProfile(user.id)});btn(menu,'My garage',()=>{panel.hidden=true;product.hidden=true;openGarage()});btn(menu,'Offers',allOffers);btn(menu,'Orders',ordersPage);if(user)btn(menu,'Seller setup',sellerSetup);btn(menu,'Recently viewed',()=>list('pp-recent','Recently viewed'));btn(menu,'Following',async()=>{if(!requireUser())return;show('Following');const target=document.createElement('div');content.append(target);const rows=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).limit(100));if(!target.isConnected)return;if(!rows.length)line(target,'Follow sellers to find their shops here.');for(const s of rows){const profile=unwrap(await db.from('seller_profiles').select('display_name').eq('user_id',s.seller).maybeSingle());if(target.isConnected)btn(target,profile?.display_name||'Seller '+s.seller.slice(0,8),()=>sellerProfile(s.seller))}});btn(menu,'For you',recommendations);btn(menu,'Community builds',communityBuilds);btn(menu,'Notifications',()=>{show('Notifications');btn(content,'Open messages',messages);line(content,'Message alerts appear while PartsPlug is open. Background push is not yet available.');btn(content,'Enable device notifications',async()=>{if(!('Notification' in window)){line(content,'This browser does not support device notifications.');return}const permission=await Notification.requestPermission();line(content,permission==='granted'?'Device notifications enabled while the site is running.':'Device notifications not enabled.')})});btn(menu,'Account',()=>$('accountButton').click());btn(menu,'Settings',()=>$('openSettings').click());btn(menu,'Install app',()=>$('appDownload').click())};window.openMobileHome=(search=false)=>{panel.hidden=true;product.hidden=true;marketMode('all');if(search){$('search').scrollIntoView({block:'center'});$('search').focus()}};
 const soldPhoto=photo;photo=p=>soldPhoto(p)+(p.sold?'<span style="position:absolute;top:8px;left:8px;background:#111;color:white;padding:5px 9px;font-weight:bold">SOLD</span>':'');
 
 function saleEditor(parent,p){const form=document.createElement('form');form.className='sale-editor';const label=document.createElement('label');label.textContent='Sale price ($)';const input=document.createElement('input');input.type='number';input.min='0.01';input.step='0.01';input.required=true;input.max=(Number(p.original_price||p.price)-.01).toFixed(2);input.value=p.original_price?p.price:'';label.append(input);const submit=document.createElement('button');submit.textContent=p.original_price?'Update sale':'Put on sale';const note=document.createElement('small');form.append(label,submit,note);parent.append(form);async function change(price,original_price){unwrap(await db.from('listings').update({price,original_price}).eq('id',p.id).eq('user_id',user.id).eq('sold',false).select('id').single());cache.clear();await view(p.id)}form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{await change(Number(input.value),Number(p.original_price||p.price))}catch(e){note.textContent=e.message}finally{submit.disabled=false}};if(p.original_price)btn(form,'End sale',()=>change(Number(p.original_price),null))}
@@ -509,6 +510,38 @@ view = async id => {
 const linkedSeller = new URLSearchParams(location.search).get('seller');
 if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(linkedSeller || '')) {
   sellerProfile(linkedSeller.toLowerCase()).catch(error => line(content, error.message));
+}
+async function sellerSetup() {
+  if (!requireUser()) return;
+  const uid = user.id;
+  show('Seller setup');
+  const target = document.createElement('section');
+  content.append(target);
+  let profile;
+  let listings;
+  try {
+    const [profileResult, listingResult] = await Promise.all([
+      db.from('seller_profiles').select('display_name,bio,specialty').eq('user_id', uid).maybeSingle(),
+      db.from('listings').select('id').eq('user_id', uid).limit(1),
+    ]);
+    profile = unwrap(profileResult);
+    listings = unwrap(listingResult);
+  } catch {
+    if (!target.isConnected || user?.id !== uid) return;
+    line(target, 'Seller setup could not load.');
+    btn(target, 'Retry', sellerSetup);
+    return;
+  }
+  if (!target.isConnected || user?.id !== uid) return;
+
+  const hasProfile = Boolean(profile?.display_name?.trim() && (profile.bio?.trim() || profile.specialty?.trim()));
+  line(target, hasProfile ? 'Seller profile complete' : 'Add a public name and a bio or specialty.');
+  btn(target, 'Open seller profile', () => sellerProfile(uid));
+  line(target, listings.length ? 'First listing published' : 'Publish your first listing with clear photos, condition and fitment.');
+  btn(target, 'Create a listing', () => {
+    if (user?.id === uid) openListingForm();
+  });
+  line(target, 'Seller payouts will be available when marketplace payments are enabled.');
 }
 const trackingSites = {
   USPS: 'https://tools.usps.com/go/TrackConfirmAction?tLabels=',
