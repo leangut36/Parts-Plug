@@ -5,7 +5,7 @@
   "description": "PartsPlug marketplace prototype and local VIN/garage API",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js"
+    "check": "node --check server.js && node --check preview/v85/cloud.js && node --check preview/v85/sw.js && node --check preview/v85/pwa.js && node --check preview/v85/models.js && node --check preview/v85/visualizer.js"
   },
   "engines": {
     "node": ">=20"
