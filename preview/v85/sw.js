@@ -6,6 +6,6 @@ function pushOptions(data){
  const kind=payload.kind;
  const body=kind==='message'?'You have a new message.':kind==='order'?'You have an order update.':'You have a new marketplace update. Open PartsPlug to view it.';
  const id=typeof payload.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(payload.id)?payload.id:null;
- return {body,icon:'./icon-192.png',tag:id?'partsplug-'+id:'partsplug-'+(kind==='message'||kind==='order'?kind:'update')};
+ return {body,icon:'./icon-192.png',tag:id?'partsplug-'+(kind==='message'||kind==='order'?kind:'update')+'-'+id:'partsplug-'+(kind==='message'||kind==='order'?kind:'update')};
 }
 self.addEventListener('push',event=>{event.waitUntil(self.registration.showNotification('PartsPlug',pushOptions(event.data)))});
