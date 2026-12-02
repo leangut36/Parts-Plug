@@ -425,6 +425,21 @@ async function myOrders(){
  const url=tracking(o);
  if(url){line(card,o.carrier+' · '+o.tracking_number);const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Track on carrier website';card.append(a)}
  else line(card,'Tracking not available yet.');
+ if(o.status==='delivered'){
+ const reviewArea=document.createElement('section');card.append(reviewArea);
+ try{
+ const review=unwrap(await db.from('test_order_reviews').select('rating,body').eq('order_id',o.id).maybeSingle());
+ if(seq!==sequence||!target.isConnected||user?.id!==uid)return;
+ if(review){line(reviewArea,'Test review: '+review.rating+'/5');line(reviewArea,review.body)}
+ else if(o.buyer_id===uid){
+ const form=document.createElement('form'),rating=document.createElement('select'),body=document.createElement('textarea'),save=document.createElement('button'),notice=document.createElement('p');
+ rating.setAttribute('aria-label','Rating');for(let n=5;n>=1;n--)rating.add(new Option(n+' stars',String(n)));
+ body.maxLength=1000;body.placeholder='Describe your test purchase';body.setAttribute('aria-label','Review');save.textContent='Submit test review';notice.setAttribute('role','status');form.append(rating,body,save,notice);reviewArea.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(user?.id!==uid)return;save.disabled=true;try{unwrap(await db.from('test_order_reviews').insert({order_id:o.id,rating:Number(rating.value),body:body.value.trim()}));if(target.isConnected&&user?.id===uid)await load()}catch(e){notice.textContent='Unable to save review. Refresh to check if it already exists.';save.disabled=false}};
+ }else line(reviewArea,'No test review yet.');
+ }catch(e){line(reviewArea,'Review unavailable.')}
+ }
+
  if(o.buyer_id===uid&&o.status==='shipped'){
  const notice=document.createElement('p');notice.setAttribute('role','status');
  const receive=btn(card,'Confirm test delivery',async()=>{
