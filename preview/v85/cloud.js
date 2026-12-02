@@ -425,6 +425,16 @@ async function myOrders(){
  const url=tracking(o);
  if(url){line(card,o.carrier+' · '+o.tracking_number);const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Track on carrier website';card.append(a)}
  else line(card,'Tracking not available yet.');
+ if(o.seller_id===uid&&o.status==='paid'){
+ const form=document.createElement('form'),carrier=document.createElement('select'),number=document.createElement('input'),submit=document.createElement('button'),notice=document.createElement('p');
+ carrier.setAttribute('aria-label','Shipping carrier');for(const name of Object.keys(links))carrier.add(new Option(name,name));
+ number.required=true;number.minLength=8;number.maxLength=40;number.pattern='[A-Za-z0-9]{8,40}';number.placeholder='Tracking number';number.setAttribute('aria-label','Tracking number');
+ submit.textContent='Mark test order shipped';notice.setAttribute('role','status');form.append(carrier,number,submit,notice);card.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(user?.id!==uid||!form.reportValidity())return;submit.disabled=true;
+ try{unwrap(await db.rpc('ship_test_order',{p_order:o.id,p_carrier:carrier.value,p_tracking:number.value.trim()}));if(target.isConnected&&user?.id===uid)await load()}
+ catch(e){notice.textContent='Unable to save tracking. Please try again.';submit.disabled=false}};
+ }
+
  }
  }catch(e){if(seq===sequence&&target.isConnected&&user?.id===uid)status.textContent='Unable to load orders. Try refreshing.'}
  }
