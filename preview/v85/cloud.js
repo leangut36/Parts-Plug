@@ -425,6 +425,16 @@ async function myOrders(){
  const url=tracking(o);
  if(url){line(card,o.carrier+' · '+o.tracking_number);const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Track on carrier website';card.append(a)}
  else line(card,'Tracking not available yet.');
+ if(o.buyer_id===uid&&o.status==='shipped'){
+ const notice=document.createElement('p');notice.setAttribute('role','status');
+ const receive=btn(card,'Confirm test delivery',async()=>{
+ if(user?.id!==uid||!confirm('Confirm that you received this test order?'))return;
+ receive.disabled=true;
+ try{unwrap(await db.rpc('confirm_test_delivery',{p_order:o.id}));if(target.isConnected&&user?.id===uid)await load()}
+ catch(e){notice.textContent='Unable to confirm delivery. Try again.';receive.disabled=false}
+ });card.append(notice);
+ }
+
  if(o.seller_id===uid&&o.status==='paid'){
  const form=document.createElement('form'),carrier=document.createElement('select'),number=document.createElement('input'),submit=document.createElement('button'),notice=document.createElement('p');
  carrier.setAttribute('aria-label','Shipping carrier');for(const name of Object.keys(links))carrier.add(new Option(name,name));
