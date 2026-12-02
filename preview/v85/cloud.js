@@ -438,7 +438,21 @@ async function myOrders(){
  try{
  const dispute=unwrap(await db.from('test_order_disputes').select('reason,details,status,created_at').eq('order_id',o.id).maybeSingle());
  if(seq!==sequence||!target.isConnected||user?.id!==uid)return;
- if(dispute){line(area,'Test dispute: '+dispute.status);line(area,dispute.reason.replace(/_/g,' '));line(area,dispute.details)}
+ if(dispute){
+ line(area,'Test dispute: '+dispute.status);line(area,dispute.reason.replace(/_/g,' '));line(area,dispute.details);
+ const notes=document.createElement('section');area.append(notes);line(notes,'Evidence and responses');
+ try{
+ const entries=unwrap(await db.from('test_dispute_notes').select('author_id,body,created_at').eq('order_id',o.id).order('created_at',{ascending:false}).limit(50));
+ if(seq!==sequence||!target.isConnected||user?.id!==uid)return;
+ for(const entry of entries){line(notes,(entry.author_id===o.buyer_id?'Buyer':'Seller')+' · '+new Date(entry.created_at).toLocaleString());line(notes,entry.body)}
+ if(!entries.length)line(notes,'No additional evidence yet.');
+ if(['open','reviewing'].includes(dispute.status)){
+ const form=document.createElement('form'),body=document.createElement('textarea'),save=document.createElement('button'),notice=document.createElement('p');
+ body.required=true;body.minLength=10;body.maxLength=2000;body.placeholder='Add written evidence or a response';body.setAttribute('aria-label','Dispute evidence');save.textContent='Add response';notice.setAttribute('role','status');form.append(body,save,notice);notes.append(form);
+ form.onsubmit=async e=>{e.preventDefault();const value=body.value.trim();if(user?.id!==uid||seq!==sequence||!target.isConnected)return;if(value.length<10||value.length>2000){notice.textContent='Enter 10–2000 characters.';return}save.disabled=true;try{unwrap(await db.from('test_dispute_notes').insert({order_id:o.id,body:value}));if(target.isConnected&&user?.id===uid&&seq===sequence)await load()}catch(e){notice.textContent='Unable to save response. Refresh before retrying.';save.disabled=false}};
+ }
+ }catch(e){line(notes,'Evidence unavailable. Refresh to retry.')}
+ }
  else if(o.buyer_id===uid&&['paid','shipped','delivered'].includes(o.status)){
  btn(area,'Request help / test refund',()=>{
  const form=document.createElement('form'),reason=document.createElement('select'),details=document.createElement('textarea'),save=document.createElement('button'),notice=document.createElement('p');
