@@ -422,6 +422,14 @@ async function myOrders(){
  line(card,(o.buyer_id===uid?'Purchase':'Sale')+' · '+o.id.slice(0,8));
  line(card,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(o.amount_cents/100)+' · '+o.status);
  line(card,new Date(o.created_at).toLocaleDateString());
+ const summary='PartsPlug test order\nOrder: '+o.id+'\nStatus: '+o.status+'\nAmount: '+new Intl.NumberFormat('en-US',{style:'currency',currency:o.currency||'USD'}).format(o.amount_cents/100)+'\nCarrier: '+(o.carrier||'Not assigned')+'\nTracking: '+(o.tracking_number||'Not assigned');
+ btn(card,'Save order receipt',()=>{
+ if(user?.id!==uid)return;
+ const blob=new Blob([summary],{type:'text/plain;charset=utf-8'});
+ const receiptURL=URL.createObjectURL(blob);
+ const link=document.createElement('a');link.href=receiptURL;link.download='partsplug-test-order-'+o.id+'.txt';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(receiptURL),30000);
+ });
+
  const url=tracking(o);
  if(url){line(card,o.carrier+' · '+o.tracking_number);const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Track on carrier website';card.append(a)}
  else line(card,'Tracking not available yet.');
