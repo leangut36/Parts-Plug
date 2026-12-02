@@ -430,6 +430,16 @@ async function myOrders(){
  const link=document.createElement('a');link.href=receiptURL;link.download='partsplug-test-order-'+o.id+'.txt';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(receiptURL),30000);
  });
 
+
+ btn(card,'Share test order receipt',async()=>{
+ if(user?.id!==uid)return;
+ const notice=document.createElement('p');notice.setAttribute('role','status');card.append(notice);
+ try{
+ if(typeof navigator.share==='function'){await navigator.share({title:'PartsPlug test order',text:summary});notice.textContent='Receipt shared.';return}
+ if(navigator.clipboard&&typeof navigator.clipboard.writeText==='function'){await navigator.clipboard.writeText(summary);notice.textContent='Receipt copied.';return}
+ notice.textContent='Sharing unavailable. Use Save order receipt instead.';
+ }catch(e){notice.textContent=e?.name==='AbortError'?'Sharing cancelled.':'Unable to share. Use Save order receipt instead.'}
+ });
  const url=tracking(o);
  if(url){line(card,o.carrier+' · '+o.tracking_number);const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Track on carrier website';card.append(a)}
  else line(card,'Tracking not available yet.');
