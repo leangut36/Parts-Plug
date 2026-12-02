@@ -436,10 +436,12 @@ async function myOrders(){
  if(['paid','shipped','delivered','refunded','cancelled'].includes(o.status)){
  const area=document.createElement('section');card.append(area);
  try{
- const dispute=unwrap(await db.from('test_order_disputes').select('reason,details,status,created_at').eq('order_id',o.id).maybeSingle());
+ const dispute=unwrap(await db.from('test_order_disputes').select('reason,details,status,created_at,resolution_note,resolved_at').eq('order_id',o.id).maybeSingle());
  if(seq!==sequence||!target.isConnected||user?.id!==uid)return;
  if(dispute){
  line(area,'Test dispute: '+dispute.status);line(area,dispute.reason.replace(/_/g,' '));line(area,dispute.details);
+ if(['resolved','declined'].includes(dispute.status)&&dispute.resolution_note){line(area,'Decision: '+dispute.resolution_note);if(dispute.resolved_at)line(area,'Decided '+new Date(dispute.resolved_at).toLocaleString());line(area,'Test decision only; no funds moved.');}
+
  const notes=document.createElement('section');area.append(notes);line(notes,'Evidence and responses');
  try{
  const entries=unwrap(await db.from('test_dispute_notes').select('author_id,body,created_at').eq('order_id',o.id).order('created_at',{ascending:false}).limit(50));
