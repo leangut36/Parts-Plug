@@ -425,6 +425,24 @@ async function myOrders(){
  const url=tracking(o);
  if(url){line(card,o.carrier+' · '+o.tracking_number);const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Track on carrier website';card.append(a)}
  else line(card,'Tracking not available yet.');
+ if(['paid','shipped','delivered','refunded','cancelled'].includes(o.status)){
+ const area=document.createElement('section');card.append(area);
+ try{
+ const dispute=unwrap(await db.from('test_order_disputes').select('reason,details,status,created_at').eq('order_id',o.id).maybeSingle());
+ if(seq!==sequence||!target.isConnected||user?.id!==uid)return;
+ if(dispute){line(area,'Test dispute: '+dispute.status);line(area,dispute.reason.replace(/_/g,' '));line(area,dispute.details)}
+ else if(o.buyer_id===uid&&['paid','shipped','delivered'].includes(o.status)){
+ btn(area,'Request help / test refund',()=>{
+ const form=document.createElement('form'),reason=document.createElement('select'),details=document.createElement('textarea'),save=document.createElement('button'),notice=document.createElement('p');
+ reason.setAttribute('aria-label','Dispute reason');for(const [v,l] of [['not_received','Item not received'],['not_as_described','Not as described'],['damaged','Damaged item'],['other','Other']])reason.add(new Option(l,v));
+ details.required=true;details.minLength=10;details.maxLength=2000;details.placeholder='Describe the issue (10–2000 characters)';details.setAttribute('aria-label','Dispute details');
+ save.textContent='Submit test dispute';notice.setAttribute('role','status');area.replaceChildren();line(area,'Test request only. No money will be refunded.');form.append(reason,details,save,notice);area.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(user?.id!==uid||!form.reportValidity())return;save.disabled=true;try{unwrap(await db.from('test_order_disputes').insert({order_id:o.id,reason:reason.value,details:details.value.trim()}));if(target.isConnected&&user?.id===uid)await load()}catch(e){notice.textContent='Unable to submit dispute. Refresh to check its status.';save.disabled=false}};
+ });
+ }
+ }catch(e){line(area,'Dispute status unavailable.')}
+ }
+
  if(o.status==='delivered'){
  const reviewArea=document.createElement('section');card.append(reviewArea);
  try{
