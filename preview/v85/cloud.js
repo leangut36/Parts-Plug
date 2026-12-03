@@ -461,6 +461,17 @@ async function myOrders(){
  if(seq!==sequence||!target.isConnected||user?.id!==uid)return;
  for(const entry of entries){line(notes,(entry.author_id===o.buyer_id?'Buyer':'Seller')+' · '+new Date(entry.created_at).toLocaleString());line(notes,entry.body)}
  if(!entries.length)line(notes,'No additional evidence yet.');
+ // Export the participant-visible dispute record without uploading private evidence.
+ const exportRecord=()=>{
+ if(user?.id!==uid||seq!==sequence||!target.isConnected)return;
+ const record={type:'PartsPlug test dispute',order_id:o.id,status:dispute.status,reason:dispute.reason,details:dispute.details,opened_at:dispute.created_at,resolution:dispute.resolution_note||null,resolved_at:dispute.resolved_at||null,notes:entries.map(entry=>({role:entry.author_id===o.buyer_id?'Buyer':'Seller',body:entry.body,created_at:entry.created_at})),note_limit:50};
+ const blob=new Blob([JSON.stringify(record,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='partsplug-test-dispute-'+o.id+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ line(notes,'Save a private copy of this test dispute and up to 50 recent responses. Keep the file secure.');
+ btn(notes,'Export dispute record',exportRecord);
+
  if(['open','reviewing'].includes(dispute.status)){
  const form=document.createElement('form'),body=document.createElement('textarea'),save=document.createElement('button'),notice=document.createElement('p');
  body.required=true;body.minLength=10;body.maxLength=2000;body.placeholder='Add written evidence or a response';body.setAttribute('aria-label','Dispute evidence');save.textContent='Add response';notice.setAttribute('role','status');form.append(body,save,notice);notes.append(form);
