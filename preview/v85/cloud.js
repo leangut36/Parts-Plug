@@ -409,10 +409,18 @@ async function myOrders(){
  const status=document.createElement('p');status.setAttribute('role','status');target.append(status);
  const list=document.createElement('div');target.append(list);
  let filter='all', sequence=0;
+ function orderMatches(o,query,state){const q=query.trim().toLowerCase();return (state==='all'||o.status===state)&&[o.id,o.carrier,o.tracking_number,o.status].some(v=>String(v||'').toLowerCase().includes(q))}
+ const search=document.createElement('input'),state=document.createElement('select');
+ search.type='search';search.placeholder='Order ID, carrier or tracking';search.setAttribute('aria-label','Search recent orders');
+ state.setAttribute('aria-label','Order status');for(const v of ['all','paid','shipped','delivered','refunded','cancelled'])state.add(new Option(v==='all'?'All statuses':v,v));
+ target.insertBefore(search,list);target.insertBefore(state,list);
+ const cards=new Map();
+ const applyFilters=()=>{let count=0;for(const [card,order] of cards){const visible=orderMatches(order,search.value,state.value);card.hidden=!visible;card.style.display=visible?'':'none';if(visible)count++}status.textContent=count+' matching orders (up to 50 recent orders).'};
+ search.addEventListener('input',applyFilters);state.addEventListener('change',applyFilters);
  const links={UPS:'https://www.ups.com/track?tracknum=',USPS:'https://tools.usps.com/go/TrackConfirmAction?tLabels=',FedEx:'https://www.fedex.com/fedextrack/?trknbr=',DHL:'https://www.dhl.com/us-en/home/tracking.html?tracking-id='};
  function tracking(o){return Object.prototype.hasOwnProperty.call(links,o.carrier)&&/^[A-Za-z0-9]{8,40}$/.test(o.tracking_number||'')?links[o.carrier]+encodeURIComponent(o.tracking_number):null}
  async function load(){
- const seq=++sequence;list.replaceChildren();status.textContent='Loading orders…';
+ const seq=++sequence;cards.clear();list.replaceChildren();status.textContent='Loading orders…';
  try{
  let q=db.from('marketplace_orders').select('id,listing_id,buyer_id,seller_id,amount_cents,currency,status,carrier,tracking_number,created_at').order('created_at',{ascending:false}).limit(50);
  if(filter==='buy')q=q.eq('buyer_id',uid);if(filter==='sell')q=q.eq('seller_id',uid);
@@ -421,7 +429,7 @@ async function myOrders(){
  status.textContent=rows.length?'Showing up to 50 recent orders.':'No orders yet.';
  for(const o of rows){
  if(o.buyer_id!==uid&&o.seller_id!==uid)continue;
- const card=document.createElement('article');card.className='offer-card';list.append(card);
+ const card=document.createElement('article');card.className='offer-card';list.append(card);cards.set(card,o);applyFilters();
  line(card,(o.buyer_id===uid?'Purchase':'Sale')+' · '+o.id.slice(0,8));
  line(card,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(o.amount_cents/100)+' · '+o.status);
  line(card,new Date(o.created_at).toLocaleDateString());
