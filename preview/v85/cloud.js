@@ -415,6 +415,18 @@ async function myOrders(){
  state.setAttribute('aria-label','Order status');for(const v of ['all','paid','shipped','delivered','refunded','cancelled'])state.add(new Option(v==='all'?'All statuses':v,v));
  target.insertBefore(search,list);target.insertBefore(state,list);
  const cards=new Map();
+ const exportOrders=()=>{
+ if(user?.id!==uid||!target.isConnected)return;
+ const rows=[...cards.values()].filter(o=>orderMatches(o,search.value,state.value));
+ const cell=v=>{let t=String(v??'');if(/^[\s]*[=+@-]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+ const columns=['order_id','role','status','amount_cents','currency','carrier','tracking_number','created_at'];
+ const csv=[columns,...rows.map(o=>[o.id,o.buyer_id===uid?'purchase':'sale',o.status,o.amount_cents,o.currency||'USD',o.carrier,o.tracking_number,o.created_at])].map(row=>row.map(cell).join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='partsplug-test-orders.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ const exportButton=btn(target,'Export matching test orders (CSV)',exportOrders);
+ target.insertBefore(exportButton,list);
+
  const applyFilters=()=>{let count=0;for(const [card,order] of cards){const visible=orderMatches(order,search.value,state.value);card.hidden=!visible;card.style.display=visible?'':'none';if(visible)count++}status.textContent=count+' matching orders (up to 50 recent orders).'};
  search.addEventListener('input',applyFilters);state.addEventListener('change',applyFilters);
  const links={UPS:'https://www.ups.com/track?tracknum=',USPS:'https://tools.usps.com/go/TrackConfirmAction?tLabels=',FedEx:'https://www.fedex.com/fedextrack/?trknbr=',DHL:'https://www.dhl.com/us-en/home/tracking.html?tracking-id='};
