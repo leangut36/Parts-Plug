@@ -72,6 +72,24 @@ async function cloudTestOrders(){
  catch(e){status.textContent=e.message;submit.disabled=false}
  };
  }
+
+ const review=unwrap(await db.from('test_order_reviews').select('rating,body,created_at').eq('order_id',order.id).maybeSingle());
+ if(!target.isConnected||user?.id!==uid)return;
+ if(review){line(card,'Verified test-order review: '+review.rating+'/5');line(card,review.body);}
+ else if(order.buyer_id===uid&&order.status==='delivered'){
+ const form=document.createElement('form'),rating=document.createElement('select'),body=document.createElement('textarea'),submit=document.createElement('button'),status=document.createElement('p');
+ rating.setAttribute('aria-label','Review rating');for(let n=5;n>=1;n--)rating.add(new Option(n+' / 5',String(n)));
+ body.required=true;body.maxLength=1000;body.placeholder='Describe your test purchase';body.setAttribute('aria-label','Review text');
+ submit.type='submit';submit.textContent='Submit test review';status.setAttribute('role','status');
+ line(form,'Visible to order participants only. This is not a real purchase review.');form.append(rating,body,submit,status);card.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(submit.disabled||user?.id!==uid||!target.isConnected)return;
+ const value=body.value.trim(),score=Number(rating.value);
+ if(!value||value.length>1000||!Number.isInteger(score)||score<1||score>5){status.textContent='Enter a rating and 1–1000 characters.';return}
+ submit.disabled=true;
+ try{unwrap(await db.rpc('submit_test_review',{p_order:order.id,p_rating:score,p_body:value}));if(target.isConnected&&user?.id===uid)await cloudTestOrders()}
+ catch(e){status.textContent=e.message;submit.disabled=false}
+ };
+ }
  if(order.buyer_id===uid&&order.status==='shipped'){
  const note=document.createElement('p');card.append(note);
  const delivery=btn(card,'Confirm test delivery',async()=>{
