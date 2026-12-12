@@ -48,8 +48,17 @@ async function cloudTestOrders(){
  const rows=unwrap(await db.from('marketplace_orders').select('id,listing_id,buyer_id,seller_id,amount_cents,currency,status,carrier,tracking_number,created_at').eq('test_mode',true).or('buyer_id.eq.'+uid+',seller_id.eq.'+uid).order('created_at',{ascending:false}).limit(100));
  if(!target.isConnected||user?.id!==uid)return;
  if(!rows.length)line(target,'No cloud test orders yet.');
+ const filters=document.createElement('div'),role=document.createElement('select'),state=document.createElement('select'),count=document.createElement('p'),cards=document.createElement('div');
+ role.setAttribute('aria-label','Filter order role');state.setAttribute('aria-label','Filter order status');
+ for(const [v,l] of [['all','All orders'],['buyer','Purchases'],['seller','Sales']])role.add(new Option(l,v));
+ for(const v of ['all',...new Set(rows.map(o=>o.status))])state.add(new Option(v==='all'?'All statuses':v,v));
+ count.setAttribute('role','status');filters.append(role,state,count);target.append(filters,cards);
+ const entries=[];
+ function matchesOrder(order,uid,role,state){return (role==='all'||(role==='buyer'?order.buyer_id===uid:order.seller_id===uid))&&(state==='all'||order.status===state)}
+ function applyFilters(){let n=0;for(const {order,card} of entries){card.hidden=!matchesOrder(order,uid,role.value,state.value);if(!card.hidden)n++}count.textContent=n+' of '+rows.length+' recent test orders'}
+ role.onchange=state.onchange=applyFilters;
  for(const order of rows){
- const card=document.createElement('article');target.append(card);
+ const card=document.createElement('article');cards.append(card);entries.push({order,card});applyFilters();
  line(card,'Test order '+order.id);
  line(card,(order.seller_id===uid?'Seller':'Buyer')+' · '+order.status+' · '+order.currency+' '+(order.amount_cents/100).toFixed(2));
  line(card,'Created: '+new Date(order.created_at).toLocaleString());
