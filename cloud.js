@@ -58,6 +58,20 @@ async function cloudTestOrders(){
  const dispute=unwrap(await db.from('test_order_disputes').select('status,reason,details,resolution_note').eq('order_id',order.id).maybeSingle());
  if(!target.isConnected||user?.id!==uid)return;
  if(dispute){line(card,'Test protection case: '+dispute.status+' · '+dispute.reason);line(card,dispute.details);if(dispute.resolution_note)line(card,'Resolution: '+dispute.resolution_note);}
+ if(!dispute&&order.buyer_id===uid&&['paid','shipped','delivered'].includes(order.status)){
+ const form=document.createElement('form'),reason=document.createElement('select'),details=document.createElement('textarea'),submit=document.createElement('button'),status=document.createElement('p');
+ reason.setAttribute('aria-label','Dispute reason');
+ for(const [value,label] of [['not_received','Not received'],['not_as_described','Not as described'],['damaged','Damaged'],['other','Other']])reason.add(new Option(label,value));
+ details.required=true;details.minLength=10;details.maxLength=2000;details.placeholder='Describe the issue (10–2000 characters)';details.setAttribute('aria-label','Dispute details');
+ submit.type='submit';submit.textContent='Open test protection case';status.setAttribute('role','status');
+ line(form,'Test case only. No refund or payment will be processed.');form.append(reason,details,submit,status);card.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(submit.disabled||user?.id!==uid||!target.isConnected)return;
+ const value=details.value.trim();if(value.length<10||value.length>2000){status.textContent='Enter 10–2000 characters.';return}
+ submit.disabled=true;
+ try{unwrap(await db.rpc('open_test_dispute',{p_order:order.id,p_reason:reason.value,p_details:value}));if(target.isConnected&&user?.id===uid)await cloudTestOrders()}
+ catch(e){status.textContent=e.message;submit.disabled=false}
+ };
+ }
  if(order.buyer_id===uid&&order.status==='shipped'){
  const note=document.createElement('p');card.append(note);
  const delivery=btn(card,'Confirm test delivery',async()=>{
