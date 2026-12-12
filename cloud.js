@@ -54,6 +54,19 @@ async function cloudTestOrders(){
  line(card,(order.seller_id===uid?'Seller':'Buyer')+' · '+order.status+' · '+order.currency+' '+(order.amount_cents/100).toFixed(2));
  line(card,'Created: '+new Date(order.created_at).toLocaleString());
  if(order.tracking_number)line(card,'Seller-reported tracking: '+(order.carrier||'')+' '+order.tracking_number);
+
+ const dispute=unwrap(await db.from('test_order_disputes').select('status,reason,details,resolution_note').eq('order_id',order.id).maybeSingle());
+ if(!target.isConnected||user?.id!==uid)return;
+ if(dispute){line(card,'Test protection case: '+dispute.status+' · '+dispute.reason);line(card,dispute.details);if(dispute.resolution_note)line(card,'Resolution: '+dispute.resolution_note);}
+ if(order.buyer_id===uid&&order.status==='shipped'){
+ const note=document.createElement('p');card.append(note);
+ const delivery=btn(card,'Confirm test delivery',async()=>{
+ if(user?.id!==uid||!target.isConnected||!confirm('Confirm receipt of this test order? No money will move.'))return;
+ delivery.disabled=true;
+ try{unwrap(await db.rpc('confirm_test_delivery',{p_order:order.id}));if(target.isConnected&&user?.id===uid)await cloudTestOrders()}
+ catch(e){note.textContent=e.message;delivery.disabled=false}
+ });
+ }
  if(order.seller_id===uid&&!order.tracking_number){
  const carrier=document.createElement('input'),tracking=document.createElement('input');
  carrier.placeholder='Carrier';carrier.setAttribute('aria-label','Carrier');carrier.maxLength=80;
