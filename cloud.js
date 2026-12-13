@@ -40,6 +40,7 @@ function demoDispute(id){show('Demo buyer protection');line(content,'Practice on
 btn(header,'Demo orders',demoOrderHistory);
 function carrierTrackingURL(carrier,tracking){const c=String(carrier||'').trim().toLowerCase(),t=String(tracking||'').trim();if(!/^[a-zA-Z0-9 -]{5,120}$/.test(t))return null;const q=encodeURIComponent(t);if(c==='ups')return 'https://www.ups.com/track?tracknum='+q;if(c==='usps')return 'https://tools.usps.com/go/TrackConfirmAction?tLabels='+q;if(c==='fedex'||c==='fed ex')return 'https://www.fedex.com/fedextrack/?trknbr='+q;if(c==='dhl')return 'https://www.dhl.com/us-en/home/tracking.html?tracking-id='+q;return null}
 function matchesOrderSearch(order,query){const terms=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const haystack=[order.id,order.listing_id,order.carrier,order.tracking_number,order.status].map(v=>String(v||'').toLowerCase()).join(' ');return terms.every(term=>haystack.includes(term))}
+function indexOrderRecords(records){return new Map(records.map(record=>[record.order_id,record]))}
 async function cloudTestOrders(){
  if(!requireUser())return;
  const uid=user.id;show('Cloud test orders');
@@ -50,6 +51,13 @@ async function cloudTestOrders(){
  const rows=unwrap(await db.from('marketplace_orders').select('id,listing_id,buyer_id,seller_id,amount_cents,currency,status,carrier,tracking_number,created_at').eq('test_mode',true).or('buyer_id.eq.'+uid+',seller_id.eq.'+uid).order('created_at',{ascending:false}).limit(100));
  if(!target.isConnected||user?.id!==uid)return;
  if(!rows.length)line(target,'No cloud test orders yet.');
+ const orderIDs=rows.map(order=>order.id);
+ const [disputeRows,reviewRows]=orderIDs.length?await Promise.all([
+ db.from('test_order_disputes').select('order_id,status,reason,details,resolution_note').in('order_id',orderIDs),
+ db.from('test_order_reviews').select('order_id,rating,body,created_at').in('order_id',orderIDs)
+ ]):[{data:[],error:null},{data:[],error:null}];
+ const disputesByOrder=indexOrderRecords(unwrap(disputeRows)),reviewsByOrder=indexOrderRecords(unwrap(reviewRows));
+ if(!target.isConnected||user?.id!==uid)return;
  const filters=document.createElement('div'),role=document.createElement('select'),state=document.createElement('select'),count=document.createElement('p'),cards=document.createElement('div');
  role.setAttribute('aria-label','Filter order role');state.setAttribute('aria-label','Filter order status');
  for(const [v,l] of [['all','All orders'],['buyer','Purchases'],['seller','Sales']])role.add(new Option(l,v));
@@ -67,7 +75,7 @@ async function cloudTestOrders(){
  line(card,'Created: '+new Date(order.created_at).toLocaleString());
  if(order.tracking_number){line(card,'Seller-reported tracking: '+(order.carrier||'')+' '+order.tracking_number);const url=carrierTrackingURL(order.carrier,order.tracking_number);if(url){const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Check carrier website';card.append(link);line(card,'External carrier lookup; test tracking may not exist.')}btn(card,'Copy tracking number',async()=>{try{await navigator.clipboard.writeText(order.tracking_number);line(card,'Tracking number copied.')}catch(e){const field=document.createElement('input');field.readOnly=true;field.value=order.tracking_number;field.setAttribute('aria-label','Tracking number to copy');card.append(field);field.select()}});}
 
- const dispute=unwrap(await db.from('test_order_disputes').select('status,reason,details,resolution_note').eq('order_id',order.id).maybeSingle());
+ const dispute=disputesByOrder.get(order.id);
  if(!target.isConnected||user?.id!==uid)return;
  if(dispute){line(card,'Test protection case: '+dispute.status+' · '+dispute.reason);line(card,dispute.details);if(dispute.resolution_note)line(card,'Resolution: '+dispute.resolution_note);}
  if(!dispute&&order.buyer_id===uid&&['paid','shipped','delivered'].includes(order.status)){
@@ -85,7 +93,7 @@ async function cloudTestOrders(){
  };
  }
 
- const review=unwrap(await db.from('test_order_reviews').select('rating,body,created_at').eq('order_id',order.id).maybeSingle());
+ const review=reviewsByOrder.get(order.id);
  if(!target.isConnected||user?.id!==uid)return;
  if(review){line(card,'Verified test-order review: '+review.rating+'/5');line(card,review.body);}
  else if(order.buyer_id===uid&&order.status==='delivered'){
