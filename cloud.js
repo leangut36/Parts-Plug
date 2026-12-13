@@ -39,6 +39,7 @@ function demoOrderHistory(){show('Demo orders');line(content,'Local simulation o
 function demoDispute(id){show('Demo buyer protection');line(content,'Practice only. No real claim or refund will be submitted.');const order=get('pp-demo-orders').find(o=>o.id===id);if(!order||order.state!=='delivered'||order.dispute){line(content,'This order is not eligible for a new demo case.');btn(content,'Back',demoOrderHistory);return}const reason=document.createElement('select');reason.setAttribute('aria-label','Issue reason');for(const value of ['Item not as described','Damaged item','Wrong item'])reason.add(new Option(value,value));content.append(reason);btn(content,'Open demo case',()=>{const orders=get('pp-demo-orders');put('pp-demo-orders',orders.map(o=>o.id===id&&o.state==='delivered'&&!o.dispute?{...o,dispute:{reason:reason.value,status:'submitted'}}:o));demoOrderHistory()});btn(content,'Cancel',demoOrderHistory)}
 btn(header,'Demo orders',demoOrderHistory);
 function carrierTrackingURL(carrier,tracking){const c=String(carrier||'').trim().toLowerCase(),t=String(tracking||'').trim();if(!/^[a-zA-Z0-9 -]{5,120}$/.test(t))return null;const q=encodeURIComponent(t);if(c==='ups')return 'https://www.ups.com/track?tracknum='+q;if(c==='usps')return 'https://tools.usps.com/go/TrackConfirmAction?tLabels='+q;if(c==='fedex'||c==='fed ex')return 'https://www.fedex.com/fedextrack/?trknbr='+q;if(c==='dhl')return 'https://www.dhl.com/us-en/home/tracking.html?tracking-id='+q;return null}
+function matchesOrderSearch(order,query){const terms=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const haystack=[order.id,order.listing_id,order.carrier,order.tracking_number,order.status].map(v=>String(v||'').toLowerCase()).join(' ');return terms.every(term=>haystack.includes(term))}
 async function cloudTestOrders(){
  if(!requireUser())return;
  const uid=user.id;show('Cloud test orders');
@@ -54,10 +55,11 @@ async function cloudTestOrders(){
  for(const [v,l] of [['all','All orders'],['buyer','Purchases'],['seller','Sales']])role.add(new Option(l,v));
  for(const v of ['all',...new Set(rows.map(o=>o.status))])state.add(new Option(v==='all'?'All statuses':v,v));
  count.setAttribute('role','status');filters.append(role,state,count);target.append(filters,cards);
+ const search=document.createElement('input');search.type='search';search.placeholder='Search order ID, tracking or carrier';search.setAttribute('aria-label','Search test orders');filters.prepend(search);
  const entries=[];
  function matchesOrder(order,uid,role,state){return (role==='all'||(role==='buyer'?order.buyer_id===uid:order.seller_id===uid))&&(state==='all'||order.status===state)}
- function applyFilters(){let n=0;for(const {order,card} of entries){card.hidden=!matchesOrder(order,uid,role.value,state.value);if(!card.hidden)n++}count.textContent=n+' of '+rows.length+' recent test orders'}
- role.onchange=state.onchange=applyFilters;
+ function applyFilters(){let n=0;for(const {order,card} of entries){card.hidden=!matchesOrder(order,uid,role.value,state.value)||!matchesOrderSearch(order,search.value);if(!card.hidden)n++}count.textContent=n+' of '+rows.length+' recent test orders'}
+ role.onchange=state.onchange=search.oninput=applyFilters;
  for(const order of rows){
  const card=document.createElement('article');cards.append(card);entries.push({order,card});applyFilters();
  line(card,'Test order '+order.id);
