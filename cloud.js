@@ -40,6 +40,7 @@ function demoDispute(id){show('Demo buyer protection');line(content,'Practice on
 btn(header,'Demo orders',demoOrderHistory);
 function carrierTrackingURL(carrier,tracking){const c=String(carrier||'').trim().toLowerCase(),t=String(tracking||'').trim();if(!/^[a-zA-Z0-9 -]{5,120}$/.test(t))return null;const q=encodeURIComponent(t);if(c==='ups')return 'https://www.ups.com/track?tracknum='+q;if(c==='usps')return 'https://tools.usps.com/go/TrackConfirmAction?tLabels='+q;if(c==='fedex'||c==='fed ex')return 'https://www.fedex.com/fedextrack/?trknbr='+q;if(c==='dhl')return 'https://www.dhl.com/us-en/home/tracking.html?tracking-id='+q;return null}
 function matchesOrderSearch(order,query){const terms=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const haystack=[order.id,order.listing_id,order.carrier,order.tracking_number,order.status].map(v=>String(v||'').toLowerCase()).join(' ');return terms.every(term=>haystack.includes(term))}
+function testOrderTimeline(order){const stages=['paid','shipped','delivered'];const index=stages.indexOf(order.status);return stages.map((stage,i)=>({stage,label:['Test order placed','Seller marked shipped','Marked delivered'][i],complete:index>=i,current:index===i}));}
 function indexOrderRecords(records){return new Map(records.map(record=>[record.order_id,record]))}
 async function cloudTestOrders(){
  if(!requireUser())return;
@@ -73,6 +74,7 @@ async function cloudTestOrders(){
  line(card,'Test order '+order.id);
  line(card,(order.seller_id===uid?'Seller':'Buyer')+' · '+order.status+' · '+order.currency+' '+(order.amount_cents/100).toFixed(2));
  line(card,'Created: '+new Date(order.created_at).toLocaleString());
+ const timeline=document.createElement('ol');timeline.setAttribute('aria-label','Test shipment progress');for(const step of testOrderTimeline(order)){const item=document.createElement('li');item.textContent=step.label+' — '+(step.complete?'Complete':'Pending');if(step.current)item.setAttribute('aria-current','step');timeline.append(item)}card.append(timeline);line(card,'Progress reflects recorded test status, not carrier scans.');
  if(order.tracking_number){line(card,'Seller-reported tracking: '+(order.carrier||'')+' '+order.tracking_number);const url=carrierTrackingURL(order.carrier,order.tracking_number);if(url){const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Check carrier website';card.append(link);line(card,'External carrier lookup; test tracking may not exist.')}btn(card,'Copy tracking number',async()=>{try{await navigator.clipboard.writeText(order.tracking_number);line(card,'Tracking number copied.')}catch(e){const field=document.createElement('input');field.readOnly=true;field.value=order.tracking_number;field.setAttribute('aria-label','Tracking number to copy');card.append(field);field.select()}});}
 
  const dispute=disputesByOrder.get(order.id);
