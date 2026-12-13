@@ -42,6 +42,13 @@ function carrierTrackingURL(carrier,tracking){const c=String(carrier||'').trim()
 function matchesOrderSearch(order,query){const terms=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const haystack=[order.id,order.listing_id,order.listing_title,order.carrier,order.tracking_number,order.status].map(v=>String(v||'').toLowerCase()).join(' ');return terms.every(term=>haystack.includes(term))}
 function testOrderTimeline(order){const stages=['paid','shipped','delivered'];const index=stages.indexOf(order.status);return stages.map((stage,i)=>({stage,label:['Test order placed','Seller marked shipped','Marked delivered'][i],complete:index>=i,current:index===i}));}
 function indexOrderRecords(records){return new Map(records.map(record=>[record.order_id,record]))}
+function orderNeedsAction(order,uid,dispute,review){
+ if(!order||!uid)return false;
+ if(order.seller_id===uid&&order.status==='paid'&&!order.tracking_number)return true;
+ if(order.buyer_id===uid&&order.status==='shipped')return true;
+ if(order.buyer_id===uid&&order.status==='delivered'&&!review&&!dispute)return true;
+ return false;
+}
 async function cloudTestOrders(){
  if(!requireUser())return;
  const uid=user.id;show('Cloud test orders');
@@ -66,16 +73,16 @@ async function cloudTestOrders(){
  role.setAttribute('aria-label','Filter order role');state.setAttribute('aria-label','Filter order status');
  for(const [v,l] of [['all','All orders'],['buyer','Purchases'],['seller','Sales']])role.add(new Option(l,v));
  for(const v of ['all',...new Set(rows.map(o=>o.status))])state.add(new Option(v==='all'?'All statuses':v,v));
- count.setAttribute('role','status');filters.append(role,state,count);target.append(filters,cards);
+ const actionOnly=document.createElement('input');actionOnly.type='checkbox';const actionLabel=document.createElement('label');actionLabel.append(actionOnly,document.createTextNode(' Needs my action'));count.setAttribute('role','status');filters.append(role,state,actionLabel,count);target.append(filters,cards);
  const search=document.createElement('input');search.type='search';search.placeholder='Search part, order ID, tracking or carrier';search.setAttribute('aria-label','Search test orders');filters.prepend(search);
  const entries=[];
  function matchesOrder(order,uid,role,state){return (role==='all'||(role==='buyer'?order.buyer_id===uid:order.seller_id===uid))&&(state==='all'||order.status===state)}
- function applyFilters(){let n=0;for(const {order,card} of entries){card.hidden=!matchesOrder(order,uid,role.value,state.value)||!matchesOrderSearch({...order,listing_title:orderTitles.get(order.listing_id)},search.value);if(!card.hidden)n++}count.textContent=n+' of '+rows.length+' recent test orders'}
- role.onchange=state.onchange=search.oninput=applyFilters;
+ function applyFilters(){let n=0;for(const {order,card} of entries){card.hidden=(actionOnly.checked&&!orderNeedsAction(order,uid,disputesByOrder.get(order.id),reviewsByOrder.get(order.id)))||!matchesOrder(order,uid,role.value,state.value)||!matchesOrderSearch({...order,listing_title:orderTitles.get(order.listing_id)},search.value);if(!card.hidden)n++}count.textContent=n+' of '+rows.length+' recent test orders'}
+ role.onchange=state.onchange=search.oninput=actionOnly.onchange=applyFilters;
  for(const order of rows){
  const card=document.createElement('article');cards.append(card);entries.push({order,card});applyFilters();
  line(card,orderTitles.get(order.listing_id)||'Listing unavailable');
- line(card,'Test order '+order.id);
+ line(card,'Test order '+order.id);if(orderNeedsAction(order,uid,disputesByOrder.get(order.id),reviewsByOrder.get(order.id)))line(card,'Next action: '+(order.status==='paid'?'Record shipment':order.status==='shipped'?'Confirm receipt':'Leave optional test review'));
  line(card,(order.seller_id===uid?'Seller':'Buyer')+' · '+order.status+' · '+order.currency+' '+(order.amount_cents/100).toFixed(2));
  line(card,'Created: '+new Date(order.created_at).toLocaleString());
  const timeline=document.createElement('ol');timeline.setAttribute('aria-label','Test shipment progress');for(const step of testOrderTimeline(order)){const item=document.createElement('li');item.textContent=step.label+' — '+(step.complete?'Complete':'Pending');if(step.current)item.setAttribute('aria-current','step');timeline.append(item)}card.append(timeline);line(card,'Progress reflects recorded test status, not carrier scans.');
@@ -125,7 +132,7 @@ async function cloudTestOrders(){
  catch(e){note.textContent=e.message;delivery.disabled=false}
  });
  }
- if(order.seller_id===uid&&!order.tracking_number){
+ if(order.seller_id===uid&&order.status==='paid'&&!order.tracking_number){
  const carrier=document.createElement('input'),tracking=document.createElement('input');
  carrier.placeholder='Carrier';carrier.setAttribute('aria-label','Carrier');carrier.maxLength=80;
  tracking.placeholder='Test tracking number';tracking.setAttribute('aria-label','Test tracking number');tracking.maxLength=120;
