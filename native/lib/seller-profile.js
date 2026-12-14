@@ -1,4 +1,4 @@
-const ALLOWED_FULFILLMENT = new Set(['shipping', 'local_pickup', 'both']);
+const ALLOWED_FULFILLMENT = new Set(['shipping', 'pickup', 'both']);
 
 function validateSellerProfile(input) {
   const display_name = String(input?.display_name ?? '').trim();
@@ -17,7 +17,7 @@ function validateSellerProfile(input) {
   }
   if (!/^\d+$/.test(rawDays)) return { ok: false, error: 'Handling time must be a whole number from 0 to 30.' };
   const handling_days = Number(rawDays);
-  if (!Number.isInteger(handling_days) || handling_days < 0 || handling_days > 30) {
+  if (!Number.isInteger(handling_days) || handling_days < 1 || handling_days > 14) {
     return { ok: false, error: 'Handling time must be between 0 and 30 days.' };
   }
   return { ok: true, value: { display_name, bio, specialty, fulfillment_method, handling_days } };
