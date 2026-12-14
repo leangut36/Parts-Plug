@@ -49,6 +49,13 @@ function orderNeedsAction(order,uid,dispute,review){
  if(order.buyer_id===uid&&order.status==='delivered'&&!review&&!dispute)return true;
  return false;
 }
+function protectionCaseMatches(dispute,filter){
+ if(filter==='all')return true;
+ if(filter==='none')return !dispute;
+ if(!dispute)return false;
+ if(filter==='open')return !['resolved','closed','rejected','refunded','dismissed'].includes(String(dispute.status).toLowerCase());
+ return ['resolved','closed','rejected','refunded','dismissed'].includes(String(dispute.status).toLowerCase());
+}
 async function cloudTestOrders(){
  if(!requireUser())return;
  const uid=user.id;show('Cloud test orders');
@@ -75,10 +82,11 @@ async function cloudTestOrders(){
  for(const v of ['all',...new Set(rows.map(o=>o.status))])state.add(new Option(v==='all'?'All statuses':v,v));
  const actionOnly=document.createElement('input');actionOnly.type='checkbox';const actionLabel=document.createElement('label');actionLabel.append(actionOnly,document.createTextNode(' Needs my action'));count.setAttribute('role','status');filters.append(role,state,actionLabel,count);target.append(filters,cards);
  const search=document.createElement('input');search.type='search';search.placeholder='Search part, order ID, tracking or carrier';search.setAttribute('aria-label','Search test orders');filters.prepend(search);
+ const protection=document.createElement('select');protection.setAttribute('aria-label','Filter buyer protection cases');for(const [v,l] of [['all','All protection cases'],['open','Active protection cases'],['closed','Closed protection cases'],['none','No protection case']])protection.add(new Option(l,v));filters.insertBefore(protection,count);
  const entries=[];
  function matchesOrder(order,uid,role,state){return (role==='all'||(role==='buyer'?order.buyer_id===uid:order.seller_id===uid))&&(state==='all'||order.status===state)}
- function applyFilters(){let n=0;for(const {order,card} of entries){card.hidden=(actionOnly.checked&&!orderNeedsAction(order,uid,disputesByOrder.get(order.id),reviewsByOrder.get(order.id)))||!matchesOrder(order,uid,role.value,state.value)||!matchesOrderSearch({...order,listing_title:orderTitles.get(order.listing_id)},search.value);if(!card.hidden)n++}count.textContent=n+' of '+rows.length+' recent test orders'}
- role.onchange=state.onchange=search.oninput=actionOnly.onchange=applyFilters;
+ function applyFilters(){let n=0;for(const {order,card} of entries){card.hidden=!protectionCaseMatches(disputesByOrder.get(order.id),protection.value)||(actionOnly.checked&&!orderNeedsAction(order,uid,disputesByOrder.get(order.id),reviewsByOrder.get(order.id)))||!matchesOrder(order,uid,role.value,state.value)||!matchesOrderSearch({...order,listing_title:orderTitles.get(order.listing_id)},search.value);if(!card.hidden)n++}count.textContent=n+' of '+rows.length+' recent test orders'}
+ protection.onchange=role.onchange=state.onchange=search.oninput=actionOnly.onchange=applyFilters;
  for(const order of rows){
  const card=document.createElement('article');cards.append(card);entries.push({order,card});applyFilters();
  line(card,orderTitles.get(order.listing_id)||'Listing unavailable');
