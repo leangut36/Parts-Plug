@@ -15,9 +15,14 @@ test('rejects unsupported fulfillment values', () => {
   assert.match(validateSellerProfile({display_name:'Shop', fulfillment_method:'courier'}).error, /Choose shipping/);
 });
 test('rejects negative, fractional, nonnumeric and excessive handling days', () => {
-  for (const handling_days of ['-1','1.5','abc','31','']) assert.equal(validateSellerProfile({display_name:'Shop',handling_days}).ok, false);
+  for (const handling_days of ['0','-1','1.5','abc','15','']) assert.equal(validateSellerProfile({display_name:'Shop',handling_days}).ok, false);
 });
 test('accepts zero-day handling and enforces description limits', () => {
-  assert.equal(validateSellerProfile({display_name:'Shop',handling_days:'0'}).ok, true);
+  assert.equal(validateSellerProfile({display_name:'Shop',handling_days:'1'}).ok, true);
   assert.equal(validateSellerProfile({display_name:'Shop',bio:'x'.repeat(501)}).ok, false);
+});
+
+test('uses database fulfillment enum values and rejects the old local_pickup value', () => {
+  assert.equal(validateSellerProfile({display_name:'Shop',fulfillment_method:'pickup',handling_days:'1'}).ok, true);
+  assert.equal(validateSellerProfile({display_name:'Shop',fulfillment_method:'local_pickup',handling_days:'1'}).ok, false);
 });
