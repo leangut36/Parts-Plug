@@ -7,11 +7,11 @@ function validateSellerProfile(input) {
   const fulfillment_method = String(input?.fulfillment_method ?? 'shipping');
   const rawDays = String(input?.handling_days ?? '').trim();
 
-  if (display_name.length < 2 || display_name.length > 60) {
-    return { ok: false, error: 'Shop name must be 2–60 characters.' };
+  if (display_name.length < 2 || display_name.length > 40) {
+    return { ok: false, error: 'Shop name must be 2–40 characters.' };
   }
   if (bio.length > 500) return { ok: false, error: 'Shop description must be 500 characters or fewer.' };
-  if (specialty.length > 100) return { ok: false, error: 'Specialty must be 100 characters or fewer.' };
+  if (specialty.length > 80) return { ok: false, error: 'Specialty must be 80 characters or fewer.' };
   if (!ALLOWED_FULFILLMENT.has(fulfillment_method)) {
     return { ok: false, error: 'Choose shipping, pickup, or both.' };
   }
