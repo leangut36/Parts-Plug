@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "PartsPlug",
+    "slug": "partsplug",
+    "scheme": "partsplug",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.partsplug.marketplace" },
+    "android": { "package": "com.partsplug.marketplace" },
+    "plugins": ["expo-secure-store"],
+    "extra": { "eas": { "projectId": "00000000-0000-0000-0000-000000000000" } }
+  }
+}
