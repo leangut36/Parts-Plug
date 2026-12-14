@@ -9,7 +9,7 @@ test('normalizes and accepts a complete seller profile', () => {
 });
 test('rejects missing or overlong shop names', () => {
   assert.equal(validateSellerProfile({display_name:'A'}).ok, false);
-  assert.equal(validateSellerProfile({display_name:'x'.repeat(61)}).ok, false);
+  assert.equal(validateSellerProfile({display_name:'x'.repeat(41)}).ok, false);
 });
 test('rejects unsupported fulfillment values', () => {
   assert.match(validateSellerProfile({display_name:'Shop', fulfillment_method:'courier'}).error, /Choose shipping/);
