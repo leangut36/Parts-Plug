@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, Sa
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
+import { summarizeInventory } from './lib/inventory';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -106,6 +107,7 @@ export default function App() {
   }
 
   const update = (field, value) => { setSaved(false); setProfile(current => ({ ...current, [field]: value })); };
+  const inventorySummary = summarizeInventory(inventory);
   if (loading) return <SafeAreaView style={styles.center}><ActivityIndicator color="#d7ff55" /></SafeAreaView>;
 
   return <SafeAreaView style={styles.screen}>
@@ -134,7 +136,7 @@ export default function App() {
           <Action title={saving ? 'Saving…' : 'Save seller profile'} onPress={saveProfile} disabled={saving} />
           {saved && <Text style={styles.success}>✓ Profile saved</Text>}
           <Text style={styles.sectionHeading}>YOUR INVENTORY</Text>
-          <Text style={styles.muted}>Your 50 most recent listings. Inventory changes are restricted to your account by Supabase RLS.</Text>
+          <Text style={styles.muted}>{inventorySummary.active} available · {inventorySummary.sold} sold · ${inventorySummary.activeValue.toFixed(2)} active value. Your 50 most recent listings.</Text>
           <Action title={inventoryLoading ? 'Refreshing…' : 'Refresh inventory'} secondary onPress={refreshInventory} disabled={inventoryLoading} />
           {!!inventoryError && <Text style={styles.error}>{inventoryError}</Text>}
           {!inventoryLoading && inventory.length === 0 && !inventoryError && <Text style={styles.muted}>No listings found yet.</Text>}
