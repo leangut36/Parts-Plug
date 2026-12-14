@@ -38,6 +38,16 @@ function demoReview(id){show('Demo purchase review');line(content,'Local practic
 function demoOrderHistory(){show('Demo orders');line(content,'Local simulation only. No carrier, payment or real order is involved.');const orders=get('pp-demo-orders');if(!orders.length)line(content,'No demo orders yet. Complete a sample checkout first.');for(const order of orders){const card=document.createElement('article');line(card,'Demo order '+order.id);line(card,order.titles.join(' · '));line(card,'Total: $'+Number(order.total).toFixed(2));line(card,'Shipment: '+order.state);if(order.delivery)line(card,'Delivery: '+order.delivery);if(order.delivery!=='Local pickup')line(card,'Simulated tracking reference: DEMO-'+order.id.slice(0,8).toUpperCase());for(const event of order.events||[])line(card,event.state+' · '+new Date(event.at).toLocaleString());if(order.state!=='delivered')btn(card,'Simulate next shipment step',()=>{put('pp-demo-orders',get('pp-demo-orders').map(o=>o.id===order.id?demoShipment(o,'advance'):o));demoOrderHistory()});if(order.state==='delivered'&&!order.dispute)btn(card,'Demo buyer protection',()=>demoDispute(order.id));if(order.state==='delivered'&&!order.review)btn(card,'Review demo purchase',()=>demoReview(order.id));if(order.review){line(card,'Demo review: '+order.review.rating+'/5');line(card,order.review.body);}if(order.dispute)line(card,'Demo case: '+order.dispute.reason+' · '+order.dispute.status);content.append(card)}}
 function demoDispute(id){show('Demo buyer protection');line(content,'Practice only. No real claim or refund will be submitted.');const order=get('pp-demo-orders').find(o=>o.id===id);if(!order||order.state!=='delivered'||order.dispute){line(content,'This order is not eligible for a new demo case.');btn(content,'Back',demoOrderHistory);return}const reason=document.createElement('select');reason.setAttribute('aria-label','Issue reason');for(const value of ['Item not as described','Damaged item','Wrong item'])reason.add(new Option(value,value));content.append(reason);btn(content,'Open demo case',()=>{const orders=get('pp-demo-orders');put('pp-demo-orders',orders.map(o=>o.id===id&&o.state==='delivered'&&!o.dispute?{...o,dispute:{reason:reason.value,status:'submitted'}}:o));demoOrderHistory()});btn(content,'Cancel',demoOrderHistory)}
 btn(header,'Demo orders',demoOrderHistory);
+function normalizeTestShipment(carrier,tracking){
+ const c=String(carrier||'').trim().toLowerCase().replace(/\s+/g,'');
+ const names={ups:'UPS',usps:'USPS',fedex:'FedEx',dhl:'DHL'};
+ const raw=String(tracking||'').trim();
+ if(!Object.prototype.hasOwnProperty.call(names,c))throw Error('Select a supported carrier.');
+ if(!/^[a-zA-Z0-9 -]{5,120}$/.test(raw))throw Error('Enter a valid test tracking number.');
+ const t=raw.replace(/[ -]/g,'').toUpperCase();
+ if(!/^[A-Z0-9]{5,40}$/.test(t)||!/[0-9]/.test(t))throw Error('Tracking must contain 5–40 letters or digits, including a digit.');
+ return {carrier:names[c],tracking:t};
+}
 function carrierTrackingURL(carrier,tracking){const c=String(carrier||'').trim().toLowerCase(),t=String(tracking||'').trim();if(!/^[a-zA-Z0-9 -]{5,120}$/.test(t))return null;const q=encodeURIComponent(t);if(c==='ups')return 'https://www.ups.com/track?tracknum='+q;if(c==='usps')return 'https://tools.usps.com/go/TrackConfirmAction?tLabels='+q;if(c==='fedex'||c==='fed ex')return 'https://www.fedex.com/fedextrack/?trknbr='+q;if(c==='dhl')return 'https://www.dhl.com/us-en/home/tracking.html?tracking-id='+q;return null}
 function matchesOrderSearch(order,query){const terms=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);const haystack=[order.id,order.listing_id,order.listing_title,order.carrier,order.tracking_number,order.status].map(v=>String(v||'').toLowerCase()).join(' ');return terms.every(term=>haystack.includes(term))}
 function testOrderTimeline(order){const stages=['paid','shipped','delivered'];const index=stages.indexOf(order.status);return stages.map((stage,i)=>({stage,label:['Test order placed','Seller marked shipped','Marked delivered'][i],complete:index>=i,current:index===i}));}
@@ -141,14 +151,16 @@ async function cloudTestOrders(){
  });
  }
  if(order.seller_id===uid&&order.status==='paid'&&!order.tracking_number){
- const carrier=document.createElement('input'),tracking=document.createElement('input');
- carrier.placeholder='Carrier';carrier.setAttribute('aria-label','Carrier');carrier.maxLength=80;
+ const carrier=document.createElement('select'),tracking=document.createElement('input');
+ carrier.setAttribute('aria-label','Carrier');
+ for(const name of ['UPS','USPS','FedEx','DHL']){const option=document.createElement('option');option.value=name;option.textContent=name;carrier.append(option);}
+ line(card,'Choose a carrier and enter a test tracking number. Format checks do not verify shipment with the carrier.');
  tracking.placeholder='Test tracking number';tracking.setAttribute('aria-label','Test tracking number');tracking.maxLength=120;
  card.append(carrier,tracking);
  const saveButton=btn(card,'Record test shipment',async()=>{
  if(user?.id!==uid||!target.isConnected)return;
- const c=carrier.value.trim(),t=tracking.value.trim();
- if(!c||!t)throw Error('Enter carrier and tracking number.');
+ const shipment=normalizeTestShipment(carrier.value,tracking.value);
+ const c=shipment.carrier,t=shipment.tracking;
  saveButton.disabled=true;
  try{unwrap(await db.rpc('ship_test_order',{p_order:order.id,p_carrier:c,p_tracking:t}));if(target.isConnected&&user?.id===uid)await cloudTestOrders()}
  finally{saveButton.disabled=false}
