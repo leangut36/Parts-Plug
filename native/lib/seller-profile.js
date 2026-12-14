@@ -15,7 +15,7 @@ function validateSellerProfile(input) {
   if (!ALLOWED_FULFILLMENT.has(fulfillment_method)) {
     return { ok: false, error: 'Choose shipping, local pickup, or both.' };
   }
-  if (!/^\\d+$/.test(rawDays)) return { ok: false, error: 'Handling time must be a whole number from 0 to 30.' };
+  if (!/^\d+$/.test(rawDays)) return { ok: false, error: 'Handling time must be a whole number from 0 to 30.' };
   const handling_days = Number(rawDays);
   if (!Number.isInteger(handling_days) || handling_days < 0 || handling_days > 30) {
     return { ok: false, error: 'Handling time must be between 0 and 30 days.' };
