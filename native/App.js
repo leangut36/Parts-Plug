@@ -20,6 +20,9 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [inventory, setInventory] = useState([]);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
+  const [inventoryError, setInventoryError] = useState('');
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -40,6 +43,37 @@ export default function App() {
       });
     return () => { alive = false; };
   }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (!session?.user?.id) { setInventory([]); return; }
+    let alive = true;
+    setInventoryLoading(true); setInventoryError('');
+    supabase.from('listings').select('id,title,price,brand,category,fitment,condition,sold,created_at')
+      .eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(50)
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) setInventoryError(error.message);
+        else setInventory(data || []);
+        setInventoryLoading(false);
+      });
+    return () => { alive = false; };
+  }, [session?.user?.id]);
+
+  async function refreshInventory() {
+    if (!session?.user?.id) return;
+    setInventoryLoading(true); setInventoryError('');
+    const { data, error } = await supabase.from('listings').select('id,title,price,brand,category,fitment,condition,sold,created_at')
+      .eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(50);
+    if (error) setInventoryError(error.message); else setInventory(data || []);
+    setInventoryLoading(false);
+  }
+
+  async function toggleSold(item) {
+    const { data, error } = await supabase.from('listings').update({ sold: !item.sold })
+      .eq('id', item.id).eq('user_id', session.user.id).select('id,sold').maybeSingle();
+    if (error || !data) return Alert.alert('Listing not updated', error?.message || 'No listing was changed.');
+    setInventory(current => current.map(row => row.id === item.id ? { ...row, sold: data.sold } : row));
+  }
 
   async function authenticate(mode) {
     if (!supabase) return Alert.alert('Configuration needed', 'Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in native/.env.');
@@ -94,11 +128,23 @@ export default function App() {
           <Field label="SPECIALTY" value={profile.specialty} onChangeText={v => update('specialty', v)} placeholder="BMW, Honda, wheels, OEM parts…" />
           <Text style={styles.label}>FULFILLMENT</Text>
           <View style={styles.choices}>
-            {['shipping', 'local_pickup', 'both'].map(v => <Pressable key={v} onPress={() => update('fulfillment_method', v)} style={[styles.choice, profile.fulfillment_method === v && styles.selected]}><Text style={styles.choiceText}>{v === 'local_pickup' ? 'Pickup' : v === 'both' ? 'Both' : 'Shipping'}</Text></Pressable>)}
+            {['shipping', 'pickup', 'both'].map(v => <Pressable key={v} onPress={() => update('fulfillment_method', v)} style={[styles.choice, profile.fulfillment_method === v && styles.selected]}><Text style={styles.choiceText}>{v === 'pickup' ? 'Pickup' : v === 'both' ? 'Both' : 'Shipping'}</Text></Pressable>)}
           </View>
           <Field label="HANDLING TIME (DAYS)" value={profile.handling_days} onChangeText={v => update('handling_days', v)} keyboardType="number-pad" />
           <Action title={saving ? 'Saving…' : 'Save seller profile'} onPress={saveProfile} disabled={saving} />
           {saved && <Text style={styles.success}>✓ Profile saved</Text>}
+          <Text style={styles.sectionHeading}>YOUR INVENTORY</Text>
+          <Text style={styles.muted}>Your 50 most recent listings. Inventory changes are restricted to your account by Supabase RLS.</Text>
+          <Action title={inventoryLoading ? 'Refreshing…' : 'Refresh inventory'} secondary onPress={refreshInventory} disabled={inventoryLoading} />
+          {!!inventoryError && <Text style={styles.error}>{inventoryError}</Text>}
+          {!inventoryLoading && inventory.length === 0 && !inventoryError && <Text style={styles.muted}>No listings found yet.</Text>}
+          {inventory.map(item => <View key={item.id} style={styles.inventoryCard}>
+            <Text style={styles.inventoryTitle}>{item.title}</Text>
+            <Text style={styles.muted}>{[item.brand, item.category, item.condition].filter(Boolean).join(' · ')}</Text>
+            <Text style={styles.inventoryPrice}>${Number(item.price || 0).toFixed(2)} · {item.sold ? 'SOLD' : 'AVAILABLE'}</Text>
+            {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
+            <Action title={item.sold ? 'Mark available' : 'Mark sold'} secondary onPress={() => toggleSold(item)} />
+          </View>)}
           <Action title="Sign out" secondary onPress={() => supabase.auth.signOut()} />
         </>}
         <Text style={styles.footer}>Test mode only · No payments · No shipping labels · Your existing RLS policies protect profile writes.</Text>
@@ -114,5 +160,5 @@ function Action({ title, onPress, secondary, disabled }) {
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.action, secondary && styles.secondary, disabled && styles.disabled]}><Text style={styles.actionText}>{title}</Text></Pressable>;
 }
 const styles = StyleSheet.create({
-  flex:{flex:1},screen:{flex:1,backgroundColor:'#111'},center:{flex:1,backgroundColor:'#111',alignItems:'center',justifyContent:'center'},content:{padding:24,paddingTop:36,paddingBottom:60},brand:{fontSize:29,fontWeight:'900',letterSpacing:-1.5,color:'#f4f4ee'},dot:{color:'#d7ff55'},kicker:{color:'#d7ff55',fontSize:10,letterSpacing:2,marginTop:8,marginBottom:38},heading:{color:'#fff',fontSize:32,fontWeight:'800',letterSpacing:-1,lineHeight:38},muted:{color:'#aaa',fontSize:14,lineHeight:22,marginTop:10,marginBottom:26},field:{marginBottom:18},label:{color:'#aaa',fontSize:10,fontWeight:'800',letterSpacing:1.5,marginBottom:8},input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:15,color:'#fff',fontSize:16,borderRadius:8},multiline:{minHeight:105,textAlignVertical:'top'},choices:{flexDirection:'row',gap:8,marginBottom:20},choice:{flex:1,padding:13,borderWidth:1,borderColor:'#393939',borderRadius:8,alignItems:'center'},selected:{borderColor:'#d7ff55',backgroundColor:'#292f1a'},choiceText:{color:'#fff',fontWeight:'700'},action:{backgroundColor:'#d7ff55',padding:16,borderRadius:8,alignItems:'center',marginTop:10},secondary:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444'},actionText:{color:'#111',fontWeight:'900'},disabled:{opacity:.5},success:{color:'#d7ff55',marginTop:14,fontWeight:'700'},footer:{color:'#777',fontSize:11,lineHeight:17,marginTop:38}
+  flex:{flex:1},screen:{flex:1,backgroundColor:'#111'},center:{flex:1,backgroundColor:'#111',alignItems:'center',justifyContent:'center'},content:{padding:24,paddingTop:36,paddingBottom:60},brand:{fontSize:29,fontWeight:'900',letterSpacing:-1.5,color:'#f4f4ee'},dot:{color:'#d7ff55'},kicker:{color:'#d7ff55',fontSize:10,letterSpacing:2,marginTop:8,marginBottom:38},heading:{color:'#fff',fontSize:32,fontWeight:'800',letterSpacing:-1,lineHeight:38},muted:{color:'#aaa',fontSize:14,lineHeight:22,marginTop:10,marginBottom:26},field:{marginBottom:18},label:{color:'#aaa',fontSize:10,fontWeight:'800',letterSpacing:1.5,marginBottom:8},input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:15,color:'#fff',fontSize:16,borderRadius:8},multiline:{minHeight:105,textAlignVertical:'top'},choices:{flexDirection:'row',gap:8,marginBottom:20},choice:{flex:1,padding:13,borderWidth:1,borderColor:'#393939',borderRadius:8,alignItems:'center'},selected:{borderColor:'#d7ff55',backgroundColor:'#292f1a'},choiceText:{color:'#fff',fontWeight:'700'},action:{backgroundColor:'#d7ff55',padding:16,borderRadius:8,alignItems:'center',marginTop:10},secondary:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444'},actionText:{color:'#111',fontWeight:'900'},disabled:{opacity:.5},success:{color:'#d7ff55',marginTop:14,fontWeight:'700'},sectionHeading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},inventoryCard:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},inventoryTitle:{color:'#fff',fontSize:16,fontWeight:'800'},inventoryPrice:{color:'#d7ff55',fontWeight:'800',marginTop:8},error:{color:'#ff8b8b',marginTop:10},footer:{color:'#777',fontSize:11,lineHeight:17,marginTop:38}
 });
