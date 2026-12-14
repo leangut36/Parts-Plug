@@ -1,0 +1,16 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const vm=require('node:vm');
+const context={};vm.runInNewContext(readFileSync('preview/v85/fitment.js','utf8'),context);
+const assess=context.PartsPlugFitment.assess;
+const civic={year:2018,make:'Honda',model:'Civic'};
+test('explicit year range and make/model returns possible, not guaranteed',()=>assert.equal(assess('2016-2020 Honda Civic',civic),'possible'));
+test('single explicit year is supported',()=>assert.equal(assess('2018 Honda Civic',civic),'possible'));
+test('year outside explicit range is rejected',()=>assert.equal(assess('2016-2017 Honda Civic',civic),'year-mismatch'));
+test('explicit exclusion overrides broad range',()=>assert.equal(assess('2016-2020 Honda Civic except 2018',civic),'year-mismatch'));
+test('make/model token matching avoids substring false positives',()=>assert.equal(assess('2016-2020 Honda Civic Type R', {...civic,model:'Civic Si'}),'unknown'));
+test('missing year range remains unknown',()=>assert.equal(assess('Honda Civic',civic),'unknown'));
+test('invalid vehicle data remains unknown',()=>assert.equal(assess('2016-2020 Honda Civic',{...civic,year:0}),'unknown'));
+test('accent and punctuation normalization works',()=>assert.equal(context.PartsPlugFitment.normalize('CITROËN C4'),'citroen c4'));
