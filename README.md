@@ -1,26 +1,47 @@
 # PartsPlug
 
-A car-parts marketplace prototype with My Garage, VIN decoding, and camera-based VIN text recognition.
+A car-parts marketplace prototype with a Supabase-backed marketplace preview, My Garage, VIN decoding, seller profiles, offers, messaging, community builds, and demo order workflows.
 
-## Website (GitHub Pages)
+## Open the app
 
-The root `index.html` is a static site. In repository **Settings → Pages**, choose **Deploy from a branch → main → /(root)**. The URL will be `https://leangut36.github.io/Parts-Plug/` once GitHub Pages finishes publishing.
+- **Current cloud-backed preview:** https://leangut36.github.io/Parts-Plug/preview/v85/
+- **Repository:** https://github.com/leangut36/Parts-Plug
 
-### How the Garage works
+The preview uses the Supabase project configured in `preview/v85/cloud.js`. GitHub Pages must be enabled for the links above to load. The root `index.html` is an older standalone/local prototype and is not the current cloud-backed marketplace experience.
 
-Select **Garage → Add vehicle**. Enter a 17-character VIN and select **Decode & add car**, or take/upload a VIN photo. The photo scanner attempts to recognize the text; **confirm the VIN before decoding**. Confirm the decoded vehicle before saving. Manual entry is also available.
+## Important feature limitations
 
-The site uses NHTSA's public VIN decoding API and Tesseract.js for browser OCR. VIN lookup requires internet access. Vehicles, saved parts, and listings are stored **only in that browser**, not shared between users/devices. The photos of demo parts are external reference images. The compatibility filter is keyword-based and does not verify exact fitment.
+- Checkout and order flows are demo/test only. No live payment processing, Stripe payouts, or real refunds are enabled.
+- Shipping preferences and tracking validation exist, but carrier label purchase, carrier webhooks, and independent delivery confirmation are not production integrations.
+- Fitment matching is advisory and must not be represented as guaranteed vehicle compatibility.
+- Push subscriptions and service-worker handling exist; actual background delivery must be tested on supported devices and browsers.
+- The web/PWA is not a certified native iOS or Android app. There is currently no Expo React Native project in this repository.
+- The community build gallery stores up to five compressed photos per build.
 
-## Development backend (not connected to the static site)
+## Garage
 
-`server.js` contains an experimental Express + SQLite API for garage, catalog, VIN cache, and listings. Node 20+ is recommended.
+Select **Garage → Add vehicle**. Enter a 17-character VIN and select **Decode & add car**, or take/upload a VIN photo. Confirm the recognized VIN and decoded vehicle before saving. Manual entry is also available. VIN decoding uses NHTSA's public API; browser OCR uses Tesseract.js.
+
+## Architecture
+
+- `preview/v85/`: current Supabase-backed PWA frontend.
+- `supabase/`: database migrations and SQL maintenance scripts.
+- Root `index.html`: older local/browser prototype.
+- `server.js`: experimental Express + SQLite API. It is not the deployed marketplace backend. It uses placeholder `x-user-id` authentication and must not be exposed publicly.
+
+## Security and operations
+
+The public Supabase publishable key is intended for browser use; data access must be enforced by Postgres Row Level Security. Never put a service-role key or other server secret in browser code. Apply migrations in order and review Supabase Security Advisor findings before production use.
+
+Recent security hardening restricts offer replies and dispute notes to order participants, removes redundant push-subscription policies, and uses invoker-rights buyer write RPCs.
+
+## Local checks
+
+Node.js 20+ is recommended for the legacy API and repository checks.
 
 ```bash
 npm install
-npm start
+npm run check
 ```
 
-The server listens on `127.0.0.1:3000` **only**. It uses a placeholder `x-user-id` header as authentication, which is insecure. **Do not expose or deploy it publicly** before replacing that mechanism with verified user authentication, authorization checks, and appropriate input validation. GitHub Pages does not run Node.js or SQLite, and the static frontend does not currently call this backend.
-
-For a real multi-user marketplace, the next step is to design and deploy authenticated storage and connect the frontend to it.
+GitHub Pages serves static files only; it does not run Node.js or SQLite.
