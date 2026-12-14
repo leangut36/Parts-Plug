@@ -13,12 +13,12 @@ function validateSellerProfile(input) {
   if (bio.length > 500) return { ok: false, error: 'Shop description must be 500 characters or fewer.' };
   if (specialty.length > 100) return { ok: false, error: 'Specialty must be 100 characters or fewer.' };
   if (!ALLOWED_FULFILLMENT.has(fulfillment_method)) {
-    return { ok: false, error: 'Choose shipping, local pickup, or both.' };
+    return { ok: false, error: 'Choose shipping, pickup, or both.' };
   }
-  if (!/^\d+$/.test(rawDays)) return { ok: false, error: 'Handling time must be a whole number from 0 to 30.' };
+  if (!/^\d+$/.test(rawDays)) return { ok: false, error: 'Handling time must be a whole number from 1 to 14.' };
   const handling_days = Number(rawDays);
   if (!Number.isInteger(handling_days) || handling_days < 1 || handling_days > 14) {
-    return { ok: false, error: 'Handling time must be between 0 and 30 days.' };
+    return { ok: false, error: 'Handling time must be between 1 and 14 days.' };
   }
   return { ok: true, value: { display_name, bio, specialty, fulfillment_method, handling_days } };
 }
