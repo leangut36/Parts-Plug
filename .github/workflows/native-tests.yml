@@ -1,0 +1,27 @@
+name: Native seller onboarding tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'native/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'native/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run native seller profile tests
+        working-directory: native
+        run: node --test test/*.test.cjs
