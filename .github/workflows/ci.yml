@@ -22,6 +22,6 @@ jobs:
         with:
           node-version: 22
       - name: Run fitment regression tests
-        run: npm run test:fitment
+        run: npm run test:fitment && npm run test:order-activity
       - name: Run repository checks
         run: npm run check
