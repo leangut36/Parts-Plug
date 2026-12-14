@@ -403,17 +403,55 @@ async function sellerSetup(){
 function filterInventory(rows,mode,query){const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean);return rows.filter(p=>(mode==='all'||(mode==='sold'?!!p.sold:!p.sold))&&terms.every(t=>[p.title,p.brand,p.category,p.fitment,p.condition].join(' ').toLowerCase().includes(t)))}
 async function sellerInventory(){
  if(!requireUser())return;
- const uid=user.id;show('My inventory');const target=document.createElement('section');content.append(target);
+ const uid=user.id;show('My inventory');
+ const target=document.createElement('section');content.append(target);
  const active=()=>target.isConnected&&user?.id===uid;
  const status=document.createElement('p');status.setAttribute('role','status');target.append(status);
  const search=document.createElement('input');search.type='search';search.placeholder='Search your parts';search.setAttribute('aria-label','Search inventory');
- const mode=document.createElement('select');mode.setAttribute('aria-label','Inventory status');for(const [v,l] of [['all','All listings'],['active','Available'],['sold','Sold']])mode.add(new Option(l,v));
- target.append(search,mode);btn(target,'Add a listing',()=>{if(active())openListingForm()});
+ const mode=document.createElement('select');mode.setAttribute('aria-label','Inventory status');
+ for(const [v,l] of [['all','All listings'],['active','Available'],['sold','Sold']])mode.add(new Option(l,v));
+ target.append(search,mode);
+ btn(target,'Add a listing',()=>{if(active())openListingForm()});
  const summary=document.createElement('p'),list=document.createElement('div');target.append(summary,list);
  let rows=[],sequence=0;
- function draw(){if(!active())return;list.replaceChildren();const filtered=filterInventory(rows,mode.value,search.value);
- const available=rows.filter(p=>!p.sold),value=available.reduce((n,p)=>n+(Number.isFinite(Number(p.price))?Number(p.price):0),0);
- summary.textContent=available.length+' available · '+(rows.length-available.length)+' sold · 
+ function draw(){
+  if(!active())return;
+  list.replaceChildren();
+  const filtered=filterInventory(rows,mode.value,search.value);
+  const available=rows.filter(p=>!p.sold);
+  const value=available.reduce((n,p)=>n+(Number.isFinite(Number(p.price))?Number(p.price):0),0);
+  summary.textContent=available.length+' available · '+(rows.length-available.length)+' sold · $'+value.toFixed(2)+' active listing value';
+  if(!filtered.length){line(list,rows.length?'No listings match this filter.':'You have not published any parts yet.');return;}
+  for(const p of filtered){
+   const card=document.createElement('article');card.className='inventory-card';
+   const title=document.createElement('h3');title.textContent=p.title||'Untitled listing';card.append(title);
+   line(card,[p.brand,p.category,p.condition].filter(Boolean).join(' · ')||'Part listing');
+   line(card,'$'+Number(p.price||0).toFixed(2)+(p.sold?' · SOLD':' · AVAILABLE'));
+   if(p.fitment)line(card,'Fitment: '+p.fitment);
+   btn(card,'View listing',()=>{if(active())view(p.id)});
+   btn(card,p.sold?'Mark available':'Mark sold',async()=>{
+    if(!active())return;
+    if(!confirm(p.sold?'Reopen this listing?':'Mark this listing as sold?'))return;
+    const result=unwrap(await db.from('listings').update({sold:!p.sold}).eq('id',p.id).eq('user_id',uid).select('id').maybeSingle());
+    if(!result)throw Error('Listing was not updated. Refresh and try again.');
+    cache.clear();await load();
+   });
+   list.append(card);
+  }
+ }
+ async function load(){
+  const seq=++sequence;if(!active())return;
+  status.textContent='Loading inventory…';
+  try{
+   const result=unwrap(await db.from('listings').select('id,user_id,title,price,brand,category,fitment,condition,sold,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(100));
+   if(!active()||seq!==sequence)return;
+   rows=result||[];status.textContent=rows.length?'Inventory updated.':'';
+   draw();
+  }catch(e){if(active()&&seq===sequence)status.textContent=e.message||'Unable to load inventory.'}
+ }
+ search.addEventListener('input',draw);mode.addEventListener('change',draw);
+ await load();
+}
 btn(header,'My profile',()=>{if(requireUser())return sellerProfile(user.id)}).classList.add('mobile-profile');window.openMobileProfile=()=>{show('Profile');const menu=document.createElement('div');menu.className='mobile-profile-menu';content.append(menu);btn(menu,user?'My seller profile':'Sign in / Register',()=>{if(requireUser())return sellerProfile(user.id)});btn(menu,'Seller setup',sellerSetup);btn(menu,'Shipping preferences',sellerShippingPreferences);btn(menu,'My inventory',sellerInventory);btn(menu,'Seller analytics',sellerAnalytics);btn(menu,'Track a package',trackPackage);btn(menu,'My orders',myOrders);btn(menu,'Shipping planner',shippingPlanner);btn(menu,'Buyer safety',buyerSafety);btn(menu,'My reports',myReports);btn(menu,'My garage',()=>{panel.hidden=true;product.hidden=true;openGarage()});btn(menu,'Offers',allOffers);btn(menu,'Recently viewed',()=>list('pp-recent','Recently viewed'));btn(menu,'Following',async()=>{if(!requireUser())return;show('Following');const target=document.createElement('div');content.append(target);const rows=unwrap(await db.from('seller_follows').select('seller').eq('follower',user.id).limit(100));if(!target.isConnected)return;if(!rows.length)line(target,'Follow sellers to find their shops here.');for(const s of rows){const profile=unwrap(await db.from('seller_profiles').select('display_name').eq('user_id',s.seller).maybeSingle());if(target.isConnected)btn(target,profile?.display_name||'Seller '+s.seller.slice(0,8),()=>sellerProfile(s.seller))}});btn(menu,'For you',recommendations);btn(menu,'Community builds',communityBuilds);btn(menu,'Notifications',()=>{show('Notifications');btn(content,'Open messages',messages);line(content,'Enable alerts on this device. On iPhone, install PartsPlug to your Home Screen first.');btn(content,'Enable background push',async()=>{if(!requireUser())return;try{if(!navigator.serviceWorker||!window.PushManager)throw Error('Install PartsPlug or use a browser supporting Web Push.');const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('Notification permission was not granted.');const config=unwrap(await db.functions.invoke('marketplace-push',{body:{action:'config'}}));const reg=await navigator.serviceWorker.ready;const key=Uint8Array.from(atob(config.publicKey.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(config.publicKey.length/4)*4,'=')),c=>c.charCodeAt(0));const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});unwrap(await db.from('push_subscriptions').upsert({user_id:user.id,endpoint:sub.endpoint,subscription:sub.toJSON()}));line(content,'Background subscription saved.')}catch(e){line(content,e.message||'Unable to enable background push.')}});btn(content,'Disable background push',async()=>{if(!requireUser())return;try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){unwrap(await db.from('push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',sub.endpoint));await sub.unsubscribe()}line(content,'Background push disabled on this device.')}catch(e){line(content,e.message)}});btn(content,'Enable device notifications',async()=>{if(!('Notification' in window)){line(content,'This browser does not support device notifications.');return}const permission=await Notification.requestPermission();line(content,permission==='granted'?'Device notifications enabled while the site is running.':'Device notifications not enabled.')})});btn(menu,'Account',()=>$('accountButton').click());btn(menu,'Settings',()=>$('openSettings').click());btn(menu,'Install app',()=>$('appDownload').click())};window.openMobileHome=(search=false)=>{panel.hidden=true;product.hidden=true;marketMode('all');if(search){$('search').scrollIntoView({block:'center'});$('search').focus()}};
 const soldPhoto=photo;photo=p=>soldPhoto(p)+(p.sold?'<span style="position:absolute;top:8px;left:8px;background:#111;color:white;padding:5px 9px;font-weight:bold">SOLD</span>':'');
 
