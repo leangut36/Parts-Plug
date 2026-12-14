@@ -545,6 +545,27 @@ async function myOrders(){
  const url=tracking(o);
  if(url){line(card,o.carrier+' · '+o.tracking_number);const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Track on carrier website';card.append(a)}
  else line(card,'Tracking not available yet.');
+
+ // Seller fulfillment uses the participant-checked Supabase RPC.
+ if(o.seller_id===uid&&o.status==='paid'){
+  const ship=document.createElement('form');ship.className='shipping-fulfillment';
+  const carrier=document.createElement('select');carrier.setAttribute('aria-label','Shipping carrier');
+  for(const name of ['UPS','USPS','FedEx','DHL'])carrier.add(new Option(name,name));
+  const trackingNumber=document.createElement('input');trackingNumber.type='text';trackingNumber.required=true;trackingNumber.minLength=8;trackingNumber.maxLength=40;trackingNumber.pattern='[A-Za-z0-9]{8,40}';trackingNumber.placeholder='Tracking number';trackingNumber.setAttribute('aria-label','Tracking number');
+  const submit=document.createElement('button');submit.type='submit';submit.textContent='Mark shipped (test order)';
+  const notice=document.createElement('p');notice.setAttribute('role','status');ship.append(carrier,trackingNumber,submit,notice);card.append(ship);
+  ship.onsubmit=async event=>{
+   event.preventDefault();
+   if(user?.id!==uid||seq!==sequence||!target.isConnected)return;
+   const value=trackingNumber.value.trim();
+   if(!/^[A-Za-z0-9]{8,40}$/.test(value)){notice.textContent='Enter 8–40 letters or numbers.';return}
+   submit.disabled=true;notice.textContent='Saving shipment…';
+   try{
+    unwrap(await db.rpc('ship_test_order',{p_order:o.id,p_carrier:carrier.value,p_tracking:value}));
+    if(user?.id===uid&&target.isConnected&&seq===sequence){notice.textContent='Shipment saved. The buyer can now open carrier tracking.';await load()}
+   }catch(error){if(target.isConnected&&user?.id===uid&&seq===sequence){notice.textContent=error.message||'Unable to mark shipped. Refresh and retry.';submit.disabled=false}}
+  };
+ }
  if(['paid','shipped','delivered','refunded','cancelled'].includes(o.status)){
  const area=document.createElement('section');card.append(area);
  try{
