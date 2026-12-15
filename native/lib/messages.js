@@ -1,0 +1,35 @@
+const MAX_MESSAGE_LENGTH = 2000;
+
+function validateMessage(value) {
+  const body = String(value ?? '').trim();
+  if (!body) return { ok: false, error: 'Write a message before sending.' };
+  if (body.length > MAX_MESSAGE_LENGTH) return { ok: false, error: 'Messages must be 2,000 characters or fewer.' };
+  return { ok: true, body };
+}
+
+function groupConversations(rows, userId) {
+  const groups = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || !row.listing_id || !row.buyer || !row.id || !row.created_at) continue;
+    const key = row.listing_id + ':' + row.buyer;
+    const current = groups.get(key);
+    if (!current || Date.parse(row.created_at) > Date.parse(current.latest.created_at)) {
+      groups.set(key, { key, listing_id: row.listing_id, buyer: row.buyer, latest: row, count: (current?.count || 0) + 1 });
+    } else current.count += 1;
+  }
+  return [...groups.values()].sort((a, b) => Date.parse(b.latest.created_at) - Date.parse(a.latest.created_at))
+    .map(thread => ({
+      ...thread,
+      title: thread.latest.listings?.title || 'PartsPlug listing',
+      preview: thread.latest.body,
+      sentByMe: thread.latest.sender === userId
+    }));
+}
+
+function sortThreadMessages(rows) {
+  return (Array.isArray(rows) ? rows : [])
+    .filter(row => row && row.id && row.created_at && typeof row.body === 'string')
+    .slice().sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+}
+
+module.exports = { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH };
