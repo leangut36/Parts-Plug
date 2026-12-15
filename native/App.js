@@ -65,7 +65,7 @@ export default function App() {
   const [disputeBusy, setDisputeBusy] = useState(false);
 
   async function openDispute(order) {
-    const checked = validateDispute({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:true}, disputeReason, disputeDetails, session.user.id);
+    const checked = validateDispute({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, disputeReason, disputeDetails, session.user.id);
     if (!checked.ok) return Alert.alert('Cannot open dispute', checked.error);
     setDisputeBusy(true);
     try {
@@ -96,7 +96,7 @@ export default function App() {
     setOrdersLoading(true); setOrdersError('');
     try {
       const { data, error } = await supabase.from('marketplace_orders')
-        .select('id,listing_id,buyer_id,seller_id,amount_cents,currency,status,carrier,tracking_number,created_at')
+        .select('id,listing_id,buyer_id,seller_id,amount_cents,currency,status,test_mode,carrier,tracking_number,created_at')
         .or(`buyer_id.eq.${session.user.id},seller_id.eq.${session.user.id}`)
         .order('created_at', { ascending: false }).limit(50);
       if (error) throw error;
