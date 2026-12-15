@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
@@ -8,6 +8,7 @@ import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LE
 import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
+import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } from './lib/order-tracking';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -50,6 +51,37 @@ export default function App() {
   const [vehicleForm, setVehicleForm] = useState({year:'',make:'',model:'',trim:'',engine:''});
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [garageSaving, setGarageSaving] = useState(false);
+  const [orders, setOrders] = useState([]);
+  const [orderEvents, setOrderEvents] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState('');
+
+  async function refreshOrders() {
+    if (!session?.user?.id) { setOrders([]); setOrderEvents([]); return; }
+    setOrdersLoading(true); setOrdersError('');
+    try {
+      const { data, error } = await supabase.from('marketplace_orders')
+        .select('id,listing_id,buyer_id,seller_id,amount_cents,currency,status,carrier,tracking_number,created_at')
+        .or(`buyer_id.eq.${session.user.id},seller_id.eq.${session.user.id}`)
+        .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
+      const normalized = (data || []).map(row => normalizeOrder({ ...row, viewerRole: row.buyer_id === session.user.id ? 'buyer' : 'seller' })).filter(Boolean);
+      setOrders(normalized);
+      const ids = normalized.map(order => order.id);
+      if (!ids.length) { setOrderEvents([]); return; }
+      const eventResult = await supabase.from('marketplace_order_events')
+        .select('id,order_id,event_type,from_status,to_status,carrier,tracking_number,created_at')
+        .in('order_id', ids).order('created_at', { ascending: true }).limit(500);
+      if (eventResult.error) throw eventResult.error;
+      setOrderEvents(eventResult.data || []);
+    } catch (error) { setOrdersError(error.message || 'Orders could not be loaded.'); }
+    finally { setOrdersLoading(false); }
+  }
+
+  useEffect(() => {
+    if (session?.user?.id) refreshOrders();
+    else { setOrders([]); setOrderEvents([]); }
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -328,6 +360,27 @@ export default function App() {
             {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
             <Action title={item.sold ? 'Mark available' : 'Mark sold'} secondary onPress={() => toggleSold(item)} />
           </View>)}
+          <Text style={styles.sectionHeading}>ORDERS & TRACKING</Text>
+          <Text style={styles.muted}>Your purchases and sales, with the shipment activity recorded by PartsPlug. Carrier links open the carrier website; PartsPlug does not verify carrier scans.</Text>
+          <Action title={ordersLoading ? 'Refreshing orders…' : 'Refresh orders'} secondary onPress={refreshOrders} disabled={ordersLoading} />
+          {!!ordersError && <Text style={styles.error}>{ordersError}</Text>}
+          {!ordersLoading && !ordersError && orders.length === 0 && <Text style={styles.muted}>No orders are associated with this account yet.</Text>}
+          {orders.map(order => {
+            const timeline = buildOrderTimeline(order, orderEvents);
+            const trackingUrl = carrierTrackingUrl(order.carrier, order.trackingNumber);
+            return <View key={order.id} style={styles.inventoryCard}>
+              <Text style={styles.inventoryTitle}>{order.role === 'buyer' ? 'Purchase' : 'Sale'} · {order.status.toUpperCase()}</Text>
+              <Text style={styles.inventoryPrice}>{formatOrderAmount(order)}</Text>
+              {!!order.trackingNumber && <Text style={styles.muted}>{order.carrier || 'Carrier'} · {order.trackingNumber}</Text>}
+              {!!trackingUrl && <Action title="Open carrier tracking" secondary onPress={() => Linking.openURL(trackingUrl).catch(error => Alert.alert('Tracking unavailable', error.message))} />}
+              <Text style={styles.label}>ORDER ACTIVITY</Text>
+              {timeline.map(event => <View key={event.id} style={styles.messageBubble}>
+                <Text style={styles.messageBody}>{event.type.replace(/_/g, ' ')}{event.status ? ` · ${event.status}` : ''}</Text>
+                {!!event.trackingNumber && <Text style={styles.messageTime}>{event.carrier || 'Carrier'} · {event.trackingNumber}</Text>}
+                <Text style={styles.messageTime}>{new Date(event.createdAt).toLocaleString()}</Text>
+              </View>)}
+            </View>;
+          })}
           <Text style={styles.sectionHeading}>MY GARAGE</Text>
           <Text style={styles.muted}>Add your vehicles to narrow parts results to listings whose fitment text explicitly includes the year, make and model. This is a discovery aid, not a guaranteed compatibility check.</Text>
           <Field label="YEAR" value={vehicleForm.year} onChangeText={v=>setVehicleForm(x=>({...x,year:v}))} keyboardType="number-pad" placeholder="2018" />
