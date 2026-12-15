@@ -1,0 +1,11 @@
+const test=require('node:test');const assert=require('node:assert/strict');
+const {validateListingDraft,listingPhotoPath,listingPayload}=require('../lib/listing-creation');
+const base={title:'B58 charge pipe',price:'149.99',brand:'FTP',category:'Engine',fitment:'2018 BMW X3 M40i',condition:'Used',description:'Good condition',photos:[]};
+test('accepts valid listing and normalizes price',()=>{const r=validateListingDraft(base);assert.equal(r.ok,true);assert.equal(r.value.price,149.99);});
+test('rejects empty or overlong title',()=>{assert.equal(validateListingDraft({...base,title:' '}).ok,false);assert.equal(validateListingDraft({...base,title:'x'.repeat(81)}).ok,false);});
+test('rejects invalid, zero and excessive prices',()=>{for(const price of ['0','-1','1.999','abc','1000001'])assert.equal(validateListingDraft({...base,price}).ok,false);});
+test('requires brand category and condition',()=>{for(const field of ['brand','category','condition'])assert.equal(validateListingDraft({...base,[field]:' '}).ok,false);});
+test('limits photo count and text lengths',()=>{assert.equal(validateListingDraft({...base,photos:[1,2,3,4,5,6]}).ok,false);assert.equal(validateListingDraft({...base,description:'x'.repeat(4001)}).ok,false);});
+test('builds owner-scoped JPEG paths only',()=>{assert.equal(listingPhotoPath('u1','l1',0,'jpeg'),'u1/l1/0.jpg');assert.throws(()=>listingPhotoPath('../x','l1',0,'png'));});
+test('maps first image and remaining images to schema columns',()=>{const p=listingPayload({...base,title:'Part'},'u1',['u1/l1/0.jpg','u1/l1/1.jpg']);assert.equal(p.photo_path,'u1/l1/0.jpg');assert.deepEqual(p.extra_photos,['u1/l1/1.jpg']);assert.equal(p.user_id,'u1');});
+test('requires authenticated owner for insert payload',()=>assert.throws(()=>listingPayload(base,'')));
