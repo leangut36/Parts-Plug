@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
 import SellerDirectory from './SellerDirectory';
 import SellerShippingPreferences from './SellerShippingPreferences';
+import PushNotifications from './PushNotifications';
 import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
 import { isListingMessageInsert } from './lib/realtime-messages';
@@ -642,6 +643,7 @@ export default function App() {
             <Text style={styles.footer}>{messageDraft.trim().length}/{MAX_MESSAGE_LENGTH} characters</Text>
             <Action title={sendingMessage ? 'Sending…' : 'Send message'} onPress={sendMessage} disabled={sendingMessage || !messageDraft.trim()} />
           </>}
+          <PushNotifications supabase={supabase} userId={session.user.id} />
           <Action title="Sign out" secondary onPress={() => supabase.auth.signOut()} />
         </>}
         <Text style={styles.footer}>Test mode only · No payments · No shipping labels · Your existing RLS policies protect profile writes.</Text>
