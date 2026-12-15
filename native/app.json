@@ -12,6 +12,9 @@
     },
     "android": {
       "package": "com.partsplug.marketplace"
-    }
+    },
+    "plugins": [
+      "expo-notifications"
+    ]
   }
 }
