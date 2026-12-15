@@ -1,0 +1,32 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { CARRIERS, validateShipment } = require('../lib/shipping');
+
+const paidTestSale = { id: 'order-1', role: 'seller', status: 'paid', testMode: true };
+
+test('accepts a valid seller shipment and normalizes carrier', () => {
+  assert.deepEqual(validateShipment(paidTestSale, 'fedex', '1234567890'), {
+    ok: true, value: { p_order: 'order-1', p_carrier: 'FedEx', p_tracking: '1234567890' }
+  });
+});
+test('rejects buyer shipment attempts', () => {
+  assert.equal(validateShipment({ ...paidTestSale, role: 'buyer' }, 'UPS', '12345678').ok, false);
+});
+test('rejects non-test orders', () => {
+  assert.equal(validateShipment({ ...paidTestSale, testMode: false }, 'UPS', '12345678').ok, false);
+});
+test('rejects unpaid or already shipped orders', () => {
+  assert.equal(validateShipment({ ...paidTestSale, status: 'pending' }, 'UPS', '12345678').ok, false);
+  assert.equal(validateShipment({ ...paidTestSale, status: 'shipped' }, 'UPS', '12345678').ok, false);
+});
+test('accepts only supported carriers', () => {
+  for (const carrier of CARRIERS) assert.equal(validateShipment(paidTestSale, carrier, '12345678').ok, true);
+  assert.equal(validateShipment(paidTestSale, 'Other', '12345678').ok, false);
+});
+test('enforces tracking number boundaries and characters', () => {
+  for (const value of ['1234567', '12345678901234567890123456789012345678901', '1234-678']) {
+    assert.equal(validateShipment(paidTestSale, 'UPS', value).ok, false);
+  }
+  assert.equal(validateShipment(paidTestSale, 'UPS', 'AB123456').ok, true);
+});
