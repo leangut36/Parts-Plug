@@ -1,0 +1,37 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+function inspectProject({ appConfig, packageJson, nodeMajor = Number(process.versions.node.split('.')[0]), env = {} }) {
+  const errors = [];
+  const warnings = [];
+  if (nodeMajor < 20) errors.push('Node.js 20 or newer is required.');
+  const expo = appConfig?.expo;
+  if (!expo?.name || !expo?.slug || !expo?.scheme) errors.push('Expo name, slug, and deep-link scheme are required.');
+  if (!expo?.ios?.bundleIdentifier) errors.push('iOS bundleIdentifier is missing.');
+  if (!expo?.android?.package) errors.push('Android package identifier is missing.');
+  if (!Array.isArray(expo?.plugins) || !expo.plugins.includes('expo-notifications')) errors.push('expo-notifications must be registered in app.json.');
+  const deps = packageJson?.dependencies || {};
+  for (const name of ['expo', 'react', 'react-native', '@supabase/supabase-js', 'expo-notifications', 'expo-image-picker', 'expo-image-manipulator']) {
+    if (!deps[name]) errors.push('Required dependency is missing: ' + name);
+  }
+  if (packageJson?.main !== 'node_modules/expo/AppEntry.js') warnings.push('Unexpected Expo entry point; verify it before building.');
+  if (!env.EXPO_PUBLIC_SUPABASE_URL) errors.push('EXPO_PUBLIC_SUPABASE_URL is not configured.');
+  if (!env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) errors.push('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not configured.');
+  return { ok: errors.length === 0, errors, warnings };
+}
+
+function run() {
+  const root = process.cwd();
+  const appConfig = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+  const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const result = inspectProject({ appConfig, packageJson, env: process.env });
+  for (const warning of result.warnings) console.warn('WARN: ' + warning);
+  for (const error of result.errors) console.error('ERROR: ' + error);
+  if (!result.ok) process.exitCode = 1;
+  else console.log('PartsPlug Expo preflight passed. Configuration and public Supabase runtime variables are present.');
+}
+
+if (require.main === module) run();
+module.exports = { inspectProject };
