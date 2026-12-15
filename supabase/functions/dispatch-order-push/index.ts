@@ -31,7 +31,7 @@ Deno.serve(async(req:Request)=>{
   if(deviceError) throw deviceError;
   const tokens=(devices||[]).map((d:{expo_push_token:string})=>d.expo_push_token).filter((t:string)=>/^Expo(Push)?Token\[.+\]$/.test(t));
   if(!tokens.length) return json({sent:0,reason:"Recipient has no registered devices"});
-  const titles:Record<string,string>={shipped:"Your order has shipped",paid:"Your order was confirmed",delivered:"Your order was delivered",cancelled:"Your order was cancelled"};
+  const titles:Record<string,string>={tracking_added:"Your order has shipped",paid:"Your order was confirmed",delivered:"Your order was delivered",cancelled:"Your order was cancelled"};
   const title=titles[event.event_type]||"Your PartsPlug order was updated";
   const payload=tokens.map((to:string)=>({to,sound:"default",title,body:"Open PartsPlug to view the latest order timeline.",data:{screen:"orders",orderId:order.id}}));
   const response=await fetch("https://exp.host/--/api/v2/push/send",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(payload)});
