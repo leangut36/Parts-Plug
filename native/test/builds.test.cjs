@@ -20,6 +20,21 @@ test('searches title, vehicle and description case-insensitively', () => {
   assert.deepEqual(filterBuilds(rows,'b58').map(x=>x.id),['1']);
   assert.deepEqual(filterBuilds(rows,'CIVIC').map(x=>x.id),['2']);
 });
+test('multi-word search requires every term across all searchable fields', () => {
+  const rows = [
+    {id:'1',owner:'u',title:'Track project',vehicle:'2018 BMW X3 M40i',description:'B58 turbo'},
+    {id:'2',owner:'v',title:'BMW restoration',vehicle:'E46 M3',description:'track setup'},
+    {id:'3',owner:'w',title:'Honda build',vehicle:'Civic Si'}
+  ];
+  assert.deepEqual(filterBuilds(rows,'BMW track').map(x=>x.id),['1','2']);
+  assert.deepEqual(filterBuilds(rows,'BMW Civic').map(x=>x.id),[]);
+});
+test('search ignores punctuation and accents', () => {
+  const rows = [
+    {id:'1',owner:'u',title:'Cafe racer',vehicle:'BMW-X3',description:'street build'}
+  ];
+  assert.deepEqual(filterBuilds(rows,'café bmw x3').map(x=>x.id),['1']);
+});
 test('sorts newest first without mutating source', () => {
   const rows = [
     {id:'old',owner:'u',title:'Old',vehicle:'BMW',created_at:'2025-01-01'},
