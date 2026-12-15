@@ -14,6 +14,7 @@ import * as Notifications from 'expo-notifications';
 import { notificationConversationTarget, findConversationForNotification } from './lib/notification-routing';
 import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
+import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
@@ -406,6 +407,15 @@ export default function App() {
     return () => { alive = false; };
   }, []);
 
+  function contactSeller(item) {
+    if (!session?.user?.id) return Alert.alert('Sign in required', 'Sign in to contact the seller.');
+    const conversation = listingConversation(item, session.user.id);
+    if (!conversation) return Alert.alert('Unavailable', 'You cannot contact yourself about your own listing.');
+    setActiveConversation(conversation);
+    setMessageDraft('Hi, I’m interested in this part. Is it still available?');
+    Alert.alert('Message seller', 'Your message is ready in the Messages section. Review it and tap Send message.');
+  }
+
   async function sendMessage() {
     if (!activeConversation || sendingMessage) return;
     const checked = validateMessage(messageDraft);
@@ -706,6 +716,7 @@ const styles = StyleSheet.create({
               {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
               {!!item.description && <Text style={styles.muted}>{item.description}</Text>}
               <Action title={favoriteBusy.includes(item.id) ? 'Saving…' : isSaved ? 'Remove favorite' : 'Save to favorites'} secondary onPress={() => toggleFavorite(item)} disabled={favoriteBusy.includes(item.id)} />
+              {item.sellerId !== session?.user?.id && <Action title="Message seller" secondary onPress={() => contactSeller(item)} />}
             </View>;
           })}
           {!catalogLoading && !catalogError && (selectedVehicleId ? filterListingsForVehicle(searchListings(catalog,catalogQuery),garage.find(v=>v.id===selectedVehicleId)) : searchListings(catalog,catalogQuery)).length === 0 && <Text style={styles.muted}>{selectedVehicleId?'No listings explicitly match this vehicle in their fitment text.':'No active listings match that search.'}</Text>}
