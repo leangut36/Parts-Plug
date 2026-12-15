@@ -27,3 +27,24 @@ test('follow toggle adds and removes exactly one seller', () => {
   assert.deepEqual(toggleFollowed([], 'seller-1'),['seller-1']);
   assert.deepEqual(toggleFollowed(['seller-1','seller-2'],'seller-1'),['seller-2']);
 });
+
+test('seller search requires all query terms across profile fields', () => {
+  const rows=[{user_id:'1',display_name:'NoVA BMW',specialty:'B58 engine'},{user_id:'2',display_name:'Honda House',specialty:'K-series'}];
+  assert.deepEqual(searchSellers(rows,'bmw engine').map(x=>x.userId),['1']);
+  assert.deepEqual(searchSellers(rows,'bmw honda').map(x=>x.userId),[]);
+});
+
+test('seller search ignores punctuation, accents and case', () => {
+  const rows=[{user_id:'1',display_name:'Café-Motors',bio:'BMW parts'}];
+  assert.deepEqual(searchSellers(rows,'CAFE motors').map(x=>x.userId),['1']);
+});
+
+test('fulfillment filters include sellers offering both methods', () => {
+  const rows=[
+    {user_id:'1',display_name:'Ship Shop',fulfillment_method:'shipping'},
+    {user_id:'2',display_name:'Pickup Shop',fulfillment_method:'pickup'},
+    {user_id:'3',display_name:'Flex Shop',fulfillment_method:'both'}
+  ];
+  assert.deepEqual(searchSellers(rows,'','shipping').map(x=>x.userId),['3','1']);
+  assert.deepEqual(searchSellers(rows,'','pickup').map(x=>x.userId),['3','2']);
+});
