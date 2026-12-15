@@ -23,6 +23,7 @@ import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmou
 import { REASONS, validateDispute, validateDisputeNote, normalizeDispute } from './lib/disputes';
 import { validateOrderReview, normalizeOrderReview } from './lib/order-reviews';
 import { validateShipment } from './lib/shipping';
+import { orderEventRequest } from './lib/order-notification';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -137,6 +138,16 @@ export default function App() {
       const { error } = await supabase.rpc('ship_test_order', checked.value);
       if (error) throw error;
       setShipmentTracking('');
+      // Push is best-effort: never roll back or misreport a successfully recorded shipment.
+      try {
+        const { data: event } = await supabase.from('marketplace_order_events')
+          .select('id').eq('order_id', order.id).eq('actor_id', session.user.id)
+          .eq('event_type', 'shipped').order('created_at', { ascending: false }).limit(1).maybeSingle();
+        const request = orderEventRequest(event?.id);
+        if (request.ok) await supabase.functions.invoke('dispatch-order-push', { body: request.value });
+      } catch (pushError) {
+        console.warn('Shipment saved; order notification could not be dispatched.', pushError);
+      }
       await refreshOrders();
       Alert.alert('Test shipment recorded', 'The seller shipment and tracking details were saved to the test order timeline. No shipping label was purchased.');
     } catch (error) { Alert.alert('Shipment not saved', error.message); }
