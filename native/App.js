@@ -6,6 +6,7 @@ import { validateSellerProfile } from './lib/seller-profile';
 import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
 import { filterBuilds } from './lib/builds';
+import { searchListings } from './lib/catalog';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -36,6 +37,12 @@ export default function App() {
   const [buildQuery, setBuildQuery] = useState('');
   const [buildsLoading, setBuildsLoading] = useState(false);
   const [buildsError, setBuildsError] = useState('');
+  const [catalog, setCatalog] = useState([]);
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState('');
+  const [favoriteIds, setFavoriteIds] = useState([]);
+  const [favoriteBusy, setFavoriteBusy] = useState([]);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -105,6 +112,56 @@ export default function App() {
     if (error) setMessagesError(error.message);
     else setMessages(data || []);
     setMessagesLoading(false);
+  }
+
+  async function refreshCatalog() {
+    setCatalogLoading(true); setCatalogError('');
+    const { data, error } = await supabase.from('listings')
+      .select('id,user_id,title,price,brand,category,fitment,condition,description,photo_path,sold,created_at')
+      .order('created_at', { ascending: false }).limit(100);
+    if (error) setCatalogError(error.message); else setCatalog(data || []);
+    setCatalogLoading(false);
+  }
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      setCatalogLoading(true);
+      const { data, error } = await supabase.from('listings')
+        .select('id,user_id,title,price,brand,category,fitment,condition,description,photo_path,sold,created_at')
+        .order('created_at', { ascending: false }).limit(100);
+      if (!alive) return;
+      if (error) setCatalogError(error.message); else setCatalog(data || []);
+      setCatalogLoading(false);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!session?.user?.id) { setFavoriteIds([]); return; }
+    let alive = true;
+    supabase.from('favorites').select('listing_id').eq('user_id', session.user.id)
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) setCatalogError(error.message);
+        else setFavoriteIds((data || []).map(row => row.listing_id));
+      });
+    return () => { alive = false; };
+  }, [session?.user?.id]);
+
+  async function toggleFavorite(item) {
+    if (!session?.user?.id) return Alert.alert('Sign in required', 'Sign in to save parts to your favorites.');
+    if (favoriteBusy.includes(item.id)) return;
+    setFavoriteBusy(current => [...current, item.id]);
+    const isSaved = favoriteIds.includes(item.id);
+    try {
+      const result = isSaved
+        ? await supabase.from('favorites').delete().eq('user_id', session.user.id).eq('listing_id', item.id)
+        : await supabase.from('favorites').insert({ user_id: session.user.id, listing_id: item.id });
+      if (result.error) throw result.error;
+      setFavoriteIds(current => isSaved ? current.filter(id => id !== item.id) : [...current, item.id]);
+    } catch (error) { Alert.alert('Favorite not updated', error.message); }
+    finally { setFavoriteBusy(current => current.filter(id => id !== item.id)); }
   }
 
   async function refreshBuilds() {
@@ -229,6 +286,78 @@ export default function App() {
             {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
             <Action title={item.sold ? 'Mark available' : 'Mark sold'} secondary onPress={() => toggleSold(item)} />
           </View>)}
+          <Text style={styles.sectionHeading}>PARTS MARKETPLACE</Text>
+          <Text style={styles.muted}>Browse active listings, search by vehicle fitment and save parts to your favorites.</Text>
+          <Field label="SEARCH PARTS" value={catalogQuery} onChangeText={setCatalogQuery} placeholder="Part, brand, category or vehicle…" />
+          <Action title={catalogLoading ? 'Loading marketplace…' : 'Refresh marketplace'} secondary onPress={refreshCatalog} disabled={catalogLoading} />
+          {!!catalogError && <Text style={styles.error}>{catalogError}</Text>}
+          {searchListings(catalog, catalogQuery).map(item => {
+            const photoUrl = item.photoPath ? supabase.storage.from('listing-photos').getPublicUrl(item.photoPath).data.publicUrl : null;
+            const isSaved = favoriteIds.includes(item.id);
+            return <View key={item.id} style={styles.inventoryCard}>
+              {!!photoUrl && <Image source={{uri:photoUrl}} accessibilityLabel={item.title + ' listing photo'} style={styles.buildPhoto} />}
+              <Text style={styles.inventoryTitle}>{item.title}</Text>
+              <Text style={styles.inventoryPrice}>{item.price === null ? 'Contact seller' : '
+          <Text style={styles.muted}>Explore public vehicle projects shared by the PartsPlug community.</Text>
+          <Field label="SEARCH BUILDS" value={buildQuery} onChangeText={setBuildQuery} placeholder="Search cars, titles or modifications…" />
+          <Action title={buildsLoading ? 'Loading builds…' : 'Refresh public builds'} secondary onPress={refreshBuilds} disabled={buildsLoading} />
+          {!!buildsError && <Text style={styles.error}>{buildsError}</Text>}
+          {filterBuilds(builds, buildQuery).map(build => {
+            const photoPath = build.photoPaths[0];
+            const photoUrl = photoPath ? supabase.storage.from('community-build-photos').getPublicUrl(photoPath).data.publicUrl : null;
+            return <View key={build.id} style={styles.inventoryCard}>
+              {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={build.title + ' build photo'} style={styles.buildPhoto} />}
+              <Text style={styles.inventoryTitle}>{build.title}</Text>
+              <Text style={styles.inventoryPrice}>{build.vehicle}</Text>
+              {!!build.description && <Text style={styles.muted}>{build.description}</Text>}
+              <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
+            </View>;
+          })}
+          {!buildsLoading && !buildsError && filterBuilds(builds, buildQuery).length === 0 && <Text style={styles.muted}>No public builds match that search.</Text>}
+          <Text style={styles.sectionHeading}>MESSAGES</Text>
+          <Text style={styles.muted}>Conversations are grouped by listing and buyer. Access is controlled by your Supabase participant policies.</Text>
+          <Action title={messagesLoading ? 'Refreshing messages…' : 'Refresh messages'} secondary onPress={refreshMessages} disabled={messagesLoading} />
+          {!!messagesError && <Text style={styles.error}>{messagesError}</Text>}
+          {groupConversations(messages, session.user.id).map(conversation => <Pressable key={conversation.key} accessibilityRole="button" onPress={() => { setActiveConversation(conversation); setMessageDraft(''); }} style={[styles.inventoryCard, activeConversation?.key === conversation.key && styles.selectedConversation]}>
+            <Text style={styles.inventoryTitle}>{conversation.title}</Text>
+            <Text style={styles.muted}>{conversation.sentByMe ? 'You: ' : 'Buyer: '}{conversation.preview}</Text>
+            <Text style={styles.footer}>{conversation.count} loaded message(s) · {new Date(conversation.latest.created_at).toLocaleString()}</Text>
+          </Pressable>)}
+          {activeConversation && <>
+            <Text style={styles.label}>CONVERSATION · {activeConversation.title}</Text>
+            {sortThreadMessages(messages.filter(m => m.listing_id === activeConversation.listing_id && m.buyer === activeConversation.buyer)).map(m => <View key={m.id} style={[styles.messageBubble, m.sender === session.user.id && styles.myMessage]}>
+              <Text style={styles.messageBody}>{m.body}</Text>
+              <Text style={styles.messageTime}>{new Date(m.created_at).toLocaleString()}</Text>
+            </View>)}
+            <Field label="YOUR MESSAGE" value={messageDraft} onChangeText={setMessageDraft} placeholder="Write to this buyer…" multiline maxLength={MAX_MESSAGE_LENGTH} />
+            <Text style={styles.footer}>{messageDraft.trim().length}/{MAX_MESSAGE_LENGTH} characters</Text>
+            <Action title={sendingMessage ? 'Sending…' : 'Send message'} onPress={sendMessage} disabled={sendingMessage || !messageDraft.trim()} />
+          </>}
+          <Action title="Sign out" secondary onPress={() => supabase.auth.signOut()} />
+        </>}
+        <Text style={styles.footer}>Test mode only · No payments · No shipping labels · Your existing RLS policies protect profile writes.</Text>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  </SafeAreaView>;
+}
+
+function Field({ label, ...props }) {
+  return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput placeholderTextColor="#777" style={[styles.input, props.multiline && styles.multiline]} {...props} /></View>;
+}
+function Action({ title, onPress, secondary, disabled }) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.action, secondary && styles.secondary, disabled && styles.disabled]}><Text style={styles.actionText}>{title}</Text></Pressable>;
+}
+const styles = StyleSheet.create({
+  flex:{flex:1},screen:{flex:1,backgroundColor:'#111'},center:{flex:1,backgroundColor:'#111',alignItems:'center',justifyContent:'center'},content:{padding:24,paddingTop:36,paddingBottom:60},brand:{fontSize:29,fontWeight:'900',letterSpacing:-1.5,color:'#f4f4ee'},dot:{color:'#d7ff55'},kicker:{color:'#d7ff55',fontSize:10,letterSpacing:2,marginTop:8,marginBottom:38},heading:{color:'#fff',fontSize:32,fontWeight:'800',letterSpacing:-1,lineHeight:38},muted:{color:'#aaa',fontSize:14,lineHeight:22,marginTop:10,marginBottom:26},field:{marginBottom:18},label:{color:'#aaa',fontSize:10,fontWeight:'800',letterSpacing:1.5,marginBottom:8},input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:15,color:'#fff',fontSize:16,borderRadius:8},multiline:{minHeight:105,textAlignVertical:'top'},choices:{flexDirection:'row',gap:8,marginBottom:20},choice:{flex:1,padding:13,borderWidth:1,borderColor:'#393939',borderRadius:8,alignItems:'center'},selected:{borderColor:'#d7ff55',backgroundColor:'#292f1a'},choiceText:{color:'#fff',fontWeight:'700'},action:{backgroundColor:'#d7ff55',padding:16,borderRadius:8,alignItems:'center',marginTop:10},secondary:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444'},actionText:{color:'#111',fontWeight:'900'},disabled:{opacity:.5},success:{color:'#d7ff55',marginTop:14,fontWeight:'700'},sectionHeading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},selectedConversation:{borderColor:'#d7ff55'},messageBubble:{alignSelf:'flex-start',maxWidth:'88%',backgroundColor:'#252525',padding:12,borderRadius:10,marginTop:8},myMessage:{alignSelf:'flex-end',backgroundColor:'#30391f'},messageBody:{color:'#fff',fontSize:14},messageTime:{color:'#aaa',fontSize:10,marginTop:6},inventoryCard:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},buildPhoto:{width:'100%',height:190,borderRadius:8,marginBottom:12,backgroundColor:'#242424'},inventoryTitle:{color:'#fff',fontSize:16,fontWeight:'800'},inventoryPrice:{color:'#d7ff55',fontWeight:'800',marginTop:8},error:{color:'#ff8b8b',marginTop:10},footer:{color:'#777',fontSize:11,lineHeight:17,marginTop:38}
+});
+ + item.price.toFixed(2)}</Text>
+              <Text style={styles.muted}>{[item.brand,item.category,item.condition].filter(Boolean).join(' · ')}</Text>
+              {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
+              {!!item.description && <Text style={styles.muted}>{item.description}</Text>}
+              <Action title={favoriteBusy.includes(item.id) ? 'Saving…' : isSaved ? 'Remove favorite' : 'Save to favorites'} secondary onPress={() => toggleFavorite(item)} disabled={favoriteBusy.includes(item.id)} />
+            </View>;
+          })}
+          {!catalogLoading && !catalogError && searchListings(catalog, catalogQuery).length === 0 && <Text style={styles.muted}>No active listings match that search.</Text>}
           <Text style={styles.sectionHeading}>COMMUNITY BUILDS</Text>
           <Text style={styles.muted}>Explore public vehicle projects shared by the PartsPlug community.</Text>
           <Field label="SEARCH BUILDS" value={buildQuery} onChangeText={setBuildQuery} placeholder="Search cars, titles or modifications…" />
