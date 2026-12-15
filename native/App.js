@@ -142,7 +142,7 @@ export default function App() {
       try {
         const { data: event } = await supabase.from('marketplace_order_events')
           .select('id').eq('order_id', order.id).eq('actor_id', session.user.id)
-          .eq('event_type', 'shipped').order('created_at', { ascending: false }).limit(1).maybeSingle();
+          .eq('event_type', 'tracking_added').order('created_at', { ascending: false }).limit(1).maybeSingle();
         const request = orderEventRequest(event?.id);
         if (request.ok) await supabase.functions.invoke('dispatch-order-push', { body: request.value });
       } catch (pushError) {
