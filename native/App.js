@@ -20,7 +20,7 @@ import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } from './lib/order-tracking';
-import { REASONS, validateDispute, validateDisputeNote, normalizeDispute } from './lib/disputes';
+import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute } from './lib/disputes';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { validateShipment } from './lib/shipping';
 import { orderEventRequest } from './lib/order-notification';
@@ -93,7 +93,9 @@ export default function App() {
     if (!checked.ok) return Alert.alert('Cannot open dispute', checked.error);
     setDisputeBusy(true);
     try {
-      const { error } = await supabase.from('test_order_disputes').insert(checked.value);
+      const args = disputeRpcArgs(checked.value);
+      if (!args) throw new Error('Dispute details could not be prepared.');
+      const { error } = await supabase.rpc('open_test_dispute', args);
       if (error) throw error;
       setDisputeDetails(''); setDisputeOrderId('');
       await refreshOrders();
