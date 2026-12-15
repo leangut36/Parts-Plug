@@ -16,14 +16,33 @@ function normalizeVehicle(row) {
   return {id:row.id,year:Number(row.year),make:String(row.make).trim(),model:String(row.model).trim(),trim:String(row.trim||''),engine:String(row.engine||'')};
 }
 function vehicleLabel(v) { return [v.year,v.make,v.model,v.trim].filter(Boolean).join(' '); }
+function normalizeFitmentText(value) {
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+function containsFitmentPhrase(text, phrase) {
+  const normalized = normalizeFitmentText(phrase);
+  return Boolean(normalized) && (' ' + text + ' ').includes(' ' + normalized + ' ');
+}
+function fitmentIncludesYear(fitment, year) {
+  const source = String(fitment || '').toLocaleLowerCase();
+  const exact = new RegExp('(^|[^0-9])' + year + '([^0-9]|$)');
+  if (exact.test(source)) return true;
+  const ranges = source.matchAll(/\b(19\d{2}|20\d{2})\s*(?:-|–|to|through)\s*(19\d{2}|20\d{2})\b/g);
+  for (const range of ranges) {
+    const start = Number(range[1]), end = Number(range[2]);
+    if (start <= end && year >= start && year <= end) return true;
+  }
+  return false;
+}
 function matchesVehicleFitment(listing, vehicle) {
-  if (!listing || !vehicle) return false;
-  const fitment=String(listing.fitment||'').toLocaleLowerCase();
-  if (!fitment) return false;
-  const tokens=[String(vehicle.year),vehicle.make,vehicle.model].map(x=>String(x||'').trim().toLocaleLowerCase()).filter(Boolean);
-  return tokens.every(token=>fitment.includes(token));
+  if (!listing || !vehicle || !Number.isInteger(Number(vehicle.year))) return false;
+  const raw = String(listing.fitment || '');
+  if (!raw.trim() || !fitmentIncludesYear(raw, Number(vehicle.year))) return false;
+  const text = normalizeFitmentText(raw);
+  return containsFitmentPhrase(text, vehicle.make) && containsFitmentPhrase(text, vehicle.model);
 }
 function filterListingsForVehicle(listings, vehicle) {
   return (Array.isArray(listings)?listings:[]).filter(item=>matchesVehicleFitment(item,vehicle));
 }
-module.exports={validateVehicle,normalizeVehicle,vehicleLabel,matchesVehicleFitment,filterListingsForVehicle};
+module.exports={validateVehicle,normalizeVehicle,vehicleLabel,normalizeFitmentText,fitmentIncludesYear,matchesVehicleFitment,filterListingsForVehicle};
