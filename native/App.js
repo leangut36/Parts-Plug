@@ -24,6 +24,7 @@ import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normaliz
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { validateShipment } from './lib/shipping';
 import { orderEventRequest } from './lib/order-notification';
+import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -87,6 +88,7 @@ export default function App() {
   const [shipmentCarrier, setShipmentCarrier] = useState('UPS');
   const [shipmentTracking, setShipmentTracking] = useState('');
   const [shipmentBusy, setShipmentBusy] = useState(false);
+  const [deliveryBusy, setDeliveryBusy] = useState(false);
 
   async function openDispute(order) {
     const checked = validateDispute({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, disputeReason, disputeDetails, session.user.id);
@@ -159,6 +161,23 @@ export default function App() {
       Alert.alert('Test shipment recorded', 'The seller shipment and tracking details were saved to the test order timeline. No shipping label was purchased.');
     } catch (error) { Alert.alert('Shipment not saved', error.message); }
     finally { setShipmentBusy(false); }
+  }
+
+  async function confirmDelivery(order) {
+    if (deliveryBusy) return;
+    const request = deliveryConfirmationRequest(order);
+    if (!request.ok) return Alert.alert('Cannot confirm delivery', request.error);
+    setDeliveryBusy(true);
+    try {
+      const { error } = await supabase.rpc('confirm_test_delivery', request.value);
+      if (error) throw error;
+      await refreshOrders();
+      Alert.alert('Delivery confirmed', 'The test order is marked delivered. You can now leave a test purchase review. No payment or refund was initiated.');
+    } catch (error) {
+      Alert.alert('Delivery not confirmed', error.message || 'Please refresh the order and try again.');
+    } finally {
+      setDeliveryBusy(false);
+    }
   }
 
   async function refreshOrders() {
@@ -603,6 +622,7 @@ export default function App() {
               <Text style={styles.inventoryPrice}>{formatOrderAmount(order)}</Text>
               {!!order.trackingNumber && <Text style={styles.muted}>{order.carrier || 'Carrier'} · {order.trackingNumber}</Text>}
               {!!trackingUrl && <Action title="Open carrier tracking" secondary onPress={() => Linking.openURL(trackingUrl).catch(error => Alert.alert('Tracking unavailable', error.message))} />}
+              {order.role === 'buyer' && order.status === 'shipped' && order.testMode && <Action title={deliveryBusy ? 'Confirming delivery…' : 'Confirm package received'} secondary disabled={deliveryBusy} onPress={() => confirmDelivery(order)} />}
               <Text style={styles.label}>ORDER ACTIVITY</Text>
               {timeline.map(event => <View key={event.id} style={styles.messageBubble}>
                 <Text style={styles.messageBody}>{event.type.replace(/_/g, ' ')}{event.status ? ` · ${event.status}` : ''}</Text>
