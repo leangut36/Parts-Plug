@@ -10,6 +10,7 @@ import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } from './lib/order-tracking';
 import { REASONS, validateDispute, validateDisputeNote, normalizeDispute } from './lib/disputes';
+import { validateOrderReview, normalizeOrderReview } from './lib/order-reviews';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -63,6 +64,10 @@ export default function App() {
   const [disputeDetails, setDisputeDetails] = useState('');
   const [disputeNoteDraft, setDisputeNoteDraft] = useState('');
   const [disputeBusy, setDisputeBusy] = useState(false);
+  const [orderReviews, setOrderReviews] = useState([]);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewDraft, setReviewDraft] = useState('');
+  const [reviewBusy, setReviewBusy] = useState(false);
 
   async function openDispute(order) {
     const checked = validateDispute({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, disputeReason, disputeDetails, session.user.id);
@@ -76,6 +81,20 @@ export default function App() {
       Alert.alert('Test dispute opened', 'Your dispute is recorded in the test workflow. No payment or refund was initiated.');
     } catch (error) { Alert.alert('Dispute not opened', error.message); }
     finally { setDisputeBusy(false); }
+  }
+
+  async function submitOrderReview(order) {
+    const checked = validateOrderReview({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, reviewRating, reviewDraft, session.user.id);
+    if (!checked.ok) return Alert.alert('Review not submitted', checked.error);
+    setReviewBusy(true);
+    try {
+      const { error } = await supabase.from('test_order_reviews').insert(checked.value);
+      if (error) throw error;
+      setReviewDraft('');
+      await refreshOrders();
+      Alert.alert('Test review saved', 'Your review is attached to this delivered test order. It is not a live verified purchase.');
+    } catch (error) { Alert.alert('Review not submitted', error.message); }
+    finally { setReviewBusy(false); }
   }
 
   async function addDisputeNote(orderId) {
@@ -103,11 +122,14 @@ export default function App() {
       const normalized = (data || []).map(row => normalizeOrder({ ...row, viewerRole: row.buyer_id === session.user.id ? 'buyer' : 'seller' })).filter(Boolean);
       setOrders(normalized);
       const ids = normalized.map(order => order.id);
-      if (!ids.length) { setOrderEvents([]); setDisputes([]); setDisputeNotes([]); return; }
+      if (!ids.length) { setOrderEvents([]); setDisputes([]); setDisputeNotes([]); setOrderReviews([]); return; }
       const disputeResult = await supabase.from('test_order_disputes').select('order_id,reason,details,status,created_at,resolution_note').in('order_id', ids);
       if (disputeResult.error) throw disputeResult.error;
       const normalizedDisputes = (disputeResult.data || []).map(normalizeDispute).filter(Boolean);
       setDisputes(normalizedDisputes);
+      const reviewResult = await supabase.from('test_order_reviews').select('order_id,rating,body,created_at').in('order_id', ids);
+      if (reviewResult.error) throw reviewResult.error;
+      setOrderReviews((reviewResult.data || []).map(normalizeOrderReview).filter(Boolean));
       if (normalizedDisputes.length) {
         const noteResult = await supabase.from('test_dispute_notes').select('id,order_id,author_id,body,created_at').in('order_id', normalizedDisputes.map(d => d.orderId)).order('created_at', {ascending:true}).limit(200);
         if (noteResult.error) throw noteResult.error;
@@ -444,6 +466,16 @@ export default function App() {
                   </> : <Action title="Open buyer protection dispute" secondary onPress={() => {setDisputeOrderId(order.id);setDisputeReason('not_received');setDisputeDetails('');}} />}
                 </> : <Text style={styles.footer}>Dispute submission is available to buyers on eligible test orders only.</Text>}
               </>; })()}
+              <Text style={styles.label}>PURCHASE REVIEW · TEST MODE</Text>
+              {(() => { const review = orderReviews.find(r => r.orderId === order.id); return review ? <>
+                <Text style={styles.inventoryPrice}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} · Test purchase review</Text>
+                <Text style={styles.muted}>{review.body}</Text>
+              </> : order.role === 'buyer' && order.status === 'delivered' ? <>
+                <Text style={styles.muted}>Leave feedback after delivery. The database permits one review from the buyer for this test order.</Text>
+                <View style={styles.choices}>{[1,2,3,4,5].map(star=><Pressable key={star} accessibilityRole="button" onPress={()=>setReviewRating(star)} style={[styles.choice,reviewRating===star&&styles.selected]}><Text style={styles.choiceText}>{star} ★</Text></Pressable>)}</View>
+                <Field label="YOUR REVIEW (5–1,000 CHARACTERS)" value={reviewDraft} onChangeText={setReviewDraft} multiline maxLength={1000} placeholder="Describe the item and seller experience…" />
+                <Action title={reviewBusy?'Saving review…':'Submit test review'} disabled={reviewBusy} onPress={()=>submitOrderReview(order)} />
+              </> : <Text style={styles.footer}>A buyer review becomes available after delivery of an eligible test order.</Text>; })()}
             </View>;
           })}
           <Text style={styles.sectionHeading}>MY GARAGE</Text>
