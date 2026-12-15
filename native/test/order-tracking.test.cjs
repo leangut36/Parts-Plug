@@ -1,0 +1,37 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } = require('../lib/order-tracking');
+
+test('normalizes order amounts and participant fields safely', () => {
+  const order = normalizeOrder({id:'o1',status:'shipped',amount_cents:1299,currency:'usd',buyer_id:'b',seller_id:'s'});
+  assert.equal(order.amountCents,1299);
+  assert.equal(order.currency,'USD');
+  assert.equal(normalizeOrder({id:3,status:'paid'}),null);
+});
+test('rejects negative and non-integer amounts', () => {
+  assert.equal(normalizeOrder({id:'o1',status:'paid',amount_cents:-1}).amountCents,null);
+  assert.equal(normalizeOrder({id:'o1',status:'paid',amount_cents:'12.5'}).amountCents,null);
+});
+test('builds a chronological timeline scoped to one order', () => {
+  const order={id:'o1',createdAt:'2026-12-01T00:00:00Z'};
+  const rows=buildOrderTimeline(order,[
+    {id:2,order_id:'o1',event_type:'shipped',created_at:'2026-12-03T00:00:00Z'},
+    {id:3,order_id:'other',event_type:'noise',created_at:'2026-12-02T00:00:00Z'},
+    {id:1,order_id:'o1',event_type:'paid',created_at:'2026-12-02T00:00:00Z'}
+  ]);
+  assert.deepEqual(rows.map(x=>x.id),['1','2']);
+});
+test('falls back to order creation when no events exist', () => {
+  assert.equal(buildOrderTimeline({id:'o1',createdAt:'2026-12-01T00:00:00Z'}).length,1);
+  assert.deepEqual(buildOrderTimeline({id:'o1'}),[]);
+});
+test('creates encoded tracking URLs only for supported carriers', () => {
+  assert.equal(carrierTrackingUrl('UPS','1 2/3'),'https://www.ups.com/track?tracknum=1%202%2F3');
+  assert.equal(carrierTrackingUrl('unknown','123'),null);
+  assert.equal(carrierTrackingUrl('USPS',''),null);
+});
+test('formats cents using the order currency', () => {
+  assert.equal(formatOrderAmount({amountCents:1250,currency:'USD'}),'$12.50');
+  assert.equal(formatOrderAmount({amountCents:null,currency:'USD'}),'Amount unavailable');
+});
