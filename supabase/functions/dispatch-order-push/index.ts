@@ -1,0 +1,42 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
+ if(req.method!=="POST") return json({error:"POST required"},405);
+ const auth=req.headers.get("Authorization")||"";
+ if(!auth.startsWith("Bearer ")) return json({error:"Authentication required"},401);
+ const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(!url||!anon||!service) return json({error:"Push service is not configured"},503);
+ try{
+  const input=await req.json(),eventId=input?.eventId;
+  if(typeof eventId!=="string"||!UUID.test(eventId)) return json({error:"Valid eventId required"},400);
+  const userClient=createClient(url,anon,{global:{headers:{Authorization:auth}}});
+  const {data:authData,error:authError}=await userClient.auth.getUser(auth.slice(7));
+  if(authError||!authData.user) return json({error:"Invalid session"},401);
+  const userId=authData.user.id;
+  const {data:event,error:eventError}=await userClient.from("marketplace_order_events").select("id,order_id,actor_id,event_type").eq("id",eventId).maybeSingle();
+  if(eventError||!event) return json({error:"Order event not found or not accessible"},404);
+  if(event.actor_id!==userId) return json({error:"Only the event actor can dispatch its notification"},403);
+  const {data:order,error:orderError}=await userClient.from("marketplace_orders").select("id,buyer_id,seller_id,test_mode").eq("id",event.order_id).maybeSingle();
+  if(orderError||!order) return json({error:"Order unavailable"},404);
+  if(order.test_mode!==true) return json({error:"Live order notifications are disabled"},403);
+  if(userId!==order.buyer_id&&userId!==order.seller_id) return json({error:"Order participant required"},403);
+  const recipientId=userId===order.buyer_id?order.seller_id:order.buyer_id;
+  if(!recipientId||recipientId===userId) return json({sent:0,reason:"No other recipient"});
+  const admin=createClient(url,service);
+  const {data:devices,error:deviceError}=await admin.from("expo_push_tokens").select("expo_push_token").eq("user_id",recipientId);
+  if(deviceError) throw deviceError;
+  const tokens=(devices||[]).map((d:{expo_push_token:string})=>d.expo_push_token).filter((t:string)=>/^Expo(Push)?Token\\[.+\\]$/.test(t));
+  if(!tokens.length) return json({sent:0,reason:"Recipient has no registered devices"});
+  const titles:Record<string,string>={shipped:"Your order has shipped",paid:"Your order was confirmed",delivered:"Your order was delivered",cancelled:"Your order was cancelled"};
+  const title=titles[event.event_type]||"Your PartsPlug order was updated";
+  const payload=tokens.map((to:string)=>({to,sound:"default",title,body:"Open PartsPlug to view the latest order timeline.",data:{screen:"orders",orderId:order.id}}));
+  const response=await fetch("https://exp.host/--/api/v2/push/send",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(payload)});
+  if(!response.ok) return json({error:"Expo push service rejected the request"},502);
+  const result=await response.json(),tickets=result.data||[];
+  return json({sent:tickets.filter((t:{status?:string})=>t.status==="ok").length,attempted:payload.length,tickets});
+ }catch(error){console.error("order push dispatch failed",error);return json({error:"Unable to dispatch order notification"},500);}
+});
