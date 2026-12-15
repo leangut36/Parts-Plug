@@ -11,6 +11,7 @@ import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehic
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } from './lib/order-tracking';
 import { REASONS, validateDispute, validateDisputeNote, normalizeDispute } from './lib/disputes';
 import { validateOrderReview, normalizeOrderReview } from './lib/order-reviews';
+import { validateShipment } from './lib/shipping';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -68,6 +69,9 @@ export default function App() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewDraft, setReviewDraft] = useState('');
   const [reviewBusy, setReviewBusy] = useState(false);
+  const [shipmentCarrier, setShipmentCarrier] = useState('UPS');
+  const [shipmentTracking, setShipmentTracking] = useState('');
+  const [shipmentBusy, setShipmentBusy] = useState(false);
 
   async function openDispute(order) {
     const checked = validateDispute({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, disputeReason, disputeDetails, session.user.id);
@@ -108,6 +112,21 @@ export default function App() {
       await refreshOrders();
     } catch (error) { Alert.alert('Response not sent', error.message); }
     finally { setDisputeBusy(false); }
+  }
+
+  async function submitShipment(order) {
+    if (shipmentBusy) return;
+    const checked = validateShipment(order, shipmentCarrier, shipmentTracking);
+    if (!checked.ok) return Alert.alert('Shipment not saved', checked.error);
+    setShipmentBusy(true);
+    try {
+      const { error } = await supabase.rpc('ship_test_order', checked.value);
+      if (error) throw error;
+      setShipmentTracking('');
+      await refreshOrders();
+      Alert.alert('Test shipment recorded', 'The seller shipment and tracking details were saved to the test order timeline. No shipping label was purchased.');
+    } catch (error) { Alert.alert('Shipment not saved', error.message); }
+    finally { setShipmentBusy(false); }
   }
 
   async function refreshOrders() {
@@ -445,6 +464,13 @@ export default function App() {
                 {!!event.trackingNumber && <Text style={styles.messageTime}>{event.carrier || 'Carrier'} · {event.trackingNumber}</Text>}
                 <Text style={styles.messageTime}>{new Date(event.createdAt).toLocaleString()}</Text>
               </View>)}
+              {order.role === 'seller' && order.status === 'paid' && order.testMode && <>
+                <Text style={styles.label}>FULFILL TEST ORDER</Text>
+                <Text style={styles.muted}>Record the carrier and tracking number. This does not buy a label or charge you.</Text>
+                <Field label="CARRIER (UPS, USPS, FEDEX, DHL)" value={shipmentCarrier} onChangeText={setShipmentCarrier} placeholder="UPS" autoCapitalize="characters" />
+                <Field label="TRACKING NUMBER" value={shipmentTracking} onChangeText={setShipmentTracking} placeholder="Enter 8–40 letters or numbers" autoCapitalize="characters" maxLength={40} />
+                <Action title={shipmentBusy ? 'Recording shipment…' : 'Mark shipped & save tracking'} onPress={() => submitShipment(order)} disabled={shipmentBusy} />
+              </>}
               <Text style={styles.label}>BUYER PROTECTION · TEST MODE</Text>
               {(() => { const dispute = disputes.find(d => d.orderId === order.id); const notes = disputeNotes.filter(n => n.order_id === order.id); return <>
                 {dispute ? <>
