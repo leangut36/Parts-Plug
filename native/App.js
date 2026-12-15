@@ -7,6 +7,7 @@ import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
 import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
+import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -43,6 +44,12 @@ export default function App() {
   const [catalogError, setCatalogError] = useState('');
   const [favoriteIds, setFavoriteIds] = useState([]);
   const [favoriteBusy, setFavoriteBusy] = useState([]);
+  const [garage, setGarage] = useState([]);
+  const [garageLoading, setGarageLoading] = useState(false);
+  const [garageError, setGarageError] = useState('');
+  const [vehicleForm, setVehicleForm] = useState({year:'',make:'',model:'',trim:'',engine:''});
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [garageSaving, setGarageSaving] = useState(false);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -114,6 +121,36 @@ export default function App() {
     setMessagesLoading(false);
   }
 
+  async function refreshGarage() {
+    if (!session?.user?.id) { setGarage([]); return; }
+    setGarageLoading(true); setGarageError('');
+    const { data, error } = await supabase.from('garage').select('id,year,make,model,trim,engine').eq('user_id', session.user.id).order('year', {ascending:false}).limit(30);
+    if (error) setGarageError(error.message);
+    else { const rows=(data||[]).map(normalizeVehicle).filter(Boolean); setGarage(rows); setSelectedVehicleId(current=>rows.some(v=>v.id===current)?current:(rows[0]?.id||'')); }
+    setGarageLoading(false);
+  }
+
+  async function saveVehicle() {
+    if (!session?.user?.id || garageSaving) return;
+    const checked=validateVehicle(vehicleForm);
+    if (!checked.ok) return Alert.alert('Vehicle details needed', checked.error);
+    setGarageSaving(true);
+    try {
+      const {data,error}=await supabase.from('garage').insert({user_id:session.user.id,...checked.value}).select('id,year,make,model,trim,engine').single();
+      if(error) throw error;
+      const vehicle=normalizeVehicle(data);
+      if(vehicle){setGarage(current=>[vehicle,...current]);setSelectedVehicleId(vehicle.id);setVehicleForm({year:'',make:'',model:'',trim:'',engine:''});}
+    } catch(error){Alert.alert('Vehicle not saved',error.message);}
+    finally{setGarageSaving(false);}
+  }
+
+  async function removeVehicle(vehicle) {
+    const {error}=await supabase.from('garage').delete().eq('id',vehicle.id).eq('user_id',session.user.id);
+    if(error) return Alert.alert('Vehicle not removed',error.message);
+    setGarage(current=>current.filter(v=>v.id!==vehicle.id));
+    if(selectedVehicleId===vehicle.id) setSelectedVehicleId('');
+  }
+
   async function refreshCatalog() {
     setCatalogLoading(true); setCatalogError('');
     const { data, error } = await supabase.from('listings')
@@ -136,6 +173,11 @@ export default function App() {
     })();
     return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    if (!session?.user?.id) { setGarage([]); setSelectedVehicleId(''); return; }
+    refreshGarage();
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (!session?.user?.id) { setFavoriteIds([]); return; }
@@ -286,12 +328,27 @@ export default function App() {
             {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
             <Action title={item.sold ? 'Mark available' : 'Mark sold'} secondary onPress={() => toggleSold(item)} />
           </View>)}
+          <Text style={styles.sectionHeading}>MY GARAGE</Text>
+          <Text style={styles.muted}>Add your vehicles to narrow parts results to listings whose fitment text explicitly includes the year, make and model. This is a discovery aid, not a guaranteed compatibility check.</Text>
+          <Field label="YEAR" value={vehicleForm.year} onChangeText={v=>setVehicleForm(x=>({...x,year:v}))} keyboardType="number-pad" placeholder="2018" />
+          <Field label="MAKE" value={vehicleForm.make} onChangeText={v=>setVehicleForm(x=>({...x,make:v}))} placeholder="BMW" />
+          <Field label="MODEL" value={vehicleForm.model} onChangeText={v=>setVehicleForm(x=>({...x,model:v}))} placeholder="X3" />
+          <Field label="TRIM (OPTIONAL)" value={vehicleForm.trim} onChangeText={v=>setVehicleForm(x=>({...x,trim:v}))} placeholder="M40i" />
+          <Field label="ENGINE (OPTIONAL)" value={vehicleForm.engine} onChangeText={v=>setVehicleForm(x=>({...x,engine:v}))} placeholder="3.0L turbo" />
+          <Action title={garageSaving?'Saving vehicle…':'Add vehicle to garage'} onPress={saveVehicle} disabled={garageSaving} />
+          <Action title={garageLoading?'Refreshing garage…':'Refresh garage'} secondary onPress={refreshGarage} disabled={garageLoading} />
+          {!!garageError && <Text style={styles.error}>{garageError}</Text>}
+          {garage.map(vehicle=><View key={vehicle.id} style={[styles.inventoryCard,selectedVehicleId===vehicle.id&&styles.selectedConversation]}>
+            <Pressable accessibilityRole="button" onPress={()=>setSelectedVehicleId(vehicle.id)}><Text style={styles.inventoryTitle}>{vehicleLabel(vehicle)}</Text><Text style={styles.muted}>{vehicle.engine||'Engine not specified'}</Text></Pressable>
+            <Action title="Remove vehicle" secondary onPress={()=>removeVehicle(vehicle)} />
+          </View>)}
+          {!!selectedVehicleId && <Action title="Show all parts" secondary onPress={()=>setSelectedVehicleId('')} />}
           <Text style={styles.sectionHeading}>PARTS MARKETPLACE</Text>
           <Text style={styles.muted}>Browse active listings, search by vehicle fitment and save parts to your favorites.</Text>
           <Field label="SEARCH PARTS" value={catalogQuery} onChangeText={setCatalogQuery} placeholder="Part, brand, category or vehicle…" />
           <Action title={catalogLoading ? 'Loading marketplace…' : 'Refresh marketplace'} secondary onPress={refreshCatalog} disabled={catalogLoading} />
           {!!catalogError && <Text style={styles.error}>{catalogError}</Text>}
-          {searchListings(catalog, catalogQuery).map(item => {
+          {(selectedVehicleId ? filterListingsForVehicle(searchListings(catalog, catalogQuery), garage.find(v=>v.id===selectedVehicleId)) : searchListings(catalog, catalogQuery)).map(item => {
             const photoUrl = item.photoPath ? supabase.storage.from('listing-photos').getPublicUrl(item.photoPath).data.publicUrl : null;
             const isSaved = favoriteIds.includes(item.id);
             return <View key={item.id} style={styles.inventoryCard}>
@@ -357,7 +414,7 @@ const styles = StyleSheet.create({
               <Action title={favoriteBusy.includes(item.id) ? 'Saving…' : isSaved ? 'Remove favorite' : 'Save to favorites'} secondary onPress={() => toggleFavorite(item)} disabled={favoriteBusy.includes(item.id)} />
             </View>;
           })}
-          {!catalogLoading && !catalogError && searchListings(catalog, catalogQuery).length === 0 && <Text style={styles.muted}>No active listings match that search.</Text>}
+          {!catalogLoading && !catalogError && (selectedVehicleId ? filterListingsForVehicle(searchListings(catalog,catalogQuery),garage.find(v=>v.id===selectedVehicleId)) : searchListings(catalog,catalogQuery)).length === 0 && <Text style={styles.muted}>{selectedVehicleId?'No listings explicitly match this vehicle in their fitment text.':'No active listings match that search.'}</Text>}
           <Text style={styles.sectionHeading}>COMMUNITY BUILDS</Text>
           <Text style={styles.muted}>Explore public vehicle projects shared by the PartsPlug community.</Text>
           <Field label="SEARCH BUILDS" value={buildQuery} onChangeText={setBuildQuery} placeholder="Search cars, titles or modifications…" />
