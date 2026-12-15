@@ -21,7 +21,10 @@ export default function PushNotifications({ supabase, userId }) {
     }
     setBusy(true);
     try {
-      if (Platform.OS === 'android') {\n        await Notifications.setNotificationChannelAsync('default', { name: 'PartsPlug updates', importance: Notifications.AndroidImportance.DEFAULT });\n      }\n      const current = await Notifications.getPermissionsAsync();
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', { name: 'PartsPlug updates', importance: Notifications.AndroidImportance.DEFAULT });
+      }
+      const current = await Notifications.getPermissionsAsync();
       let status = current.status;
       if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
       if (status !== 'granted') {
