@@ -22,11 +22,26 @@ function normalizeBuild(row) {
   };
 }
 
+// Search is accent-insensitive and treats punctuation as separators so queries
+// such as "BMW X3", "BMW-X3", and "bmw x3" behave consistently.
+function normalizeBuildSearchText(value) {
+  return String(value || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
 function filterBuilds(rows, query) {
-  const needle = String(query || '').trim().toLocaleLowerCase();
+  const tokens = normalizeBuildSearchText(query).split(' ').filter(Boolean);
   const builds = (Array.isArray(rows) ? rows : []).map(normalizeBuild).filter(Boolean);
-  const matching = needle
-    ? builds.filter(build => [build.title, build.vehicle, build.description].join(' ').toLocaleLowerCase().includes(needle))
+  const matching = tokens.length
+    ? builds.filter(build => {
+        const searchable = normalizeBuildSearchText([build.title, build.vehicle, build.description].join(' '));
+        return tokens.every(token => searchable.includes(token));
+      })
     : builds;
   return matching.sort((a, b) => {
     const at = Date.parse(a.createdAt || '') || 0;
@@ -45,4 +60,4 @@ function validateBuildDraft(draft) {
   return { ok:true, value:{ title, vehicle, description } };
 }
 
-module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, normalizeBuild, filterBuilds, validateBuildDraft };
+module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, normalizeBuild, normalizeBuildSearchText, filterBuilds, validateBuildDraft };
