@@ -5,6 +5,7 @@ import { searchSellers, toggleFollowed } from './lib/sellers';
 export default function SellerDirectory({ supabase, session }) {
   const [rows, setRows] = useState([]);
   const [query, setQuery] = useState('');
+  const [fulfillment, setFulfillment] = useState('all');
   const [followed, setFollowed] = useState([]);
   const [activeSeller, setActiveSeller] = useState(null);
   const [listings, setListings] = useState([]);
@@ -54,11 +55,14 @@ export default function SellerDirectory({ supabase, session }) {
     setStoreLoading(false);
   }
 
-  const visible = searchSellers(rows, query).filter(s => s.userId !== session?.user?.id);
+  const visible = searchSellers(rows, query, fulfillment).filter(s => s.userId !== session?.user?.id);
   return <View>
     <Text style={styles.heading}>SELLER STOREFRONTS</Text>
     <Text style={styles.muted}>Discover public shops, browse available parts and follow sellers.</Text>
     <TextInput value={query} onChangeText={setQuery} placeholder="Search shop, specialty or description…" placeholderTextColor="#777" style={styles.input} />
+    <View style={styles.filters}>
+      {[{value:"all",label:"All shops"},{value:"shipping",label:"Ships"},{value:"pickup",label:"Pickup"}].map(option => <Pressable key={option.value} onPress={() => setFulfillment(option.value)} style={[styles.filter, fulfillment === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+    </View>
     <Pressable onPress={refresh} disabled={loading} style={styles.button}><Text style={styles.buttonText}>{loading ? 'Refreshing sellers…' : 'Refresh seller directory'}</Text></Pressable>
     {!!error && <Text style={styles.error}>{error}</Text>}
     {visible.map(seller => <View key={seller.userId} style={styles.card}>
@@ -96,5 +100,8 @@ const styles = StyleSheet.create({
   accent:{color:'#d7ff55',fontWeight:'800',marginTop:6},
   meta:{color:'#888',fontSize:11,marginTop:8},
   error:{color:'#ff8b8b',marginTop:10},
-  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10}
+  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10},
+  filters:{flexDirection:'row',gap:8,marginBottom:8},
+  filter:{flex:1,backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:10,borderRadius:8,alignItems:'center'},
+  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'}
 });
