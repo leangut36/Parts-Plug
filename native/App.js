@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platfor
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
+import SellerDirectory from './SellerDirectory';
 import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
 import { isListingMessageInsert } from './lib/realtime-messages';
@@ -505,6 +506,7 @@ export default function App() {
           <Action title={'Choose photos ('+listingPhotos.length+'/'+MAX_PHOTOS+')'} secondary onPress={chooseListingPhotos}/>
           {listingPhotos.map((photo,index)=><View key={photo.assetId||photo.uri} style={styles.inventoryCard}><Image source={{uri:photo.uri}} style={styles.buildPhoto}/><Action title="Remove photo" secondary onPress={()=>setListingPhotos(current=>current.filter((_,i)=>i!==index))}/></View>)}
           <Action title={listingBusy?'Publishing listing…':'Publish listing'} onPress={createListing} disabled={listingBusy}/>
+          <SellerDirectory supabase={supabase} session={session} />
           <Text style={styles.sectionHeading}>YOUR INVENTORY</Text>
           <Text style={styles.muted}>{inventorySummary.active} available · {inventorySummary.sold} sold · ${inventorySummary.activeValue.toFixed(2)} active value. Your 50 most recent listings.</Text>
           <Action title={inventoryLoading ? 'Refreshing…' : 'Refresh inventory'} secondary onPress={refreshInventory} disabled={inventoryLoading} />
