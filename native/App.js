@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { validateListingDraft, listingPayload, listingPhotoPath, MAX_PHOTOS } from './lib/listing-creation';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -390,7 +391,8 @@ export default function App() {
       if(createError)throw createError; listingId=created.id;
       for(let i=0;i<listingPhotos.length;i++){
         const asset=listingPhotos[i];
-        const response=await fetch(asset.uri); if(!response.ok)throw new Error('Could not read selected photo '+(i+1)+'.');
+        const processed=await ImageManipulator.manipulateAsync(asset.uri,[],{compress:0.72,format:ImageManipulator.SaveFormat.JPEG});
+        const response=await fetch(processed.uri); if(!response.ok)throw new Error('Could not read selected photo '+(i+1)+'.');
         const bytes=await response.arrayBuffer();
         if(bytes.byteLength>2*1024*1024)throw new Error('Each photo must be 2 MB or smaller.');
         const path=listingPhotoPath(session.user.id,listingId,i,'jpg');
