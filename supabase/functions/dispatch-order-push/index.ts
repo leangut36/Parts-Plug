@@ -29,7 +29,7 @@ Deno.serve(async(req:Request)=>{
   const admin=createClient(url,service);
   const {data:devices,error:deviceError}=await admin.from("expo_push_tokens").select("expo_push_token").eq("user_id",recipientId);
   if(deviceError) throw deviceError;
-  const tokens=(devices||[]).map((d:{expo_push_token:string})=>d.expo_push_token).filter((t:string)=>/^Expo(Push)?Token\\[.+\\]$/.test(t));
+  const tokens=(devices||[]).map((d:{expo_push_token:string})=>d.expo_push_token).filter((t:string)=>/^Expo(Push)?Token\[.+\]$/.test(t));
   if(!tokens.length) return json({sent:0,reason:"Recipient has no registered devices"});
   const titles:Record<string,string>={shipped:"Your order has shipped",paid:"Your order was confirmed",delivered:"Your order was delivered",cancelled:"Your order was cancelled"};
   const title=titles[event.event_type]||"Your PartsPlug order was updated";
