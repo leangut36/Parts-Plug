@@ -10,6 +10,8 @@ import SellerDirectory from './SellerDirectory';
 import SellerShippingPreferences from './SellerShippingPreferences';
 import PushNotifications from './PushNotifications';
 import { pushDispatchPayload, pushDispatchResult } from './lib/push-dispatch';
+import * as Notifications from 'expo-notifications';
+import { notificationConversationTarget, findConversationForNotification } from './lib/notification-routing';
 import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
 import { isListingMessageInsert } from './lib/realtime-messages';
@@ -263,6 +265,34 @@ export default function App() {
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    let alive = true;
+    async function openNotification(response) {
+      const target = notificationConversationTarget(response?.notification?.request?.content?.data);
+      if (!target || !alive) return;
+      await refreshMessages();
+      if (!alive) return;
+      const { data, error } = await supabase.from('listing_messages')
+        .select('id,listing_id,buyer,sender,body,created_at,listings(title)')
+        .eq('listing_id', target.listingId)
+        .order('created_at', { ascending: false }).limit(200);
+      if (error) { setMessagesError(error.message); return; }
+      const rows = data || [];
+      setMessages(current => {
+        const merged = new Map([...current, ...rows].map(row => [row.id, row]));
+        return [...merged.values()];
+      });
+      const threads = groupConversations(rows, session.user.id);
+      const conversation = findConversationForNotification(threads, target);
+      if (conversation) setActiveConversation(conversation);
+      else Alert.alert('Conversation unavailable', 'This notification does not identify one accessible conversation.');
+    }
+    Notifications.getLastNotificationResponseAsync().then(openNotification).catch(() => {});
+    const subscription = Notifications.addNotificationResponseReceivedListener(openNotification);
+    return () => { alive = false; subscription.remove(); };
   }, [session?.user?.id]);
 
   async function refreshGarage() {
