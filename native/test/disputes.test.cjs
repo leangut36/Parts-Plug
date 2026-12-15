@@ -1,0 +1,12 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {validateDispute,validateDisputeNote,normalizeDispute}=require('../lib/disputes');
+const order={id:'order-1',buyer_id:'buyer-1',seller_id:'seller-1',status:'shipped',test_mode:true};
+test('buyer can open an eligible test order dispute',()=>{const r=validateDispute(order,'damaged','The item arrived damaged.', 'buyer-1');assert.equal(r.ok,true);assert.equal(r.value.order_id,'order-1');});
+test('seller and unrelated accounts cannot open buyer disputes',()=>{assert.equal(validateDispute(order,'damaged','The item arrived damaged.','seller-1').ok,false);assert.equal(validateDispute(order,'damaged','The item arrived damaged.','other').ok,false);});
+test('live/non-test orders are blocked',()=>{assert.equal(validateDispute({...order,test_mode:false},'other','This is a sufficiently long description.','buyer-1').ok,false);});
+test('only eligible order statuses are accepted',()=>{assert.equal(validateDispute({...order,status:'pending'},'other','This is a sufficiently long description.','buyer-1').ok,false);});
+test('reason and detail constraints match database checks',()=>{assert.equal(validateDispute(order,'fraud','This is a sufficiently long description.','buyer-1').ok,false);assert.equal(validateDispute(order,'other','short','buyer-1').ok,false);assert.equal(validateDispute(order,'other','x'.repeat(2001),'buyer-1').ok,false);});
+test('dispute notes enforce database length boundaries',()=>{assert.equal(validateDisputeNote('A useful response here').ok,true);assert.equal(validateDisputeNote('short').ok,false);assert.equal(validateDisputeNote('x'.repeat(2001)).ok,false);});
+test('normalizes supported dispute states only',()=>{assert.equal(normalizeDispute({order_id:'o',status:'open',reason:'damaged'}).status,'open');assert.equal(normalizeDispute({order_id:'o',status:'arbitrary'}),null);});
