@@ -1,3 +1,5 @@
+import * as ImagePicker from 'expo-image-picker';
+import { validateListingDraft, listingPayload, listingPhotoPath, MAX_PHOTOS } from './lib/listing-creation';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -69,6 +71,9 @@ export default function App() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewDraft, setReviewDraft] = useState('');
   const [reviewBusy, setReviewBusy] = useState(false);
+  const [listingDraft, setListingDraft] = useState({title:'',price:'',brand:'',category:'',fitment:'',condition:'Used',description:''});
+  const [listingPhotos, setListingPhotos] = useState([]);
+  const [listingBusy, setListingBusy] = useState(false);
   const [shipmentCarrier, setShipmentCarrier] = useState('UPS');
   const [shipmentTracking, setShipmentTracking] = useState('');
   const [shipmentBusy, setShipmentBusy] = useState(false);
@@ -367,6 +372,42 @@ export default function App() {
     finally { setSendingMessage(false); }
   }
 
+  function updateListingDraft(field,value){setListingDraft(current=>({...current,[field]:value}));}
+
+  async function chooseListingPhotos(){
+    const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsMultipleSelection:true,selectionLimit:MAX_PHOTOS,quality:0.72});
+    if(!result.canceled){setListingPhotos(result.assets.slice(0,MAX_PHOTOS));}
+  }
+
+  async function createListing(){
+    if(!session?.user?.id||listingBusy)return;
+    const checked=validateListingDraft({...listingDraft,photos:listingPhotos});
+    if(!checked.ok)return Alert.alert('Check listing details',checked.error);
+    setListingBusy(true);
+    let listingId=null; const uploaded=[];
+    try{
+      const {data:created,error:createError}=await supabase.from('listings').insert(listingPayload(checked.value,session.user.id)).select('id').single();
+      if(createError)throw createError; listingId=created.id;
+      for(let i=0;i<listingPhotos.length;i++){
+        const asset=listingPhotos[i];
+        const response=await fetch(asset.uri); if(!response.ok)throw new Error('Could not read selected photo '+(i+1)+'.');
+        const bytes=await response.arrayBuffer();
+        if(bytes.byteLength>2*1024*1024)throw new Error('Each photo must be 2 MB or smaller.');
+        const path=listingPhotoPath(session.user.id,listingId,i,'jpg');
+        const {error:uploadError}=await supabase.storage.from('listing-photos').upload(path,bytes,{contentType:'image/jpeg',upsert:false});
+        if(uploadError)throw uploadError; uploaded.push(path);
+      }
+      if(uploaded.length){const {error:updateError}=await supabase.from('listings').update({photo_path:uploaded[0],extra_photos:uploaded.slice(1)}).eq('id',listingId).eq('user_id',session.user.id);if(updateError)throw updateError;}
+      setListingDraft({title:'',price:'',brand:'',category:'',fitment:'',condition:'Used',description:''});setListingPhotos([]);
+      await Promise.all([refreshInventory(),refreshCatalog()]);
+      Alert.alert('Listing published','Your part is now available in the PartsPlug marketplace.');
+    }catch(error){
+      if(uploaded.length)await supabase.storage.from('listing-photos').remove(uploaded).catch(()=>{});
+      if(listingId)await supabase.from('listings').delete().eq('id',listingId).eq('user_id',session.user.id);
+      Alert.alert('Listing not published',error.message||'Please try again.');
+    }finally{setListingBusy(false);}
+  }
+
   async function toggleSold(item) {
     const { data, error } = await supabase.from('listings').update({ sold: !item.sold })
       .eq('id', item.id).eq('user_id', session.user.id).select('id,sold').maybeSingle();
@@ -433,6 +474,18 @@ export default function App() {
           <Field label="HANDLING TIME (DAYS)" value={profile.handling_days} onChangeText={v => update('handling_days', v)} keyboardType="number-pad" />
           <Action title={saving ? 'Saving…' : 'Save seller profile'} onPress={saveProfile} disabled={saving} />
           {saved && <Text style={styles.success}>✓ Profile saved</Text>}
+          <Text style={styles.sectionHeading}>CREATE A LISTING</Text>
+          <Text style={styles.muted}>Publish a part with up to five JPEG photos. Each photo must be 2 MB or smaller.</Text>
+          <Field label="PART TITLE (1–80 CHARACTERS)" value={listingDraft.title} onChangeText={v=>updateListingDraft('title',v)} placeholder="e.g. B58 charge pipe" maxLength={80}/>
+          <Field label="PRICE (USD)" value={listingDraft.price} onChangeText={v=>updateListingDraft('price',v)} keyboardType="decimal-pad" placeholder="149.99"/>
+          <Field label="BRAND" value={listingDraft.brand} onChangeText={v=>updateListingDraft('brand',v)} placeholder="OEM, Mishimoto…" maxLength={60}/>
+          <Field label="CATEGORY" value={listingDraft.category} onChangeText={v=>updateListingDraft('category',v)} placeholder="Engine, wheels, suspension…" maxLength={60}/>
+          <Field label="VEHICLE FITMENT" value={listingDraft.fitment} onChangeText={v=>updateListingDraft('fitment',v)} placeholder="Year, make, model and trim" maxLength={300}/>
+          <Text style={styles.label}>CONDITION</Text><View style={styles.choices}>{['New','Used','Refurbished','For parts'].map(v=><Pressable key={v} onPress={()=>updateListingDraft('condition',v)} style={[styles.choice,listingDraft.condition===v&&styles.selected]}><Text style={styles.choiceText}>{v}</Text></Pressable>)}</View>
+          <Field label="DESCRIPTION" value={listingDraft.description} onChangeText={v=>updateListingDraft('description',v)} placeholder="Describe condition, included hardware and known defects…" multiline maxLength={4000}/>
+          <Action title={'Choose photos ('+listingPhotos.length+'/'+MAX_PHOTOS+')'} secondary onPress={chooseListingPhotos}/>
+          {listingPhotos.map((photo,index)=><View key={photo.assetId||photo.uri} style={styles.inventoryCard}><Image source={{uri:photo.uri}} style={styles.buildPhoto}/><Action title="Remove photo" secondary onPress={()=>setListingPhotos(current=>current.filter((_,i)=>i!==index))}/></View>)}
+          <Action title={listingBusy?'Publishing listing…':'Publish listing'} onPress={createListing} disabled={listingBusy}/>
           <Text style={styles.sectionHeading}>YOUR INVENTORY</Text>
           <Text style={styles.muted}>{inventorySummary.active} available · {inventorySummary.sold} sold · ${inventorySummary.activeValue.toFixed(2)} active value. Your 50 most recent listings.</Text>
           <Action title={inventoryLoading ? 'Refreshing…' : 'Refresh inventory'} secondary onPress={refreshInventory} disabled={inventoryLoading} />
