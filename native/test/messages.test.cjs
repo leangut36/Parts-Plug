@@ -1,0 +1,32 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } = require('../lib/messages');
+
+test('trims valid messages', () => assert.deepEqual(validateMessage('  Is this available?  '), {ok:true,body:'Is this available?'}));
+test('rejects blank messages', () => assert.equal(validateMessage('  ').ok, false));
+test('enforces database 2000 character limit', () => {
+  assert.equal(validateMessage('x'.repeat(MAX_MESSAGE_LENGTH)).ok, true);
+  assert.equal(validateMessage('x'.repeat(MAX_MESSAGE_LENGTH + 1)).ok, false);
+});
+test('groups conversations by listing and buyer and keeps latest message', () => {
+  const rows = [
+    {id:'1',listing_id:'l1',buyer:'b1',sender:'b1',body:'first',created_at:'2026-01-01T00:00:00Z'},
+    {id:'2',listing_id:'l1',buyer:'b1',sender:'s1',body:'latest',created_at:'2026-01-02T00:00:00Z',listings:{title:'Turbo'}},
+    {id:'3',listing_id:'l2',buyer:'b1',sender:'b1',body:'other',created_at:'2026-01-01T12:00:00Z'}
+  ];
+  const grouped = groupConversations(rows, 's1');
+  assert.equal(grouped.length, 2);
+  assert.equal(grouped[0].preview, 'latest');
+  assert.equal(grouped[0].title, 'Turbo');
+  assert.equal(grouped[0].sentByMe, true);
+});
+test('does not merge different buyers on the same listing', () => {
+  const rows = ['b1','b2'].map((buyer,i)=>({id:String(i),listing_id:'l',buyer,sender:buyer,body:'hi',created_at:'2026-01-01T00:00:00Z'}));
+  assert.equal(groupConversations(rows,'seller').length, 2);
+});
+test('ignores malformed message rows', () => assert.equal(groupConversations([{id:'x'}], 'u').length, 0));
+test('sorts thread messages oldest to newest without mutating input', () => {
+  const rows = [{id:'2',body:'b',created_at:'2026-01-02'},{id:'1',body:'a',created_at:'2026-01-01'}];
+  assert.deepEqual(sortThreadMessages(rows).map(x=>x.id), ['1','2']);
+  assert.equal(rows[0].id, '2');
+});
