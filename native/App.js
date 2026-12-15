@@ -9,6 +9,7 @@ import { validateSellerProfile } from './lib/seller-profile';
 import SellerDirectory from './SellerDirectory';
 import SellerShippingPreferences from './SellerShippingPreferences';
 import PushNotifications from './PushNotifications';
+import { pushDispatchPayload, pushDispatchResult } from './lib/push-dispatch';
 import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
 import { isListingMessageInsert } from './lib/realtime-messages';
@@ -381,14 +382,23 @@ export default function App() {
     if (!checked.ok) return Alert.alert('Message not sent', checked.error);
     setSendingMessage(true);
     try {
-      const { error } = await supabase.from('listing_messages').insert({
+      const { data: sentMessage, error } = await supabase.from('listing_messages').insert({
         listing_id: activeConversation.listing_id,
         buyer: activeConversation.buyer,
         body: checked.body
-      });
+      }).select('id').single();
       if (error) throw error;
       setMessageDraft('');
       await refreshMessages();
+      const dispatch = pushDispatchPayload(sentMessage?.id);
+      if (dispatch.ok) {
+        const { data: pushData, error: pushError } = await supabase.functions.invoke('dispatch-message-push', { body: dispatch.value });
+        if (pushError) console.warn('Message sent; push notification could not be dispatched:', pushError.message);
+        else {
+          const outcome = pushDispatchResult(pushData);
+          if (outcome.attempted && !outcome.sent) console.warn('Message sent; no push tickets were accepted.');
+        }
+      }
     } catch (error) { Alert.alert('Message not sent', error.message); }
     finally { setSendingMessage(false); }
   }
