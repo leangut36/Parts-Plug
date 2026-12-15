@@ -1,0 +1,8 @@
+const test=require('node:test'); const assert=require('node:assert/strict');
+const {validateVehicle,normalizeVehicle,vehicleLabel,matchesVehicleFitment,filterListingsForVehicle}=require('../lib/garage');
+test('validates and normalizes a vehicle for the garage',()=>{const r=validateVehicle({year:'2018',make:' BMW ',model:'X3',trim:'M40i'});assert.equal(r.ok,true);assert.equal(r.value.make,'BMW');assert.equal(r.value.year,2018);});
+test('rejects invalid years and missing make or model',()=>{assert.equal(validateVehicle({year:'1800',make:'BMW',model:'X3'}).ok,false);assert.equal(validateVehicle({year:2018,make:'',model:'X3'}).ok,false);assert.equal(validateVehicle({year:2018,make:'BMW',model:''}).ok,false);});
+test('normalizes database garage rows and rejects malformed rows',()=>{assert.equal(normalizeVehicle({id:'v1',year:2018,make:'BMW',model:'X3'}).id,'v1');assert.equal(normalizeVehicle({id:'v2',year:'bad',make:'BMW',model:'X3'}),null);});
+test('builds readable garage labels',()=>assert.equal(vehicleLabel({year:2018,make:'BMW',model:'X3',trim:'M40i'}),'2018 BMW X3 M40i'));
+test('requires year, make and model tokens for conservative fitment match',()=>{const car={year:2018,make:'BMW',model:'X3'};assert.equal(matchesVehicleFitment({fitment:'2018 BMW X3 / X4'},car),true);assert.equal(matchesVehicleFitment({fitment:'2018 BMW X5'},car),false);assert.equal(matchesVehicleFitment({fitment:'BMW X3'},car),false);assert.equal(matchesVehicleFitment({fitment:''},car),false);});
+test('filters only explicitly matching listings',()=>{const rows=[{id:'a',fitment:'2018 BMW X3 M40i'},{id:'b',fitment:'2018 BMW X5'}];assert.deepEqual(filterListingsForVehicle(rows,{year:2018,make:'BMW',model:'X3'}).map(x=>x.id),['a']);});
