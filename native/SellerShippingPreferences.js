@@ -1,16 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View, StyleSheet } from 'react-native';
 import { CARRIERS, normalizeShippingPreferences, validateShippingPreferences } from './lib/shipping-preferences';
+import { getSellerOnboardingProgress } from './lib/seller-onboarding';
 const initial = {carrier:'USPS',handlingDays:3,domesticShipping:true,localPickup:false,freight:false};
 export default function SellerShippingPreferences({supabase,session}) {
   const [value,setValue]=useState(initial);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
+  const [onboarding,setOnboarding]=useState({items:[],completed:0,total:5,percent:0,ready:false});
   useEffect(()=>{
     let alive=true;
-    if(!session?.user?.id){setValue(initial);setLoading(false);return;}
-    supabase.from('seller_shipping_preferences').select('carrier,handling_days,domestic_shipping,local_pickup,freight').eq('user_id',session.user.id).maybeSingle()
-      .then(({data,error})=>{if(!alive)return;if(error)Alert.alert('Shipping preferences unavailable',error.message);if(data)setValue(normalizeShippingPreferences(data));setLoading(false);});
+    if(!session?.user?.id){setValue(initial);setLoading(false);setOnboarding(getSellerOnboardingProgress({},[]));return;}
+    Promise.all([
+      supabase.from('seller_shipping_preferences').select('carrier,handling_days,domestic_shipping,local_pickup,freight').eq('user_id',session.user.id).maybeSingle(),
+      supabase.from('seller_profiles').select('display_name,bio,specialty,fulfillment_method,handling_days').eq('user_id',session.user.id).maybeSingle(),
+      supabase.from('listings').select('id,sold').eq('user_id',session.user.id).eq('sold',false).limit(1)
+    ]).then(([shipping,profile,listings])=>{
+      if(!alive)return;
+      if(shipping.error)Alert.alert('Shipping preferences unavailable',shipping.error.message);
+      if(profile.error)Alert.alert('Seller setup unavailable',profile.error.message);
+      if(listings.error)Alert.alert('Inventory status unavailable',listings.error.message);
+      if(shipping.data)setValue(normalizeShippingPreferences(shipping.data));
+      setOnboarding(getSellerOnboardingProgress(profile.data||{},listings.data||[]));
+      setLoading(false);
+    }).catch(error=>{if(alive){Alert.alert('Seller setup unavailable',error.message);setLoading(false);}});
     return()=>{alive=false;};
   },[supabase,session?.user?.id]);
   const toggle=(key)=>setValue(current=>({...current,[key]:!current[key]}));
@@ -26,6 +39,14 @@ export default function SellerShippingPreferences({supabase,session}) {
     finally{setSaving(false);}
   }
   return <View style={styles.card}>
+    <Text style={styles.heading}>SELLER SETUP</Text>
+    {loading?<ActivityIndicator color="#d7ff55"/>:<>
+      <Text style={styles.progress}>{onboarding.completed} of {onboarding.total} steps complete · {onboarding.percent}%</Text>
+      <View style={styles.track}><View style={[styles.fill,{width:onboarding.percent+'%'}]}/></View>
+      {onboarding.items.map(item=><View key={item.key} style={styles.checkRow}><Text style={[styles.check,item.complete&&styles.done]}>{item.complete?'✓':'○'}</Text><Text style={[styles.step,item.complete&&styles.done]}>{item.label}</Text></View>)}
+      <Text style={styles.muted}>{onboarding.ready?'Your shop has the essentials in place. Keep your inventory and shipping details current.':'Complete these steps to make your shop easier for buyers to trust and discover.'}</Text>
+    </>}
+    <View style={styles.divider}/>
     <Text style={styles.heading}>SHIPPING PREFERENCES</Text>
     <Text style={styles.muted}>Set your default carrier, handling time and fulfillment methods.</Text>
     {loading?<ActivityIndicator color="#d7ff55"/>:<>
@@ -39,4 +60,4 @@ export default function SellerShippingPreferences({supabase,session}) {
     </>}
   </View>;
 }
-const styles=StyleSheet.create({card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:22},heading:{color:'#d7ff55',fontSize:15,fontWeight:'900'},muted:{color:'#aaa',fontSize:12,lineHeight:19,marginVertical:8},label:{color:'#999',fontSize:10,fontWeight:'900',marginTop:14,marginBottom:8},wrap:{flexDirection:'row',flexWrap:'wrap',gap:7},choice:{borderWidth:1,borderColor:'#444',borderRadius:7,padding:10},selected:{borderColor:'#d7ff55',backgroundColor:'#30391f'},text:{color:'#fff',fontWeight:'700'},option:{paddingVertical:9},save:{marginTop:14,padding:13,backgroundColor:'#30391f',borderRadius:8,alignItems:'center'}});
+const styles=StyleSheet.create({card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:22},heading:{color:'#d7ff55',fontSize:15,fontWeight:'900'},muted:{color:'#aaa',fontSize:12,lineHeight:19,marginVertical:8},progress:{color:'#fff',fontSize:12,fontWeight:'800',marginTop:12},track:{height:7,backgroundColor:'#333',borderRadius:8,overflow:'hidden',marginTop:9},fill:{height:7,backgroundColor:'#d7ff55'},checkRow:{flexDirection:'row',alignItems:'center',paddingVertical:6},check:{color:'#aaa',width:24,fontSize:16},done:{color:'#d7ff55'},step:{color:'#ddd',fontSize:12},divider:{height:1,backgroundColor:'#393939',marginVertical:18},label:{color:'#999',fontSize:10,fontWeight:'900',marginTop:14,marginBottom:8},wrap:{flexDirection:'row',flexWrap:'wrap',gap:7},choice:{borderWidth:1,borderColor:'#444',borderRadius:7,padding:10},selected:{borderColor:'#d7ff55',backgroundColor:'#30391f'},text:{color:'#fff',fontWeight:'700'},option:{paddingVertical:9},save:{marginTop:14,padding:13,backgroundColor:'#30391f',borderRadius:8,alignItems:'center'}});
