@@ -1,0 +1,100 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
+import { searchSellers, toggleFollowed } from './lib/sellers';
+
+export default function SellerDirectory({ supabase, session }) {
+  const [rows, setRows] = useState([]);
+  const [query, setQuery] = useState('');
+  const [followed, setFollowed] = useState([]);
+  const [activeSeller, setActiveSeller] = useState(null);
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [storeLoading, setStoreLoading] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const { data, error: profileError } = await supabase.from('seller_profiles')
+        .select('user_id,display_name,bio,specialty,fulfillment_method,handling_days')
+        .order('display_name', { ascending: true }).limit(100);
+      if (profileError) throw profileError;
+      setRows(data || []);
+      if (session?.user?.id) {
+        const { data: follows, error: followError } = await supabase.from('seller_follows')
+          .select('seller').eq('follower', session.user.id).limit(500);
+        if (followError) throw followError;
+        setFollowed((follows || []).map(row => row.seller));
+      } else setFollowed([]);
+    } catch (e) { setError(e.message || 'Could not load seller directory.'); }
+    finally { setLoading(false); }
+  }, [supabase, session?.user?.id]);
+
+  useEffect(() => { if (supabase) refresh(); }, [refresh]);
+
+  async function follow(seller) {
+    if (!session?.user?.id) return Alert.alert('Sign in required', 'Sign in to follow sellers.');
+    if (seller.userId === session.user.id) return;
+    const isFollowing = followed.includes(seller.userId);
+    const result = isFollowing
+      ? await supabase.from('seller_follows').delete().eq('follower', session.user.id).eq('seller', seller.userId)
+      : await supabase.from('seller_follows').insert({ follower: session.user.id, seller: seller.userId });
+    if (result.error) return Alert.alert('Follow not updated', result.error.message);
+    setFollowed(current => toggleFollowed(current, seller.userId));
+  }
+
+  async function openStore(seller) {
+    setActiveSeller(seller); setListings([]); setStoreLoading(true);
+    const { data, error: queryError } = await supabase.from('listings')
+      .select('id,user_id,title,price,brand,category,fitment,condition,photo_path')
+      .eq('user_id', seller.userId).eq('sold', false)
+      .order('created_at', { ascending: false }).limit(50);
+    if (queryError) Alert.alert('Storefront unavailable', queryError.message);
+    else setListings(data || []);
+    setStoreLoading(false);
+  }
+
+  const visible = searchSellers(rows, query).filter(s => s.userId !== session?.user?.id);
+  return <View>
+    <Text style={styles.heading}>SELLER STOREFRONTS</Text>
+    <Text style={styles.muted}>Discover public shops, browse available parts and follow sellers.</Text>
+    <TextInput value={query} onChangeText={setQuery} placeholder="Search shop, specialty or description…" placeholderTextColor="#777" style={styles.input} />
+    <Pressable onPress={refresh} disabled={loading} style={styles.button}><Text style={styles.buttonText}>{loading ? 'Refreshing sellers…' : 'Refresh seller directory'}</Text></Pressable>
+    {!!error && <Text style={styles.error}>{error}</Text>}
+    {visible.map(seller => <View key={seller.userId} style={styles.card}>
+      <Text style={styles.title}>{seller.displayName}</Text>
+      {!!seller.specialty && <Text style={styles.accent}>{seller.specialty}</Text>}
+      {!!seller.bio && <Text style={styles.muted}>{seller.bio}</Text>}
+      <Text style={styles.meta}>{seller.fulfillmentMethod === 'both' ? 'Shipping & pickup' : seller.fulfillmentMethod === 'pickup' ? 'Local pickup' : 'Ships orders'} · {seller.handlingDays} handling day(s)</Text>
+      <Pressable onPress={() => openStore(seller)} style={styles.button}><Text style={styles.buttonText}>View storefront</Text></Pressable>
+      <Pressable onPress={() => follow(seller)} style={styles.secondary}><Text style={styles.buttonText}>{followed.includes(seller.userId) ? 'Unfollow seller' : 'Follow seller'}</Text></Pressable>
+    </View>)}
+    {!loading && !error && visible.length === 0 && <Text style={styles.muted}>No seller profiles match that search.</Text>}
+    {activeSeller && <View style={styles.card}>
+      <Text style={styles.title}>{activeSeller.displayName} · STOREFRONT</Text>
+      <Pressable onPress={() => { setActiveSeller(null); setListings([]); }} style={styles.secondary}><Text style={styles.buttonText}>Close storefront</Text></Pressable>
+      {storeLoading && <ActivityIndicator color="#d7ff55" />}
+      {listings.map(item => <View key={item.id} style={styles.listing}>
+        <Text style={styles.title}>{item.title}</Text>
+        <Text style={styles.accent}>{'$' + Number(item.price || 0).toFixed(2)}</Text>
+        {!!item.fitment && <Text style={styles.meta}>{item.fitment}</Text>}
+      </View>)}
+      {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
+    </View>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  heading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},
+  muted:{color:'#aaa',fontSize:13,lineHeight:20,marginTop:8,marginBottom:12},
+  input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:14,color:'#fff',fontSize:15,borderRadius:8,marginBottom:8},
+  button:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  secondary:{backgroundColor:'#30391f',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  buttonText:{color:'#fff',fontWeight:'800'},
+  card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},
+  title:{color:'#fff',fontSize:15,fontWeight:'800'},
+  accent:{color:'#d7ff55',fontWeight:'800',marginTop:6},
+  meta:{color:'#888',fontSize:11,marginTop:8},
+  error:{color:'#ff8b8b',marginTop:10},
+  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10}
+});
