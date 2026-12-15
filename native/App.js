@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
 import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
+import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
@@ -243,6 +244,22 @@ export default function App() {
     else setMessages(data || []);
     setMessagesLoading(false);
   }
+
+  useEffect(() => {
+    if (!session?.user?.id || !supabase) return;
+    const channel = supabase.channel('partsplug-listing-messages')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'listing_messages'
+      }, payload => {
+        // Treat Realtime as an invalidation signal; reload through RLS instead
+        // of trusting event contents as the source of inbox data.
+        if (isListingMessageInsert(payload)) refreshMessages();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [session?.user?.id]);
 
   async function refreshGarage() {
     if (!session?.user?.id) { setGarage([]); return; }
