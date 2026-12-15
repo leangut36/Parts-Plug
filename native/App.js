@@ -76,6 +76,21 @@ export default function App() {
     setInventoryLoading(false);
   }
 
+  useEffect(() => {
+    if (!session?.user?.id) { setMessages([]); setActiveConversation(null); return; }
+    let alive = true;
+    (async () => {
+      setMessagesLoading(true); setMessagesError('');
+      const { data, error } = await supabase.from('listing_messages')
+        .select('id,listing_id,buyer,sender,body,created_at,listings(title)')
+        .order('created_at', { ascending: false }).limit(200);
+      if (!alive) return;
+      if (error) setMessagesError(error.message); else setMessages(data || []);
+      setMessagesLoading(false);
+    })();
+    return () => { alive = false; };
+  }, [session?.user?.id]);
+
   async function refreshMessages() {
     if (!session?.user?.id) return;
     setMessagesLoading(true); setMessagesError('');
