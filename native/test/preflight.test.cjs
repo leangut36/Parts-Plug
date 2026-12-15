@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { inspectProject } = require('../scripts/preflight');
+const { inspectProject } = require('../scripts/preflight.cjs');
 
 const appConfig = { expo: { name:'PartsPlug', slug:'partsplug', scheme:'partsplug', ios:{bundleIdentifier:'com.partsplug.marketplace'}, android:{package:'com.partsplug.marketplace'}, plugins:['expo-notifications'] } };
 const packageJson = { main:'node_modules/expo/AppEntry.js', dependencies:{ expo:'~54.0.0', react:'19.1.0', 'react-native':'0.81.4', '@supabase/supabase-js':'^2.57.4', 'expo-notifications':'~0.32.12', 'expo-image-picker':'~17.0.8', 'expo-image-manipulator':'~14.0.7' } };
