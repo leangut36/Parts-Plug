@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
 import { summarizeInventory } from './lib/inventory';
+import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -24,6 +25,12 @@ export default function App() {
   const [inventory, setInventory] = useState([]);
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [inventoryError, setInventoryError] = useState('');
+  const [messages, setMessages] = useState([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesError, setMessagesError] = useState('');
+  const [activeConversation, setActiveConversation] = useState(null);
+  const [messageDraft, setMessageDraft] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -67,6 +74,35 @@ export default function App() {
       .eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(50);
     if (error) setInventoryError(error.message); else setInventory(data || []);
     setInventoryLoading(false);
+  }
+
+  async function refreshMessages() {
+    if (!session?.user?.id) return;
+    setMessagesLoading(true); setMessagesError('');
+    const { data, error } = await supabase.from('listing_messages')
+      .select('id,listing_id,buyer,sender,body,created_at,listings(title)')
+      .order('created_at', { ascending: false }).limit(200);
+    if (error) setMessagesError(error.message);
+    else setMessages(data || []);
+    setMessagesLoading(false);
+  }
+
+  async function sendMessage() {
+    if (!activeConversation || sendingMessage) return;
+    const checked = validateMessage(messageDraft);
+    if (!checked.ok) return Alert.alert('Message not sent', checked.error);
+    setSendingMessage(true);
+    try {
+      const { error } = await supabase.from('listing_messages').insert({
+        listing_id: activeConversation.listing_id,
+        buyer: activeConversation.buyer,
+        body: checked.body
+      });
+      if (error) throw error;
+      setMessageDraft('');
+      await refreshMessages();
+    } catch (error) { Alert.alert('Message not sent', error.message); }
+    finally { setSendingMessage(false); }
   }
 
   async function toggleSold(item) {
@@ -147,6 +183,25 @@ export default function App() {
             {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
             <Action title={item.sold ? 'Mark available' : 'Mark sold'} secondary onPress={() => toggleSold(item)} />
           </View>)}
+          <Text style={styles.sectionHeading}>MESSAGES</Text>
+          <Text style={styles.muted}>Conversations are grouped by listing and buyer. Access is controlled by your Supabase participant policies.</Text>
+          <Action title={messagesLoading ? 'Refreshing messages…' : 'Refresh messages'} secondary onPress={refreshMessages} disabled={messagesLoading} />
+          {!!messagesError && <Text style={styles.error}>{messagesError}</Text>}
+          {groupConversations(messages, session.user.id).map(conversation => <Pressable key={conversation.key} accessibilityRole="button" onPress={() => { setActiveConversation(conversation); setMessageDraft(''); }} style={[styles.inventoryCard, activeConversation?.key === conversation.key && styles.selectedConversation]}>
+            <Text style={styles.inventoryTitle}>{conversation.title}</Text>
+            <Text style={styles.muted}>{conversation.sentByMe ? 'You: ' : 'Buyer: '}{conversation.preview}</Text>
+            <Text style={styles.footer}>{conversation.count} loaded message(s) · {new Date(conversation.latest.created_at).toLocaleString()}</Text>
+          </Pressable>)}
+          {activeConversation && <>
+            <Text style={styles.label}>CONVERSATION · {activeConversation.title}</Text>
+            {sortThreadMessages(messages.filter(m => m.listing_id === activeConversation.listing_id && m.buyer === activeConversation.buyer)).map(m => <View key={m.id} style={[styles.messageBubble, m.sender === session.user.id && styles.myMessage]}>
+              <Text style={styles.messageBody}>{m.body}</Text>
+              <Text style={styles.messageTime}>{new Date(m.created_at).toLocaleString()}</Text>
+            </View>)}
+            <Field label="YOUR MESSAGE" value={messageDraft} onChangeText={setMessageDraft} placeholder="Write to this buyer…" multiline maxLength={MAX_MESSAGE_LENGTH} />
+            <Text style={styles.footer}>{messageDraft.trim().length}/{MAX_MESSAGE_LENGTH} characters</Text>
+            <Action title={sendingMessage ? 'Sending…' : 'Send message'} onPress={sendMessage} disabled={sendingMessage || !messageDraft.trim()} />
+          </>}
           <Action title="Sign out" secondary onPress={() => supabase.auth.signOut()} />
         </>}
         <Text style={styles.footer}>Test mode only · No payments · No shipping labels · Your existing RLS policies protect profile writes.</Text>
@@ -162,5 +217,5 @@ function Action({ title, onPress, secondary, disabled }) {
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.action, secondary && styles.secondary, disabled && styles.disabled]}><Text style={styles.actionText}>{title}</Text></Pressable>;
 }
 const styles = StyleSheet.create({
-  flex:{flex:1},screen:{flex:1,backgroundColor:'#111'},center:{flex:1,backgroundColor:'#111',alignItems:'center',justifyContent:'center'},content:{padding:24,paddingTop:36,paddingBottom:60},brand:{fontSize:29,fontWeight:'900',letterSpacing:-1.5,color:'#f4f4ee'},dot:{color:'#d7ff55'},kicker:{color:'#d7ff55',fontSize:10,letterSpacing:2,marginTop:8,marginBottom:38},heading:{color:'#fff',fontSize:32,fontWeight:'800',letterSpacing:-1,lineHeight:38},muted:{color:'#aaa',fontSize:14,lineHeight:22,marginTop:10,marginBottom:26},field:{marginBottom:18},label:{color:'#aaa',fontSize:10,fontWeight:'800',letterSpacing:1.5,marginBottom:8},input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:15,color:'#fff',fontSize:16,borderRadius:8},multiline:{minHeight:105,textAlignVertical:'top'},choices:{flexDirection:'row',gap:8,marginBottom:20},choice:{flex:1,padding:13,borderWidth:1,borderColor:'#393939',borderRadius:8,alignItems:'center'},selected:{borderColor:'#d7ff55',backgroundColor:'#292f1a'},choiceText:{color:'#fff',fontWeight:'700'},action:{backgroundColor:'#d7ff55',padding:16,borderRadius:8,alignItems:'center',marginTop:10},secondary:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444'},actionText:{color:'#111',fontWeight:'900'},disabled:{opacity:.5},success:{color:'#d7ff55',marginTop:14,fontWeight:'700'},sectionHeading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},inventoryCard:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},inventoryTitle:{color:'#fff',fontSize:16,fontWeight:'800'},inventoryPrice:{color:'#d7ff55',fontWeight:'800',marginTop:8},error:{color:'#ff8b8b',marginTop:10},footer:{color:'#777',fontSize:11,lineHeight:17,marginTop:38}
+  flex:{flex:1},screen:{flex:1,backgroundColor:'#111'},center:{flex:1,backgroundColor:'#111',alignItems:'center',justifyContent:'center'},content:{padding:24,paddingTop:36,paddingBottom:60},brand:{fontSize:29,fontWeight:'900',letterSpacing:-1.5,color:'#f4f4ee'},dot:{color:'#d7ff55'},kicker:{color:'#d7ff55',fontSize:10,letterSpacing:2,marginTop:8,marginBottom:38},heading:{color:'#fff',fontSize:32,fontWeight:'800',letterSpacing:-1,lineHeight:38},muted:{color:'#aaa',fontSize:14,lineHeight:22,marginTop:10,marginBottom:26},field:{marginBottom:18},label:{color:'#aaa',fontSize:10,fontWeight:'800',letterSpacing:1.5,marginBottom:8},input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:15,color:'#fff',fontSize:16,borderRadius:8},multiline:{minHeight:105,textAlignVertical:'top'},choices:{flexDirection:'row',gap:8,marginBottom:20},choice:{flex:1,padding:13,borderWidth:1,borderColor:'#393939',borderRadius:8,alignItems:'center'},selected:{borderColor:'#d7ff55',backgroundColor:'#292f1a'},choiceText:{color:'#fff',fontWeight:'700'},action:{backgroundColor:'#d7ff55',padding:16,borderRadius:8,alignItems:'center',marginTop:10},secondary:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444'},actionText:{color:'#111',fontWeight:'900'},disabled:{opacity:.5},success:{color:'#d7ff55',marginTop:14,fontWeight:'700'},sectionHeading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},selectedConversation:{borderColor:'#d7ff55'},messageBubble:{alignSelf:'flex-start',maxWidth:'88%',backgroundColor:'#252525',padding:12,borderRadius:10,marginTop:8},myMessage:{alignSelf:'flex-end',backgroundColor:'#30391f'},messageBody:{color:'#fff',fontSize:14},messageTime:{color:'#aaa',fontSize:10,marginTop:6},inventoryCard:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},inventoryTitle:{color:'#fff',fontSize:16,fontWeight:'800'},inventoryPrice:{color:'#d7ff55',fontWeight:'800',marginTop:8},error:{color:'#ff8b8b',marginTop:10},footer:{color:'#777',fontSize:11,lineHeight:17,marginTop:38}
 });
