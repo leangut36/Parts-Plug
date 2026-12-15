@@ -21,7 +21,8 @@ function normalizeOrder(row) {
     carrier: String(row.carrier || '').trim(),
     trackingNumber: String(row.tracking_number || '').trim(),
     createdAt: row.created_at || null,
-    role: row.viewerRole || null
+    role: row.viewerRole || null,
+    testMode: row.test_mode === true
   };
 }
 
