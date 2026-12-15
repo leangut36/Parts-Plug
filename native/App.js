@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
 import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
+import { filterBuilds } from './lib/builds';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -31,6 +32,10 @@ export default function App() {
   const [activeConversation, setActiveConversation] = useState(null);
   const [messageDraft, setMessageDraft] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [builds, setBuilds] = useState([]);
+  const [buildQuery, setBuildQuery] = useState('');
+  const [buildsLoading, setBuildsLoading] = useState(false);
+  const [buildsError, setBuildsError] = useState('');
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
@@ -101,6 +106,32 @@ export default function App() {
     else setMessages(data || []);
     setMessagesLoading(false);
   }
+
+  async function refreshBuilds() {
+    setBuildsLoading(true); setBuildsError('');
+    const { data, error } = await supabase.from('community_builds')
+      .select('id,owner,title,vehicle,description,photo_paths,created_at')
+      .order('created_at', { ascending: false }).limit(60);
+    if (error) setBuildsError(error.message);
+    else setBuilds(data || []);
+    setBuildsLoading(false);
+  }
+
+  useEffect(() => {
+    if (!supabase) return;
+    let alive = true;
+    (async () => {
+      setBuildsLoading(true);
+      const { data, error } = await supabase.from('community_builds')
+        .select('id,owner,title,vehicle,description,photo_paths,created_at')
+        .order('created_at', { ascending: false }).limit(60);
+      if (!alive) return;
+      if (error) setBuildsError(error.message);
+      else setBuilds(data || []);
+      setBuildsLoading(false);
+    })();
+    return () => { alive = false; };
+  }, []);
 
   async function sendMessage() {
     if (!activeConversation || sendingMessage) return;
@@ -198,6 +229,23 @@ export default function App() {
             {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
             <Action title={item.sold ? 'Mark available' : 'Mark sold'} secondary onPress={() => toggleSold(item)} />
           </View>)}
+          <Text style={styles.sectionHeading}>COMMUNITY BUILDS</Text>
+          <Text style={styles.muted}>Explore public vehicle projects shared by the PartsPlug community.</Text>
+          <Field label="SEARCH BUILDS" value={buildQuery} onChangeText={setBuildQuery} placeholder="Search cars, titles or modifications…" />
+          <Action title={buildsLoading ? 'Loading builds…' : 'Refresh public builds'} secondary onPress={refreshBuilds} disabled={buildsLoading} />
+          {!!buildsError && <Text style={styles.error}>{buildsError}</Text>}
+          {filterBuilds(builds, buildQuery).map(build => {
+            const photoPath = build.photoPaths[0];
+            const photoUrl = photoPath ? supabase.storage.from('community-build-photos').getPublicUrl(photoPath).data.publicUrl : null;
+            return <View key={build.id} style={styles.inventoryCard}>
+              {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={build.title + ' build photo'} style={styles.buildPhoto} />}
+              <Text style={styles.inventoryTitle}>{build.title}</Text>
+              <Text style={styles.inventoryPrice}>{build.vehicle}</Text>
+              {!!build.description && <Text style={styles.muted}>{build.description}</Text>}
+              <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
+            </View>;
+          })}
+          {!buildsLoading && !buildsError && filterBuilds(builds, buildQuery).length === 0 && <Text style={styles.muted}>No public builds match that search.</Text>}
           <Text style={styles.sectionHeading}>MESSAGES</Text>
           <Text style={styles.muted}>Conversations are grouped by listing and buyer. Access is controlled by your Supabase participant policies.</Text>
           <Action title={messagesLoading ? 'Refreshing messages…' : 'Refresh messages'} secondary onPress={refreshMessages} disabled={messagesLoading} />
@@ -232,5 +280,5 @@ function Action({ title, onPress, secondary, disabled }) {
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.action, secondary && styles.secondary, disabled && styles.disabled]}><Text style={styles.actionText}>{title}</Text></Pressable>;
 }
 const styles = StyleSheet.create({
-  flex:{flex:1},screen:{flex:1,backgroundColor:'#111'},center:{flex:1,backgroundColor:'#111',alignItems:'center',justifyContent:'center'},content:{padding:24,paddingTop:36,paddingBottom:60},brand:{fontSize:29,fontWeight:'900',letterSpacing:-1.5,color:'#f4f4ee'},dot:{color:'#d7ff55'},kicker:{color:'#d7ff55',fontSize:10,letterSpacing:2,marginTop:8,marginBottom:38},heading:{color:'#fff',fontSize:32,fontWeight:'800',letterSpacing:-1,lineHeight:38},muted:{color:'#aaa',fontSize:14,lineHeight:22,marginTop:10,marginBottom:26},field:{marginBottom:18},label:{color:'#aaa',fontSize:10,fontWeight:'800',letterSpacing:1.5,marginBottom:8},input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:15,color:'#fff',fontSize:16,borderRadius:8},multiline:{minHeight:105,textAlignVertical:'top'},choices:{flexDirection:'row',gap:8,marginBottom:20},choice:{flex:1,padding:13,borderWidth:1,borderColor:'#393939',borderRadius:8,alignItems:'center'},selected:{borderColor:'#d7ff55',backgroundColor:'#292f1a'},choiceText:{color:'#fff',fontWeight:'700'},action:{backgroundColor:'#d7ff55',padding:16,borderRadius:8,alignItems:'center',marginTop:10},secondary:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444'},actionText:{color:'#111',fontWeight:'900'},disabled:{opacity:.5},success:{color:'#d7ff55',marginTop:14,fontWeight:'700'},sectionHeading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},selectedConversation:{borderColor:'#d7ff55'},messageBubble:{alignSelf:'flex-start',maxWidth:'88%',backgroundColor:'#252525',padding:12,borderRadius:10,marginTop:8},myMessage:{alignSelf:'flex-end',backgroundColor:'#30391f'},messageBody:{color:'#fff',fontSize:14},messageTime:{color:'#aaa',fontSize:10,marginTop:6},inventoryCard:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},inventoryTitle:{color:'#fff',fontSize:16,fontWeight:'800'},inventoryPrice:{color:'#d7ff55',fontWeight:'800',marginTop:8},error:{color:'#ff8b8b',marginTop:10},footer:{color:'#777',fontSize:11,lineHeight:17,marginTop:38}
+  flex:{flex:1},screen:{flex:1,backgroundColor:'#111'},center:{flex:1,backgroundColor:'#111',alignItems:'center',justifyContent:'center'},content:{padding:24,paddingTop:36,paddingBottom:60},brand:{fontSize:29,fontWeight:'900',letterSpacing:-1.5,color:'#f4f4ee'},dot:{color:'#d7ff55'},kicker:{color:'#d7ff55',fontSize:10,letterSpacing:2,marginTop:8,marginBottom:38},heading:{color:'#fff',fontSize:32,fontWeight:'800',letterSpacing:-1,lineHeight:38},muted:{color:'#aaa',fontSize:14,lineHeight:22,marginTop:10,marginBottom:26},field:{marginBottom:18},label:{color:'#aaa',fontSize:10,fontWeight:'800',letterSpacing:1.5,marginBottom:8},input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:15,color:'#fff',fontSize:16,borderRadius:8},multiline:{minHeight:105,textAlignVertical:'top'},choices:{flexDirection:'row',gap:8,marginBottom:20},choice:{flex:1,padding:13,borderWidth:1,borderColor:'#393939',borderRadius:8,alignItems:'center'},selected:{borderColor:'#d7ff55',backgroundColor:'#292f1a'},choiceText:{color:'#fff',fontWeight:'700'},action:{backgroundColor:'#d7ff55',padding:16,borderRadius:8,alignItems:'center',marginTop:10},secondary:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444'},actionText:{color:'#111',fontWeight:'900'},disabled:{opacity:.5},success:{color:'#d7ff55',marginTop:14,fontWeight:'700'},sectionHeading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},selectedConversation:{borderColor:'#d7ff55'},messageBubble:{alignSelf:'flex-start',maxWidth:'88%',backgroundColor:'#252525',padding:12,borderRadius:10,marginTop:8},myMessage:{alignSelf:'flex-end',backgroundColor:'#30391f'},messageBody:{color:'#fff',fontSize:14},messageTime:{color:'#aaa',fontSize:10,marginTop:6},inventoryCard:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},buildPhoto:{width:'100%',height:190,borderRadius:8,marginBottom:12,backgroundColor:'#242424'},inventoryTitle:{color:'#fff',fontSize:16,fontWeight:'800'},inventoryPrice:{color:'#d7ff55',fontWeight:'800',marginTop:8},error:{color:'#ff8b8b',marginTop:10},footer:{color:'#777',fontSize:11,lineHeight:17,marginTop:38}
 });
