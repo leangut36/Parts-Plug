@@ -9,6 +9,7 @@ import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } from './lib/order-tracking';
+import { REASONS, validateDispute, validateDisputeNote, normalizeDispute } from './lib/disputes';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -55,6 +56,40 @@ export default function App() {
   const [orderEvents, setOrderEvents] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
+  const [disputes, setDisputes] = useState([]);
+  const [disputeNotes, setDisputeNotes] = useState([]);
+  const [disputeOrderId, setDisputeOrderId] = useState('');
+  const [disputeReason, setDisputeReason] = useState('not_received');
+  const [disputeDetails, setDisputeDetails] = useState('');
+  const [disputeNoteDraft, setDisputeNoteDraft] = useState('');
+  const [disputeBusy, setDisputeBusy] = useState(false);
+
+  async function openDispute(order) {
+    const checked = validateDispute({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:true}, disputeReason, disputeDetails, session.user.id);
+    if (!checked.ok) return Alert.alert('Cannot open dispute', checked.error);
+    setDisputeBusy(true);
+    try {
+      const { error } = await supabase.from('test_order_disputes').insert(checked.value);
+      if (error) throw error;
+      setDisputeDetails(''); setDisputeOrderId('');
+      await refreshOrders();
+      Alert.alert('Test dispute opened', 'Your dispute is recorded in the test workflow. No payment or refund was initiated.');
+    } catch (error) { Alert.alert('Dispute not opened', error.message); }
+    finally { setDisputeBusy(false); }
+  }
+
+  async function addDisputeNote(orderId) {
+    const checked = validateDisputeNote(disputeNoteDraft);
+    if (!checked.ok) return Alert.alert('Response not sent', checked.error);
+    setDisputeBusy(true);
+    try {
+      const { error } = await supabase.from('test_dispute_notes').insert({order_id:orderId,author_id:session.user.id,body:checked.body});
+      if (error) throw error;
+      setDisputeNoteDraft('');
+      await refreshOrders();
+    } catch (error) { Alert.alert('Response not sent', error.message); }
+    finally { setDisputeBusy(false); }
+  }
 
   async function refreshOrders() {
     if (!session?.user?.id) { setOrders([]); setOrderEvents([]); return; }
@@ -68,7 +103,14 @@ export default function App() {
       const normalized = (data || []).map(row => normalizeOrder({ ...row, viewerRole: row.buyer_id === session.user.id ? 'buyer' : 'seller' })).filter(Boolean);
       setOrders(normalized);
       const ids = normalized.map(order => order.id);
-      if (!ids.length) { setOrderEvents([]); return; }
+      if (!ids.length) { setOrderEvents([]); setDisputes([]); setDisputeNotes([]); return; }
+      const disputeResult = await supabase.from('test_order_disputes').select('order_id,reason,details,status,created_at,resolution_note').in('order_id', ids);
+      if (disputeResult.error) throw disputeResult.error;
+      const normalizedDisputes = (disputeResult.data || []).map(normalizeDispute).filter(Boolean);
+      setDisputes(normalizedDisputes);
+      const noteResult = await supabase.from('test_dispute_notes').select('id,order_id,author_id,body,created_at').in('order_id', normalizedDisputes.map(d => d.orderId)).order('created_at', {ascending:true}).limit(200);
+      if (noteResult.error && normalizedDisputes.length) throw noteResult.error;
+      setDisputeNotes(noteResult.data || []);
       const eventResult = await supabase.from('marketplace_order_events')
         .select('id,order_id,event_type,from_status,to_status,carrier,tracking_number,created_at')
         .in('order_id', ids).order('created_at', { ascending: true }).limit(500);
@@ -379,6 +421,27 @@ export default function App() {
                 {!!event.trackingNumber && <Text style={styles.messageTime}>{event.carrier || 'Carrier'} · {event.trackingNumber}</Text>}
                 <Text style={styles.messageTime}>{new Date(event.createdAt).toLocaleString()}</Text>
               </View>)}
+              <Text style={styles.label}>BUYER PROTECTION · TEST MODE</Text>
+              {(() => { const dispute = disputes.find(d => d.orderId === order.id); const notes = disputeNotes.filter(n => n.order_id === order.id); return <>
+                {dispute ? <>
+                  <Text style={styles.inventoryPrice}>Dispute: {dispute.status.toUpperCase()} · {dispute.reason.replace(/_/g,' ')}</Text>
+                  <Text style={styles.muted}>{dispute.details}</Text>
+                  {notes.map(note => <View key={note.id} style={styles.messageBubble}><Text style={styles.messageBody}>{note.body}</Text><Text style={styles.messageTime}>{new Date(note.created_at).toLocaleString()}</Text></View>)}
+                  {['open','reviewing'].includes(dispute.status) && <>
+                    <Field label="ADD DISPUTE RESPONSE" value={disputeNoteDraft} onChangeText={setDisputeNoteDraft} placeholder="Share information with the other participant…" multiline maxLength={2000} />
+                    <Action title={disputeBusy ? 'Sending…' : 'Send response'} secondary disabled={disputeBusy} onPress={() => addDisputeNote(order.id)} />
+                  </>}
+                  {!!dispute.resolutionNote && <Text style={styles.muted}>Resolution: {dispute.resolutionNote}</Text>}
+                </> : order.role === 'buyer' && ['paid','shipped','delivered'].includes(order.status) && <>
+                  {disputeOrderId === order.id ? <>
+                    <Text style={styles.muted}>Choose a reason and explain the issue. This is a test-only workflow.</Text>
+                    <View style={styles.choices}>{REASONS.map(reason => <Pressable key={reason} onPress={() => setDisputeReason(reason)} style={[styles.choice,disputeReason===reason&&styles.selected]}><Text style={styles.choiceText}>{reason.replace(/_/g,' ')}</Text></Pressable>)}</View>
+                    <Field label="DISPUTE DETAILS (10–2,000 CHARACTERS)" value={disputeDetails} onChangeText={setDisputeDetails} multiline maxLength={2000} placeholder="Describe what happened…" />
+                    <Action title={disputeBusy ? 'Opening…' : 'Submit test dispute'} disabled={disputeBusy} onPress={() => openDispute(order)} />
+                    <Action title="Cancel" secondary onPress={() => setDisputeOrderId('')} />
+                  </> : <Action title="Open buyer protection dispute" secondary onPress={() => {setDisputeOrderId(order.id);setDisputeReason('not_received');setDisputeDetails('');}} />}
+                </> : <Text style={styles.footer}>Dispute submission is available to buyers on eligible test orders only.</Text>}
+              </>; })()}
             </View>;
           })}
           <Text style={styles.sectionHeading}>MY GARAGE</Text>
