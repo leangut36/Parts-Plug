@@ -14,6 +14,11 @@ function validateDispute(order, reason, details, viewerId) {
   return { ok:true, value:{ order_id:order.id, reason, details:body } };
 }
 
+function disputeRpcArgs(value) {
+  if (!value || typeof value.order_id !== 'string' || !REASONS.includes(value.reason) || typeof value.details !== 'string') return null;
+  return { p_order:value.order_id, p_reason:value.reason, p_details:value.details };
+}
+
 function validateDisputeNote(body) {
   const value = String(body || '').trim();
   if (value.length < 10 || value.length > MAX_DETAILS) return { ok:false, error:'A response must be between 10 and 2,000 characters.' };
@@ -25,4 +30,4 @@ function normalizeDispute(row) {
   return { orderId:row.order_id, reason:row.reason, details:row.details, status:row.status, createdAt:row.created_at || null, resolutionNote:row.resolution_note || null };
 }
 
-module.exports = { REASONS, validateDispute, validateDisputeNote, normalizeDispute };
+module.exports = { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute };
