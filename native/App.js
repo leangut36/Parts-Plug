@@ -108,9 +108,11 @@ export default function App() {
       if (disputeResult.error) throw disputeResult.error;
       const normalizedDisputes = (disputeResult.data || []).map(normalizeDispute).filter(Boolean);
       setDisputes(normalizedDisputes);
-      const noteResult = await supabase.from('test_dispute_notes').select('id,order_id,author_id,body,created_at').in('order_id', normalizedDisputes.map(d => d.orderId)).order('created_at', {ascending:true}).limit(200);
-      if (noteResult.error && normalizedDisputes.length) throw noteResult.error;
-      setDisputeNotes(noteResult.data || []);
+      if (normalizedDisputes.length) {
+        const noteResult = await supabase.from('test_dispute_notes').select('id,order_id,author_id,body,created_at').in('order_id', normalizedDisputes.map(d => d.orderId)).order('created_at', {ascending:true}).limit(200);
+        if (noteResult.error) throw noteResult.error;
+        setDisputeNotes(noteResult.data || []);
+      } else setDisputeNotes([]);
       const eventResult = await supabase.from('marketplace_order_events')
         .select('id,order_id,event_type,from_status,to_status,carrier,tracking_number,created_at')
         .in('order_id', ids).order('created_at', { ascending: true }).limit(500);
