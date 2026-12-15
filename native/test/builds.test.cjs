@@ -1,0 +1,35 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { normalizeBuild, filterBuilds, validateBuildDraft, MAX_BUILD_PHOTOS } = require('../lib/builds');
+
+test('normalizes public build fields and caps photo paths', () => {
+  const row = {id:'1',owner:'u1',title:'  Track X3 ',vehicle:'2018 BMW X3 M40i',photo_paths:Array.from({length:8},(_,i)=>String(i))};
+  const build = normalizeBuild(row);
+  assert.equal(build.title,'Track X3');
+  assert.equal(build.photoPaths.length,MAX_BUILD_PHOTOS);
+});
+test('rejects malformed or incomplete public rows', () => {
+  assert.equal(normalizeBuild(null),null);
+  assert.equal(normalizeBuild({id:'1',owner:'u',title:'',vehicle:'BMW'}),null);
+});
+test('searches title, vehicle and description case-insensitively', () => {
+  const rows = [
+    {id:'1',owner:'u',title:'Street setup',vehicle:'2018 BMW X3',description:'B58 build'},
+    {id:'2',owner:'v',title:'Honda project',vehicle:'Civic Si'}
+  ];
+  assert.deepEqual(filterBuilds(rows,'b58').map(x=>x.id),['1']);
+  assert.deepEqual(filterBuilds(rows,'CIVIC').map(x=>x.id),['2']);
+});
+test('sorts newest first without mutating source', () => {
+  const rows = [
+    {id:'old',owner:'u',title:'Old',vehicle:'BMW',created_at:'2025-01-01'},
+    {id:'new',owner:'u',title:'New',vehicle:'BMW',created_at:'2026-01-01'}
+  ];
+  assert.deepEqual(filterBuilds(rows,'').map(x=>x.id),['new','old']);
+  assert.equal(rows[0].id,'old');
+});
+test('validates build draft limits and trims values', () => {
+  assert.deepEqual(validateBuildDraft({title:' Project ',vehicle:' BMW ',description:' test '}),{ok:true,value:{title:'Project',vehicle:'BMW',description:'test'}});
+  assert.equal(validateBuildDraft({title:'',vehicle:'BMW'}).ok,false);
+  assert.equal(validateBuildDraft({title:'x'.repeat(61),vehicle:'BMW'}).ok,false);
+});
