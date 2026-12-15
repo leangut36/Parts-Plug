@@ -21,7 +21,7 @@ import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } from './lib/order-tracking';
 import { REASONS, validateDispute, validateDisputeNote, normalizeDispute } from './lib/disputes';
-import { validateOrderReview, normalizeOrderReview } from './lib/order-reviews';
+import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { validateShipment } from './lib/shipping';
 import { orderEventRequest } from './lib/order-notification';
 
@@ -103,6 +103,8 @@ export default function App() {
   }
 
   async function submitOrderReview(order) {
+    const availability = orderReviewAvailability({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, orderReviews, session.user.id);
+    if (!availability.eligible) return Alert.alert('Review unavailable', availability.reason);
     const checked = validateOrderReview({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, reviewRating, reviewDraft, session.user.id);
     if (!checked.ok) return Alert.alert('Review not submitted', checked.error);
     setReviewBusy(true);
@@ -112,7 +114,10 @@ export default function App() {
       setReviewDraft('');
       await refreshOrders();
       Alert.alert('Test review saved', 'Your review is attached to this delivered test order. It is not a live verified purchase.');
-    } catch (error) { Alert.alert('Review not submitted', error.message); }
+    } catch (error) {
+      if (error.code === '23505') { await refreshOrders(); Alert.alert('Already reviewed', 'This order already has its one permitted buyer review.'); }
+      else Alert.alert('Review not submitted', error.message);
+    }
     finally { setReviewBusy(false); }
   }
 
