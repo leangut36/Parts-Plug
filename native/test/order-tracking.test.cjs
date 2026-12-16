@@ -38,3 +38,15 @@ test('formats cents using the order currency', () => {
   assert.equal(formatOrderAmount({amountCents:1250,currency:'USD'}),'$12.50');
   assert.equal(formatOrderAmount({amountCents:null,currency:'USD'}),'Amount unavailable');
 });
+
+test('ignores malformed and duplicate timeline events and keeps stable ties', () => {
+  const order={id:'o1',createdAt:'not-a-date'};
+  const rows=buildOrderTimeline(order,[
+    {id:1,order_id:'o1',event_type:'paid',created_at:'2026-12-02T00:00:00Z'},
+    {id:1,order_id:'o1',event_type:'duplicate',created_at:'2026-12-03T00:00:00Z'},
+    {id:2,order_id:'o1',event_type:'shipped',created_at:'invalid'},
+    {id:3,order_id:'o1',event_type:'tracking_added',created_at:'2026-12-02T00:00:00Z'}
+  ]);
+  assert.deepEqual(rows.map(row=>row.id),['1','3']);
+  assert.deepEqual(buildOrderTimeline(order,[{id:4,order_id:'o1',created_at:'invalid'}]),[]);
+});
