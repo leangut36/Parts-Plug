@@ -50,7 +50,8 @@ function matchesVehicleFitment(listing, vehicle) {
   const raw = String(listing.fitment || '');
   if (!raw.trim() || !fitmentIncludesYear(raw, Number(vehicle.year))) return false;
   const text = normalizeFitmentText(raw);
-  return containsFitmentPhrase(text, vehicle.make) && containsFitmentPhrase(text, vehicle.model) &&\n    matchesExplicitVariant(raw, 'trim', vehicle.trim) && matchesExplicitVariant(raw, 'engine', vehicle.engine);
+  return containsFitmentPhrase(text, vehicle.make) && containsFitmentPhrase(text, vehicle.model) &&
+    matchesExplicitVariant(raw, 'trim', vehicle.trim) && matchesExplicitVariant(raw, 'engine', vehicle.engine);
 }
 function filterListingsForVehicle(listings, vehicle) {
   return (Array.isArray(listings)?listings:[]).filter(item=>matchesVehicleFitment(item,vehicle));
