@@ -21,14 +21,32 @@ test('delivered order completes all recorded milestones', () => {
   assert.deepEqual(result.steps.map(step => step.state), ['complete', 'complete', 'current']);
 });
 
-test('unknown and terminal statuses never pretend to be delivered', () => {
-  for (const status of ['cancelled', 'refunded', '', null]) {
+test('cancelled orders are terminal and do not imply shipment or delivery', () => {
+  const result = orderProgress('cancelled');
+  assert.equal(result.known, true);
+  assert.equal(result.terminal, true);
+  assert.equal(result.current, 'Order cancelled');
+  assert.deepEqual(result.steps.map(step => step.state), ['stopped', 'stopped', 'stopped']);
+});
+
+test('refunded test orders are terminal and clearly labelled as test records', () => {
+  const result = orderProgress('refunded');
+  assert.equal(result.known, true);
+  assert.equal(result.terminal, true);
+  assert.equal(result.current, 'Test refund recorded');
+  assert.deepEqual(result.steps.map(step => step.state), ['stopped', 'stopped', 'stopped']);
+});
+
+test('unknown statuses remain unavailable and are not treated as terminal', () => {
+  for (const status of ['', null, 'returned', 'in_transit']) {
     const result = orderProgress(status);
     assert.equal(result.known, false);
+    assert.equal(result.terminal, false);
     assert.equal(result.steps.every(step => step.state === 'upcoming'), true);
   }
 });
 
 test('status matching is case-insensitive', () => {
   assert.equal(orderProgress('SHIPPED').currentIndex, 1);
+  assert.equal(orderProgress('CANCELLED').current, 'Order cancelled');
 });
