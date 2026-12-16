@@ -28,20 +28,31 @@ function normalizeOrder(row) {
 
 function buildOrderTimeline(order, events = []) {
   if (!order) return [];
+  const seen = new Set();
   const rows = events.filter(e => e && e.order_id === order.id && e.created_at)
-    .map(e => ({
-      id: String(e.id),
-      type: String(e.event_type || 'update'),
-      status: e.to_status || null,
-      carrier: e.carrier || null,
-      trackingNumber: e.tracking_number || null,
-      createdAt: e.created_at
-    }));
-  if (!rows.length && order.createdAt) rows.push({
+    .map((e, index) => {
+      const timestamp = Date.parse(e.created_at);
+      const id = String(e.id ?? '');
+      if (!id || !Number.isFinite(timestamp) || seen.has(id)) return null;
+      seen.add(id);
+      return {
+        id,
+        type: String(e.event_type || 'update'),
+        status: e.to_status || null,
+        carrier: e.carrier || null,
+        trackingNumber: e.tracking_number || null,
+        createdAt: e.created_at,
+        _timestamp: timestamp,
+        _index: index
+      };
+    }).filter(Boolean);
+  if (!rows.length && order.createdAt && Number.isFinite(Date.parse(order.createdAt))) rows.push({
     id: 'created-' + order.id, type: 'order_created', status: 'created',
-    carrier: null, trackingNumber: null, createdAt: order.createdAt
+    carrier: null, trackingNumber: null, createdAt: order.createdAt,
+    _timestamp: Date.parse(order.createdAt), _index: 0
   });
-  return rows.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  return rows.sort((a, b) => a._timestamp - b._timestamp || a._index - b._index)
+    .map(({ _timestamp, _index, ...event }) => event);
 }
 
 function carrierTrackingUrl(carrier, trackingNumber) {
