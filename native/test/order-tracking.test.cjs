@@ -61,3 +61,24 @@ test('attaches a safe carrier link to each historical shipment event', () => {
   assert.equal(rows[1].trackingUrl, null);
   assert.equal(rows.length, 2);
 });
+
+test('resolves the latest valid shipment tracking event for the order', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const order = { id: 'o1', carrier: 'USPS', trackingNumber: '94001111222233334444' };
+  const result = latestShipmentTracking(order, [
+    { id: 1, order_id: 'o1', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-01T00:00:00Z' },
+    { id: 2, order_id: 'o1', carrier: 'FedEx', tracking_number: '1234567890', created_at: '2026-12-02T00:00:00Z' },
+    { id: 3, order_id: 'other', carrier: 'DHL', tracking_number: '12345678', created_at: '2026-12-03T00:00:00Z' },
+    { id: 4, order_id: 'o1', carrier: 'Unknown', tracking_number: '12345678', created_at: '2026-12-04T00:00:00Z' }
+  ]);
+  assert.equal(result.carrier, 'FedEx');
+  assert.equal(result.trackingNumber, '1234567890');
+  assert.equal(result.sourceEventId, '2');
+  assert.equal(result.trackingUrl, 'https://www.fedex.com/fedextrack/?trknbr=1234567890');
+});
+test('falls back to order tracking only when no valid event exists', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  assert.equal(latestShipmentTracking({ id: 'o1', carrier: 'UPS', trackingNumber: '12345678' }, []).carrier, 'UPS');
+  assert.equal(latestShipmentTracking({ id: 'o1' }, []), null);
+  assert.equal(latestShipmentTracking(null, []), null);
+});
