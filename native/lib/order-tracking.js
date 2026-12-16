@@ -75,6 +75,10 @@ function formatOrderAmount(order) {
 
 function latestShipmentTracking(order, events = []) {
   if (!order || typeof order.id !== 'string') return null;
+  // A terminal order must not present an old tracking number as its active shipment.
+  // Historical shipment events remain available in the timeline for audit purposes.
+  const orderStatus = String(order.status || '').toLowerCase();
+  if (orderStatus === 'cancelled' || orderStatus === 'refunded') return null;
   const candidates = (Array.isArray(events) ? events : [])
     .filter(event => event && event.order_id === order.id && event.created_at)
     .map(event => ({ event, timestamp: Date.parse(event.created_at) }))
