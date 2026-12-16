@@ -22,7 +22,7 @@ import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } from './lib/order-tracking';
 import { orderProgress } from './lib/order-progress';
-import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute } from './lib/disputes';
+import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { validateShipment } from './lib/shipping';
 import { orderEventRequest } from './lib/order-notification';
@@ -678,7 +678,7 @@ export default function App() {
                 {dispute ? <>
                   <Text style={styles.inventoryPrice}>Dispute: {dispute.status.toUpperCase()} · {dispute.reason.replace(/_/g,' ')}</Text>
                   <Text style={styles.muted}>{dispute.details}</Text>
-                  {notes.map(note => <View key={note.id} style={styles.messageBubble}><Text style={styles.messageBody}>{note.body}</Text><Text style={styles.messageTime}>{new Date(note.created_at).toLocaleString()}</Text></View>)}
+                  {notes.map(note => <View key={note.id} style={styles.messageBubble}><Text style={styles.messageTime}>{disputeNoteAuthorLabel(note, order)} · {new Date(note.created_at).toLocaleString()}</Text><Text style={styles.messageBody}>{note.body}</Text></View>)}
                   {['open','reviewing'].includes(dispute.status) && <>
                     <Field label="ADD DISPUTE RESPONSE" value={disputeNoteDraft} onChangeText={setDisputeNoteDraft} placeholder="Share information with the other participant…" multiline maxLength={2000} />
                     <Action title={disputeBusy ? 'Sending…' : 'Send response'} secondary disabled={disputeBusy} onPress={() => addDisputeNote(order.id)} />
