@@ -245,7 +245,7 @@ export default function App() {
     if (!session?.user?.id) { setInventory([]); return; }
     let alive = true;
     setInventoryLoading(true); setInventoryError('');
-    supabase.from('listings').select('id,title,price,brand,category,fitment,condition,sold,created_at')
+    supabase.from('listings').select('id,title,price,brand,category,fitment,condition,sold,photo_path,created_at')
       .eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(50)
       .then(({ data, error }) => {
         if (!alive) return;
