@@ -20,6 +20,16 @@ test('explains explicit trim and engine conflicts', () => {
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: xDrive30i' }, vehicle).reason, 'trim_mismatch');
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; engine: B48' }, vehicle).reason, 'engine_mismatch');
 });
-test('does not invent variant restrictions when seller lists broad fitment', () => {
-  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, vehicle).compatible, true);
+test('does not invent a mismatch but warns when known trim and engine are unconfirmed', () => {
+  const result = vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, vehicle);
+  assert.equal(result.compatible, true);
+  assert.equal(result.confidence, 'partial');
+  assert.equal(result.reason, 'variant_unconfirmed');
+  assert.match(result.label, /trim and engine not confirmed by seller/);
+});
+
+test('reports a fully listed match when all supplied vehicle variants are declared', () => {
+  const result = vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i; engine: B58' }, vehicle);
+  assert.equal(result.confidence, 'listed');
+  assert.equal(result.reason, 'listed_match');
 });
