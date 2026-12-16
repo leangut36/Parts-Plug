@@ -57,3 +57,20 @@ test('validates build draft limits and trims values', () => {
   assert.equal(validateBuildDraft({title:'',vehicle:'BMW'}).ok,false);
   assert.equal(validateBuildDraft({title:'x'.repeat(61),vehicle:'BMW'}).ok,false);
 });
+test('ranks exact title and vehicle matches ahead of description-only matches', () => {
+  const rows = [
+    {id:'desc',owner:'u',title:'Street build',vehicle:'Honda Civic',description:'BMW X3 project',created_at:'2026-12-16'},
+    {id:'vehicle',owner:'v',title:'My project',vehicle:'BMW X3 M40i',description:'Track setup',created_at:'2026-12-15'},
+    {id:'title',owner:'w',title:'BMW X3',vehicle:'2018 BMW X3',description:'Daily driver',created_at:'2026-12-14'},
+    {id:'exact',owner:'z',title:'BMW X3',vehicle:'BMW X3',description:'Build',created_at:'2026-12-13'}
+  ];
+  assert.deepEqual(filterBuilds(rows,'BMW X3').map(x=>x.id),['exact','title','vehicle','desc']);
+});
+test('uses recency then id as deterministic tie-breakers for equal relevance', () => {
+  const rows = [
+    {id:'b',owner:'u',title:'BMW build',vehicle:'E46',created_at:'2026-12-15'},
+    {id:'a',owner:'v',title:'BMW build',vehicle:'E90',created_at:'2026-12-15'},
+    {id:'older',owner:'w',title:'BMW build',vehicle:'E30',created_at:'2026-12-14'}
+  ];
+  assert.deepEqual(filterBuilds(rows,'BMW').map(x=>x.id),['a','b','older']);
+});
