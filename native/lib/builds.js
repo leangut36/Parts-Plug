@@ -3,20 +3,33 @@ const MAX_BUILD_VEHICLE = 120;
 const MAX_BUILD_DESCRIPTION = 1500;
 const MAX_BUILD_PHOTOS = 5;
 
+// Public build photos must be relative object keys, never URLs or paths that
+// can escape the community-build-photos bucket namespace.
+function isSafeBuildPhotoPath(value) {
+  if (typeof value !== 'string') return false;
+  const path = value.trim();
+  if (!path || path.length > 500 || path.startsWith('/') || path.includes('\\') ||
+      /^(?:[a-z]+:|\/\/)/i.test(path) || /[?#%\s]/.test(path)) return false;
+  const segments = path.split('/');
+  return segments.every(segment => segment && segment !== '.' && segment !== '..' &&
+    /^[A-Za-z0-9._-]+$/.test(segment));
+}
+
 function normalizeBuild(row) {
-  if (!row || typeof row.id !== 'string' || typeof row.owner !== 'string') return null;
+  if (!row || typeof row.id !== 'string' || !row.id.trim() ||
+      typeof row.owner !== 'string' || !row.owner.trim()) return null;
   const title = String(row.title || '').trim();
   const vehicle = String(row.vehicle || '').trim();
-  if (!title || !vehicle) return null;
+  if (!title || title.length > MAX_BUILD_TITLE || !vehicle || vehicle.length > MAX_BUILD_VEHICLE) return null;
   const photos = Array.isArray(row.photo_paths)
-    ? row.photo_paths.filter(path => typeof path === 'string' && path.trim()).slice(0, MAX_BUILD_PHOTOS)
+    ? row.photo_paths.filter(isSafeBuildPhotoPath).map(path => path.trim()).slice(0, MAX_BUILD_PHOTOS)
     : [];
   return {
     id: row.id,
     owner: row.owner,
     title,
     vehicle,
-    description: String(row.description || '').trim(),
+    description: String(row.description || '').trim().slice(0, MAX_BUILD_DESCRIPTION),
     photoPaths: photos,
     createdAt: row.created_at || null
   };
@@ -60,4 +73,4 @@ function validateBuildDraft(draft) {
   return { ok:true, value:{ title, vehicle, description } };
 }
 
-module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, normalizeBuild, normalizeBuildSearchText, filterBuilds, validateBuildDraft };
+module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, filterBuilds, validateBuildDraft };
