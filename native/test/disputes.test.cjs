@@ -12,3 +12,6 @@ test('dispute notes enforce database length boundaries',()=>{assert.equal(valida
 test('normalizes supported dispute states only',()=>{assert.equal(normalizeDispute({order_id:'o',status:'open',reason:'damaged'}).status,'open');assert.equal(normalizeDispute({order_id:'o',status:'arbitrary'}),null);});
 
 test('maps validated dispute data to the hardened database RPC contract',()=>{const {disputeRpcArgs}=require('../lib/disputes');const checked=validateDispute(order,'damaged','The item arrived damaged.','buyer-1');assert.deepEqual(disputeRpcArgs(checked.value),{p_order:'order-1',p_reason:'damaged',p_details:'The item arrived damaged.'});assert.equal(disputeRpcArgs(null),null);});
+
+test('blocks a second dispute for an order already in the dispute inbox',()=>{const existing=[{orderId:'order-1',status:'open'}];const result=validateDispute(order,'damaged','The item arrived damaged.','buyer-1',existing);assert.equal(result.ok,false);assert.match(result.error,/already been opened/);});
+test('allows a different order when another order has a dispute',()=>{const existing=[{orderId:'another-order',status:'open'}];assert.equal(validateDispute(order,'damaged','The item arrived damaged.','buyer-1',existing).ok,true);});
