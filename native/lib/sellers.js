@@ -17,24 +17,32 @@ function normalizeSeller(row) {
 function normalizeSellerSearchText(value) {
   return String(value || '')
     .normalize('NFKD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase()
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-    .replace(/\\s+/g, ' ');
+    .replace(/\s+/g, ' ');
 }
 
 function sellerSearchRank(seller, query) {
   const name = normalizeSellerSearchText(seller.displayName);
   const specialty = normalizeSellerSearchText(seller.specialty);
   const bio = normalizeSellerSearchText(seller.bio);
-  if (!query) return 0;
-  if (name === query) return 0;
-  if (name.startsWith(query)) return 1;
-  if (name.includes(query)) return 2;
-  if (specialty.includes(query)) return 3;
-  if (bio.includes(query)) return 4;
-  return 5;
+  const tokens = normalizeSellerSearchText(query).split(' ').filter(Boolean);
+  if (!tokens.length) return 0;
+  if (name === tokens.join(' ')) return 0;
+
+  // Score each query token against the strongest profile field match.
+  // This keeps multi-word searches relevant even when terms span fields.
+  return tokens.reduce((total, token) => {
+    let rank = 5;
+    if (name.split(' ').includes(token)) rank = 0;
+    else if (name.startsWith(token)) rank = 1;
+    else if (name.includes(token)) rank = 2;
+    else if (specialty.includes(token)) rank = 3;
+    else if (bio.includes(token)) rank = 4;
+    return total + rank;
+  }, 0);
 }
 
 function searchSellers(rows, query, fulfillment = 'all') {
