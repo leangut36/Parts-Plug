@@ -50,3 +50,14 @@ test('ignores malformed and duplicate timeline events and keeps stable ties', ()
   assert.deepEqual(rows.map(row=>row.id),['1','3']);
   assert.deepEqual(buildOrderTimeline(order,[{id:4,order_id:'o1',created_at:'invalid'}]),[]);
 });
+
+test('attaches a safe carrier link to each historical shipment event', () => {
+  const rows = buildOrderTimeline({id:'o1'}, [
+    {id:'ship-1',order_id:'o1',event_type:'tracking_added',carrier:'UPS',tracking_number:'1Z 999-AA1 23',created_at:'2026-12-03T00:00:00Z'},
+    {id:'ship-2',order_id:'o1',event_type:'tracking_added',carrier:'Unknown',tracking_number:'12345678',created_at:'2026-12-04T00:00:00Z'},
+    {id:'other',order_id:'elsewhere',event_type:'tracking_added',carrier:'UPS',tracking_number:'12345678',created_at:'2026-12-04T00:00:00Z'}
+  ]);
+  assert.equal(rows[0].trackingUrl, 'https://www.ups.com/track?tracknum=1Z999AA123');
+  assert.equal(rows[1].trackingUrl, null);
+  assert.equal(rows.length, 2);
+});
