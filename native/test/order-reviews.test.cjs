@@ -10,3 +10,6 @@ test('normalizes only valid persisted ratings',()=>{assert.equal(normalizeOrderR
 
 test('review availability unlocks only for delivered test-order buyer',()=>{const {orderReviewAvailability}=require('../lib/order-reviews');assert.equal(orderReviewAvailability(order,[],'b1').eligible,true);assert.equal(orderReviewAvailability({...order,status:'shipped'},[],'b1').eligible,false);assert.equal(orderReviewAvailability(order,[],'s1').eligible,false);assert.equal(orderReviewAvailability({...order,test_mode:false},[],'b1').eligible,false);});
 test('review availability prevents a second review for the same order',()=>{const {orderReviewAvailability}=require('../lib/order-reviews');const state=orderReviewAvailability(order,[{orderId:'o1'}],'b1');assert.equal(state.eligible,false);assert.equal(state.reviewed,true);});
+
+test('duplicate review detection accepts raw Supabase snake_case rows',()=>{const state=orderReviewAvailability(order,[{order_id:'o1',rating:5}], 'b1');assert.equal(state.eligible,false);assert.equal(state.reviewed,true);});
+test('duplicate review detection ignores unrelated and malformed rows',()=>{assert.equal(orderReviewAvailability(order,[null,{}, {order_id:'other'}],'b1').eligible,true);});
