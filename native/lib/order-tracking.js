@@ -73,4 +73,30 @@ function formatOrderAmount(order) {
   }).format(order.amountCents / 100);
 }
 
-module.exports = { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount };
+function latestShipmentTracking(order, events = []) {
+  if (!order || typeof order.id !== 'string') return null;
+  const candidates = (Array.isArray(events) ? events : [])
+    .filter(event => event && event.order_id === order.id && event.created_at)
+    .map(event => ({ event, timestamp: Date.parse(event.created_at) }))
+    .filter(item => Number.isFinite(item.timestamp) &&
+      carrierTrackingUrl(item.event.carrier, item.event.tracking_number))
+    .sort((a, b) => b.timestamp - a.timestamp || String(b.event.id || '').localeCompare(String(a.event.id || '')));
+  if (candidates.length) {
+    const { event } = candidates[0];
+    return {
+      carrier: String(event.carrier).trim(),
+      trackingNumber: String(event.tracking_number).trim(),
+      trackingUrl: carrierTrackingUrl(event.carrier, event.tracking_number),
+      sourceEventId: String(event.id || '')
+    };
+  }
+  const trackingUrl = carrierTrackingUrl(order.carrier, order.trackingNumber);
+  return trackingUrl ? {
+    carrier: String(order.carrier).trim(),
+    trackingNumber: String(order.trackingNumber).trim(),
+    trackingUrl,
+    sourceEventId: null
+  } : null;
+}
+
+module.exports = { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking };
