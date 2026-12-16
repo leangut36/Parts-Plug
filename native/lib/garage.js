@@ -35,12 +35,22 @@ function fitmentIncludesYear(fitment, year) {
   }
   return false;
 }
+function explicitFitmentValue(raw, field) {
+  const match = String(raw || '').match(new RegExp('(?:^|[;,\\n])\\s*' + field + '\\s*:\\s*([^;,\\n]+)', 'i'));
+  return match ? normalizeFitmentText(match[1]) : '';
+}
+function matchesExplicitVariant(raw, field, vehicleValue) {
+  const declared = explicitFitmentValue(raw, field);
+  if (!declared) return true;
+  const requested = normalizeFitmentText(vehicleValue);
+  return Boolean(requested) && (declared === requested || declared.split(' ').every(token => requested.split(' ').includes(token)));
+}
 function matchesVehicleFitment(listing, vehicle) {
   if (!listing || !vehicle || !Number.isInteger(Number(vehicle.year))) return false;
   const raw = String(listing.fitment || '');
   if (!raw.trim() || !fitmentIncludesYear(raw, Number(vehicle.year))) return false;
   const text = normalizeFitmentText(raw);
-  return containsFitmentPhrase(text, vehicle.make) && containsFitmentPhrase(text, vehicle.model);
+  return containsFitmentPhrase(text, vehicle.make) && containsFitmentPhrase(text, vehicle.model) &&\n    matchesExplicitVariant(raw, 'trim', vehicle.trim) && matchesExplicitVariant(raw, 'engine', vehicle.engine);
 }
 function filterListingsForVehicle(listings, vehicle) {
   return (Array.isArray(listings)?listings:[]).filter(item=>matchesVehicleFitment(item,vehicle));
