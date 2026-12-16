@@ -65,3 +65,11 @@ test('seller search uses stable user id tie-break for identical names', () => {
   ];
   assert.deepEqual(searchSellers(rows,'BMW').map(x=>x.userId),['a','z']);
 });
+
+test('multi-term seller ranking rewards strong matches across profile fields', () => {
+  const rows=[
+    {user_id:'weak',display_name:'Parts Outlet',specialty:'BMW',bio:'turbo components'},
+    {user_id:'strong',display_name:'BMW Performance',specialty:'turbo systems'}
+  ];
+  assert.deepEqual(searchSellers(rows,'BMW turbo').map(x=>x.userId),['strong','weak']);
+});
