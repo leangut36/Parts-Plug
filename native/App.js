@@ -20,6 +20,7 @@ import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } from './lib/order-tracking';
+import { orderProgress } from './lib/order-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute } from './lib/disputes';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { validateShipment } from './lib/shipping';
@@ -639,6 +640,15 @@ export default function App() {
             return <View key={order.id} style={styles.inventoryCard}>
               <Text style={styles.inventoryTitle}>{order.role === 'buyer' ? 'Purchase' : 'Sale'} · {order.status.toUpperCase()}</Text>
               <Text style={styles.inventoryPrice}>{formatOrderAmount(order)}</Text>
+              {(() => { const progress = orderProgress(order.status); return <>
+                <Text style={styles.label}>PARTSPLUG ORDER PROGRESS</Text>
+                <Text style={styles.muted}>{progress.known ? progress.current : progress.current}</Text>
+                {progress.steps.map((step, index) => <View key={step.key} style={styles.messageBubble}>
+                  <Text style={styles.messageBody}>{step.state === 'complete' ? '✓ ' : step.state === 'current' ? '● ' : '○ '}{index + 1}. {step.title}</Text>
+                  <Text style={styles.messageTime}>{step.description}</Text>
+                </View>)}
+                <Text style={styles.footer}>Milestones reflect order records and buyer confirmation, not independently verified carrier scans.</Text>
+              </>; })()}
               {!!order.trackingNumber && <Text style={styles.muted}>{order.carrier || 'Carrier'} · {order.trackingNumber}</Text>}
               {!!trackingUrl && <Action title="Open carrier tracking" secondary onPress={() => Linking.openURL(trackingUrl).catch(error => Alert.alert('Tracking unavailable', error.message))} />}
               {order.role === 'buyer' && order.status === 'shipped' && order.testMode && <Action title={deliveryBusy ? 'Confirming delivery…' : 'Confirm package received'} secondary disabled={deliveryBusy} onPress={() => confirmDelivery(order)} />}
