@@ -48,3 +48,20 @@ test('fulfillment filters include sellers offering both methods', () => {
   assert.deepEqual(searchSellers(rows,'','shipping').map(x=>x.userId),['3','1']);
   assert.deepEqual(searchSellers(rows,'','pickup').map(x=>x.userId),['3','2']);
 });
+
+test('seller search ranks exact and prefix shop-name matches before bio matches', () => {
+  const rows=[
+    {user_id:'bio',display_name:'Parts Outlet',bio:'BMW specialist'},
+    {user_id:'prefix',display_name:'BMW Performance'},
+    {user_id:'exact',display_name:'BMW'}
+  ];
+  assert.deepEqual(searchSellers(rows,'BMW').map(x=>x.userId),['exact','prefix','bio']);
+});
+
+test('seller search uses stable user id tie-break for identical names', () => {
+  const rows=[
+    {user_id:'z',display_name:'BMW Parts'},
+    {user_id:'a',display_name:'BMW Parts'}
+  ];
+  assert.deepEqual(searchSellers(rows,'BMW').map(x=>x.userId),['a','z']);
+});
