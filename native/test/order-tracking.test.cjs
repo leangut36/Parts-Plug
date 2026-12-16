@@ -82,3 +82,20 @@ test('falls back to order tracking only when no valid event exists', () => {
   assert.equal(latestShipmentTracking({ id: 'o1' }, []), null);
   assert.equal(latestShipmentTracking(null, []), null);
 });
+
+
+test('does not expose an active shipment for cancelled or refunded orders', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const events = [{ id: 'ship-1', order_id: 'o1', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-01T00:00:00Z' }];
+  for (const status of ['cancelled', 'CANCELLED', 'refunded', 'REFUNDED']) {
+    assert.equal(latestShipmentTracking({ id: 'o1', status, carrier: 'UPS', trackingNumber: '1Z999AA123' }, events), null);
+  }
+});
+
+test('keeps historical carrier events visible after an order is cancelled', () => {
+  const { buildOrderTimeline, latestShipmentTracking } = require('../lib/order-tracking');
+  const order = { id: 'o1', status: 'cancelled' };
+  const events = [{ id: 'ship-1', order_id: 'o1', event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-01T00:00:00Z' }];
+  assert.equal(latestShipmentTracking(order, events), null);
+  assert.equal(buildOrderTimeline(order, events)[0].trackingUrl, 'https://www.ups.com/track?tracknum=1Z999AA123');
+});
