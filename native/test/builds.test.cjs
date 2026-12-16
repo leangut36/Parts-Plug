@@ -1,9 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeBuild, filterBuilds, validateBuildDraft, MAX_BUILD_PHOTOS } = require('../lib/builds');
+const { normalizeBuild, filterBuilds, validateBuildDraft, isSafeBuildPhotoPath, MAX_BUILD_PHOTOS } = require('../lib/builds');
 
 test('normalizes public build fields and caps photo paths', () => {
-  const row = {id:'1',owner:'u1',title:'  Track X3 ',vehicle:'2018 BMW X3 M40i',photo_paths:Array.from({length:8},(_,i)=>String(i))};
+  const row = {id:'1',owner:'u1',title:'  Track X3 ',vehicle:'2018 BMW X3 M40i',photo_paths:Array.from({length:8},(_,i)=>`u1/${i}.jpg`)};
   const build = normalizeBuild(row);
   assert.equal(build.title,'Track X3');
   assert.equal(build.photoPaths.length,MAX_BUILD_PHOTOS);
@@ -11,6 +11,17 @@ test('normalizes public build fields and caps photo paths', () => {
 test('rejects malformed or incomplete public rows', () => {
   assert.equal(normalizeBuild(null),null);
   assert.equal(normalizeBuild({id:'1',owner:'u',title:'',vehicle:'BMW'}),null);
+  assert.equal(normalizeBuild({id:'1',owner:'u',title:'x'.repeat(61),vehicle:'BMW'}),null);
+});
+test('rejects external, absolute and traversal photo paths', () => {
+  for (const path of ['https://evil.example/a.jpg','//evil.example/a.jpg','/u/photo.jpg','u/../private.jpg','u\\\\private.jpg','u/photo.jpg?token=x','']) {
+    assert.equal(isSafeBuildPhotoPath(path),false,path);
+  }
+  assert.equal(isSafeBuildPhotoPath('user-123/build_1/photo-1.jpg'),true);
+});
+test('public build normalization drops unsafe photo references', () => {
+  const build = normalizeBuild({id:'1',owner:'u',title:'Build',vehicle:'BMW',photo_paths:['https://evil.test/a','u/../secret','u/photo.jpg']});
+  assert.deepEqual(build.photoPaths,['u/photo.jpg']);
 });
 test('searches title, vehicle and description case-insensitively', () => {
   const rows = [
@@ -30,9 +41,7 @@ test('multi-word search requires every term across all searchable fields', () =>
   assert.deepEqual(filterBuilds(rows,'BMW Civic').map(x=>x.id),[]);
 });
 test('search ignores punctuation and accents', () => {
-  const rows = [
-    {id:'1',owner:'u',title:'Cafe racer',vehicle:'BMW-X3',description:'street build'}
-  ];
+  const rows = [{id:'1',owner:'u',title:'Cafe racer',vehicle:'BMW-X3',description:'street build'}];
   assert.deepEqual(filterBuilds(rows,'café bmw x3').map(x=>x.id),['1']);
 });
 test('sorts newest first without mutating source', () => {
