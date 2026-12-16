@@ -30,3 +30,10 @@ test('enforces tracking number boundaries and characters', () => {
   }
   assert.equal(validateShipment(paidTestSale, 'UPS', 'AB123456').ok, true);
 });
+
+test('normalizes presentation separators in tracking numbers', () => {
+  assert.deepEqual(validateShipment(paidTestSale, 'UPS', '  1Z 999-AA1 23 '), {
+    ok: true, value: { p_order: 'order-1', p_carrier: 'UPS', p_tracking: '1Z999AA123' }
+  });
+  assert.equal(validateShipment(paidTestSale, 'USPS', '9400/1234').ok, false);
+});
