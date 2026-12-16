@@ -7,7 +7,10 @@ function validateShipment(order, carrier, trackingNumber) {
     return { ok: false, error: 'Only the seller can ship a paid test order.' };
   }
   const normalizedCarrier = CARRIERS.find(value => value.toLowerCase() === String(carrier || '').trim().toLowerCase());
-  const tracking = String(trackingNumber || '').trim();
+  const rawTracking = String(trackingNumber || '').trim();
+  // Carriers and customers commonly display tracking IDs with spaces or hyphens.
+  // Normalize only those presentation separators; reject all other punctuation.
+  const tracking = rawTracking.replace(/[ -]/g, '').toUpperCase();
   if (!normalizedCarrier) return { ok: false, error: 'Choose UPS, USPS, FedEx or DHL.' };
   if (!/^[A-Za-z0-9]{8,40}$/.test(tracking)) {
     return { ok: false, error: 'Tracking numbers must contain 8–40 letters or numbers.' };
