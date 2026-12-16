@@ -7,13 +7,27 @@ const STEPS = Object.freeze([
   { key: 'delivered', title: 'Delivery confirmed', description: 'Delivery was confirmed in PartsPlug.' }
 ]);
 
+const TERMINAL = Object.freeze({
+  cancelled: 'Order cancelled',
+  refunded: 'Test refund recorded'
+});
+
 function orderProgress(status) {
-  const currentIndex = STEPS.findIndex(step => step.key === String(status || '').toLowerCase());
+  const key = String(status || '').toLowerCase();
+  const currentIndex = STEPS.findIndex(step => step.key === key);
   if (currentIndex < 0) {
-    return { known: false, currentIndex: -1, current: 'Order status unavailable', steps: STEPS.map((step, index) => ({ ...step, state: 'upcoming' })) };
+    const terminalTitle = TERMINAL[key];
+    return {
+      known: Boolean(terminalTitle),
+      terminal: Boolean(terminalTitle),
+      currentIndex: -1,
+      current: terminalTitle || 'Order status unavailable',
+      steps: STEPS.map(step => ({ ...step, state: terminalTitle ? 'stopped' : 'upcoming' }))
+    };
   }
   return {
     known: true,
+    terminal: false,
     currentIndex,
     current: STEPS[currentIndex].title,
     steps: STEPS.map((step, index) => ({
