@@ -13,7 +13,7 @@ function orderReviewAvailability(order, existingReviews = [], viewerId) {
   if (!order || order.test_mode !== true) return { eligible:false, reason:'Test orders only.' };
   if (!viewerId || order.buyer_id !== viewerId) return { eligible:false, reason:'Only the buyer can review.' };
   if (order.status !== 'delivered') return { eligible:false, reason:'Review unlocks after delivery.' };
-  if (existingReviews.some(review => review && review.orderId === order.id)) return { eligible:false, reason:'This order already has a review.', reviewed:true };
+  if (existingReviews.some(review => review && (review.orderId === order.id || review.order_id === order.id))) return { eligible:false, reason:'This order already has a review.', reviewed:true };
   return { eligible:true, reason:null, reviewed:false };
 }
 function normalizeOrderReview(row) {
