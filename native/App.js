@@ -259,7 +259,7 @@ export default function App() {
   async function refreshInventory() {
     if (!session?.user?.id) return;
     setInventoryLoading(true); setInventoryError('');
-    const { data, error } = await supabase.from('listings').select('id,title,price,brand,category,fitment,condition,sold,created_at')
+    const { data, error } = await supabase.from('listings').select('id,title,price,brand,category,fitment,condition,sold,photo_path,created_at')
       .eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(50);
     if (error) setInventoryError(error.message); else setInventory(data || []);
     setInventoryLoading(false);
