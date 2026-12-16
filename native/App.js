@@ -290,19 +290,38 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!session?.user?.id || !supabase) return;
-    const channel = supabase.channel('partsplug-listing-messages')
+    const userId = session?.user?.id;
+    if (!userId || !supabase) return;
+    let alive = true;
+    const channel = supabase.channel('partsplug-listing-messages-' + userId)
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
         table: 'listing_messages'
-      }, payload => {
-        // Treat Realtime as an invalidation signal; reload through RLS instead
-        // of trusting event contents as the source of inbox data.
-        if (isListingMessageInsert(payload)) refreshMessages();
+      }, async payload => {
+        // Validate the event participant first, then re-read the row through
+        // the caller's RLS policies before adding it to the inbox.
+        if (!isListingMessageInsert(payload, userId)) return;
+        const { data, error } = await supabase.from('listing_messages')
+          .select('id,listing_id,buyer,sender,body,created_at,listings(title)')
+          .eq('id', payload.new.id).maybeSingle();
+        if (!alive) return;
+        if (error) { setMessagesError(error.message); return; }
+        if (!data) return;
+        setMessages(current => {
+          if (current.some(message => message.id === data.id)) return current;
+          return [data, ...current].slice(0, 200);
+        });
       })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
+      .subscribe(status => {
+        if (alive && status === 'CHANNEL_ERROR') {
+          setMessagesError('Live message updates are unavailable. Use Refresh messages to check your inbox.');
+        }
+      });
+    return () => {
+      alive = false;
+      supabase.removeChannel(channel);
+    };
   }, [session?.user?.id]);
 
   useEffect(() => {
