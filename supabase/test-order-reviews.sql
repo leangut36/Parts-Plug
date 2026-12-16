@@ -2,7 +2,7 @@ begin;
 create table public.test_order_reviews (
  order_id uuid primary key references public.marketplace_orders(id),
  rating integer not null check(rating between 1 and 5),
- body text not null check(char_length(body)<=1000),
+ body text not null check(char_length(btrim(body)) between 5 and 1000),
  created_at timestamptz not null default now()
 );
 alter table public.test_order_reviews enable row level security;
