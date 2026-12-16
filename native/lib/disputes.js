@@ -4,10 +4,11 @@ const REASONS = ['not_received','not_as_described','damaged','other'];
 const ELIGIBLE_STATUSES = ['paid','shipped','delivered'];
 const MAX_DETAILS = 2000;
 
-function validateDispute(order, reason, details, viewerId) {
+function validateDispute(order, reason, details, viewerId, existingDisputes = []) {
   if (!order || order.test_mode !== true) return { ok:false, error:'Disputes are currently available only for test-mode orders.' };
   if (!viewerId || order.buyer_id !== viewerId) return { ok:false, error:'Only the buyer can open a dispute.' };
   if (!ELIGIBLE_STATUSES.includes(order.status)) return { ok:false, error:'This order is not eligible for a dispute.' };
+  if (Array.isArray(existingDisputes) && existingDisputes.some(dispute => dispute && (dispute.orderId === order.id || dispute.order_id === order.id))) return { ok:false, error:'A dispute has already been opened for this order. Continue in the existing dispute thread.' };
   if (!REASONS.includes(reason)) return { ok:false, error:'Choose a valid dispute reason.' };
   const body = String(details || '').trim();
   if (body.length < 10 || body.length > MAX_DETAILS) return { ok:false, error:'Details must be between 10 and 2,000 characters.' };
