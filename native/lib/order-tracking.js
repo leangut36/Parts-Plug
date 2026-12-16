@@ -46,8 +46,11 @@ function buildOrderTimeline(order, events = []) {
 
 function carrierTrackingUrl(carrier, trackingNumber) {
   const key = String(carrier || '').toLowerCase().replace(/[^a-z]/g, '');
-  const number = String(trackingNumber || '').trim();
-  if (!number || !CARRIERS[key] || number.length > 80) return null;
+  const raw = String(trackingNumber || '').trim();
+  // Apply the same conservative format accepted when a seller records shipment.
+  // This prevents untrusted legacy/database values from becoming arbitrary query strings.
+  const number = raw.replace(/[ -]/g, '').toUpperCase();
+  if (!CARRIERS[key] || !/^[A-Z0-9]{8,40}$/.test(number)) return null;
   return CARRIERS[key] + encodeURIComponent(number);
 }
 
