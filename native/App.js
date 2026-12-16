@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platfor
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
+import { getSellerOnboardingProgress } from './lib/seller-onboarding';
 import SellerDirectory from './SellerDirectory';
 import SellerShippingPreferences from './SellerShippingPreferences';
 import PushNotifications from './PushNotifications';
@@ -575,6 +576,7 @@ export default function App() {
   }
 
   const update = (field, value) => { setSaved(false); setProfile(current => ({ ...current, [field]: value })); };
+  const sellerOnboarding = getSellerOnboardingProgress(profile, inventory);
   const inventorySummary = summarizeInventory(inventory);
   if (loading) return <SafeAreaView style={styles.center}><ActivityIndicator color="#d7ff55" /></SafeAreaView>;
 
@@ -593,6 +595,12 @@ export default function App() {
         </> : <>
           <Text style={styles.heading}>Build your seller profile.</Text>
           <Text style={styles.muted}>Tell buyers what you sell and how quickly you ship. You can update these details later.</Text>
+          <View style={styles.card}>
+            <Text style={styles.sectionHeading}>SELLER LAUNCH CHECKLIST · {sellerOnboarding.percent}%</Text>
+            <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${sellerOnboarding.percent}%` }]} /></View>
+            {sellerOnboarding.items.map(item => <Text key={item.key} style={item.complete ? styles.success : styles.muted}>{item.complete ? "✓" : "○"} {item.label}</Text>)}
+            <Text style={styles.muted}>{sellerOnboarding.ready ? "Your storefront is ready for buyers." : `${sellerOnboarding.total - sellerOnboarding.completed} steps remaining to complete your storefront.`}</Text>
+          </View>
           <Field label="SHOP NAME" value={profile.display_name} onChangeText={v => update('display_name', v)} placeholder="e.g. Northern VA Performance" />
           <Field label="ABOUT YOUR SHOP" value={profile.bio} onChangeText={v => update('bio', v)} placeholder="What should buyers know?" multiline />
           <Field label="SPECIALTY" value={profile.specialty} onChangeText={v => update('specialty', v)} placeholder="BMW, Honda, wheels, OEM parts…" />
