@@ -14,3 +14,7 @@ test('make/model token matching avoids substring false positives',()=>assert.equ
 test('missing year range remains unknown',()=>assert.equal(assess('Honda Civic',civic),'unknown'));
 test('invalid vehicle data remains unknown',()=>assert.equal(assess('2016-2020 Honda Civic',{...civic,year:0}),'unknown'));
 test('accent and punctuation normalization works',()=>assert.equal(context.PartsPlugFitment.normalize('CITROËN C4'),'citroen c4'));
+test('explicit engine match remains possible',()=>assert.equal(assess('2016-2020 Honda Civic; Engine: L15B7', {...civic,engine:'L15B7'}),'possible'));
+test('explicit engine mismatch is rejected',()=>assert.equal(assess('2016-2020 Honda Civic; Engine: K20C1', {...civic,engine:'L15B7'}),'engine-mismatch'));
+test('multiple explicitly listed engines are supported',()=>assert.equal(assess('2016-2020 Honda Civic; Engines: K20C1 / L15B7', {...civic,engine:'L15B7'}),'possible'));
+test('engine text without explicit label remains advisory',()=>assert.equal(assess('2016-2020 Honda Civic K20C1', {...civic,engine:'L15B7'}),'possible'));
