@@ -91,7 +91,7 @@ export default function App() {
   const [deliveryBusy, setDeliveryBusy] = useState(false);
 
   async function openDispute(order) {
-    const checked = validateDispute({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, disputeReason, disputeDetails, session.user.id);
+    const checked = validateDispute({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, disputeReason, disputeDetails, session.user.id, disputes);
     if (!checked.ok) return Alert.alert('Cannot open dispute', checked.error);
     setDisputeBusy(true);
     try {
