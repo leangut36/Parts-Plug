@@ -664,6 +664,7 @@ export default function App() {
               {timeline.map(event => <View key={event.id} style={styles.messageBubble}>
                 <Text style={styles.messageBody}>{event.type.replace(/_/g, ' ')}{event.status ? ` · ${event.status}` : ''}</Text>
                 {!!event.trackingNumber && <Text style={styles.messageTime}>{event.carrier || 'Carrier'} · {event.trackingNumber}</Text>}
+                {!!event.trackingUrl && <Action title="Track this shipment update" secondary onPress={() => Linking.openURL(event.trackingUrl).catch(error => Alert.alert('Tracking unavailable', error.message))} />}
                 <Text style={styles.messageTime}>{new Date(event.createdAt).toLocaleString()}</Text>
               </View>)}
               {order.role === 'seller' && order.status === 'paid' && order.testMode && <>
