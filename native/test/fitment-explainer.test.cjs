@@ -5,7 +5,7 @@ const { vehicleFitmentExplanation } = require('../lib/fitment-explainer');
 const vehicle = { year: 2018, make: 'BMW', model: 'X3', trim: 'M40i', engine: 'B58' };
 
 test('explains compatible exact vehicle and declared variants', () => {
-  assert.deepEqual(vehicleFitmentExplanation({ fitment: '2016-2020 BMW X3; trim: M40i; engine: B58' }, vehicle), { compatible: true, reason: 'listed_match', label: 'Matches the seller-listed vehicle details' });
+  assert.deepEqual(vehicleFitmentExplanation({ fitment: '2016-2020 BMW X3; trim: M40i; engine: B58' }, vehicle), { compatible: true, confidence: 'listed', reason: 'listed_match', label: 'Matches the seller-listed vehicle details' });
 });
 test('distinguishes incomplete garage data from missing seller fitment', () => {
   assert.equal(vehicleFitmentExplanation({}, null).reason, 'vehicle_incomplete');
