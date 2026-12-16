@@ -15,3 +15,6 @@ test('maps validated dispute data to the hardened database RPC contract',()=>{co
 
 test('blocks a second dispute for an order already in the dispute inbox',()=>{const existing=[{orderId:'order-1',status:'open'}];const result=validateDispute(order,'damaged','The item arrived damaged.','buyer-1',existing);assert.equal(result.ok,false);assert.match(result.error,/already been opened/);});
 test('allows a different order when another order has a dispute',()=>{const existing=[{orderId:'another-order',status:'open'}];assert.equal(validateDispute(order,'damaged','The item arrived damaged.','buyer-1',existing).ok,true);});
+
+test('labels dispute responses by the actual order participant',()=>{const {disputeNoteAuthorLabel}=require('../lib/disputes');const order={buyerId:'buyer-1',sellerId:'seller-1'};assert.equal(disputeNoteAuthorLabel({author_id:'buyer-1'},order),'Buyer');assert.equal(disputeNoteAuthorLabel({author_id:'seller-1'},order),'Seller');});
+test('does not misattribute unknown or incomplete dispute authors',()=>{const {disputeNoteAuthorLabel}=require('../lib/disputes');const order={buyerId:'buyer-1',sellerId:'seller-1'};assert.equal(disputeNoteAuthorLabel({author_id:'other'},order),'Participant');assert.equal(disputeNoteAuthorLabel(null,order),'Participant');assert.equal(disputeNoteAuthorLabel({author_id:'buyer-1'},null),'Participant');});
