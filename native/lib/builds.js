@@ -35,8 +35,6 @@ function normalizeBuild(row) {
   };
 }
 
-// Search is accent-insensitive and treats punctuation as separators so queries
-// such as "BMW X3", "BMW-X3", and "bmw x3" behave consistently.
 function normalizeBuildSearchText(value) {
   return String(value || '')
     .normalize('NFKD')
@@ -47,8 +45,24 @@ function normalizeBuildSearchText(value) {
     .replace(/\s+/g, ' ');
 }
 
+// Prefer a close title/vehicle match over a description-only mention. Recency
+// remains the tie-breaker so an equally relevant fresh build appears first.
+function buildSearchRank(build, query) {
+  const phrase = normalizeBuildSearchText(query);
+  if (!phrase) return 0;
+  const title = normalizeBuildSearchText(build.title);
+  const vehicle = normalizeBuildSearchText(build.vehicle);
+  if (title === phrase) return 0;
+  if (title.startsWith(phrase)) return 1;
+  if (title.includes(phrase)) return 2;
+  if (vehicle === phrase) return 3;
+  if (vehicle.includes(phrase)) return 4;
+  return 5;
+}
+
 function filterBuilds(rows, query) {
-  const tokens = normalizeBuildSearchText(query).split(' ').filter(Boolean);
+  const phrase = normalizeBuildSearchText(query);
+  const tokens = phrase.split(' ').filter(Boolean);
   const builds = (Array.isArray(rows) ? rows : []).map(normalizeBuild).filter(Boolean);
   const matching = tokens.length
     ? builds.filter(build => {
@@ -57,9 +71,11 @@ function filterBuilds(rows, query) {
       })
     : builds;
   return matching.sort((a, b) => {
+    const rank = buildSearchRank(a, phrase) - buildSearchRank(b, phrase);
+    if (rank) return rank;
     const at = Date.parse(a.createdAt || '') || 0;
     const bt = Date.parse(b.createdAt || '') || 0;
-    return bt - at;
+    return bt - at || a.id.localeCompare(b.id);
   });
 }
 
@@ -73,4 +89,4 @@ function validateBuildDraft(draft) {
   return { ok:true, value:{ title, vehicle, description } };
 }
 
-module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, filterBuilds, validateBuildDraft };
+module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, buildSearchRank, filterBuilds, validateBuildDraft };
