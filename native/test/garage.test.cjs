@@ -8,3 +8,15 @@ test('requires year, make and model with word boundaries',()=>{const car={year:2
 test('supports explicit model-year ranges without substring false positives',()=>{assert.equal(fitmentIncludesYear('2016-2020 BMW X3',2018),true);assert.equal(fitmentIncludesYear('2016 to 2020 BMW X3',2020),true);assert.equal(fitmentIncludesYear('2016-2020 BMW X3',2021),false);assert.equal(fitmentIncludesYear('20180 BMW X3',2018),false);});
 test('normalizes punctuation in make and model names',()=>{const car={year:2020,make:'Mercedes-Benz',model:'C-Class'};assert.equal(matchesVehicleFitment({fitment:'2019–2021 MERCEDES BENZ C CLASS'},car),true);});
 test('filters only explicitly compatible listings',()=>{const rows=[{id:'a',fitment:'2018 BMW X3 M40i'},{id:'b',fitment:'2018 BMW X5'},{id:'c',fitment:'2016-2020 BMW X3'}];assert.deepEqual(filterListingsForVehicle(rows,{year:2018,make:'BMW',model:'X3'}).map(x=>x.id),['a','c']);});
+
+test('honors explicitly declared trim and engine constraints',()=>{
+ const base={year:2018,make:'BMW',model:'X3',trim:'M40i',engine:'B58'};
+ assert.equal(matchesVehicleFitment({fitment:'2018 BMW X3; trim: M40i; engine: B58'},base),true);
+ assert.equal(matchesVehicleFitment({fitment:'2018 BMW X3; trim: xDrive30i; engine: B48'},base),false);
+ assert.equal(matchesVehicleFitment({fitment:'2018 BMW X3; trim: M40i'}, {...base,trim:'sDrive30i'}),false);
+ assert.equal(matchesVehicleFitment({fitment:'2018 BMW X3; engine: B58'}, {...base,engine:''}),false);
+});
+test('keeps broad fitment compatible when no variant restriction is declared',()=>{
+ const base={year:2018,make:'BMW',model:'X3',trim:'M40i',engine:'B58'};
+ assert.equal(matchesVehicleFitment({fitment:'2018 BMW X3'},base),true);
+});
