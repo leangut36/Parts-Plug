@@ -41,6 +41,7 @@ function buildOrderTimeline(order, events = []) {
         status: e.to_status || null,
         carrier: e.carrier || null,
         trackingNumber: e.tracking_number || null,
+        trackingUrl: carrierTrackingUrl(e.carrier, e.tracking_number),
         createdAt: e.created_at,
         _timestamp: timestamp,
         _index: index
