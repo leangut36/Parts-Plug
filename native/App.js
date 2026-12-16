@@ -20,6 +20,7 @@ import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
+import { vehicleFitmentExplanation } from './lib/fitment-explainer';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { orderProgress } from './lib/order-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
@@ -635,6 +636,7 @@ export default function App() {
             <Text style={styles.muted}>{[item.brand, item.category, item.condition].filter(Boolean).join(' · ')}</Text>
             <Text style={styles.inventoryPrice}>${Number(item.price || 0).toFixed(2)} · {item.sold ? 'SOLD' : 'AVAILABLE'}</Text>
             {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
+              {!!selectedVehicleId && <Text style={styles.muted}>{vehicleFitmentExplanation(item, garage.find(v=>v.id===selectedVehicleId)).label}</Text>}
             <Action title={item.sold ? 'Mark available' : 'Mark sold'} secondary onPress={() => toggleSold(item)} />
           </View>)}
           <Text style={styles.sectionHeading}>ORDERS & TRACKING</Text>
