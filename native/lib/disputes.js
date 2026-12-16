@@ -26,9 +26,16 @@ function validateDisputeNote(body) {
   return { ok:true, body:value };
 }
 
+function disputeNoteAuthorLabel(note, order) {
+  if (!note || !order || !note.author_id) return 'Participant';
+  if (note.author_id === (order.buyerId || order.buyer_id)) return 'Buyer';
+  if (note.author_id === (order.sellerId || order.seller_id)) return 'Seller';
+  return 'Participant';
+}
+
 function normalizeDispute(row) {
   if (!row || typeof row.order_id !== 'string' || !['open','reviewing','resolved','declined'].includes(row.status)) return null;
   return { orderId:row.order_id, reason:row.reason, details:row.details, status:row.status, createdAt:row.created_at || null, resolutionNote:row.resolution_note || null };
 }
 
-module.exports = { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute };
+module.exports = { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel };
