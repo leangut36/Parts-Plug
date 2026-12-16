@@ -26,7 +26,17 @@ function vehicleFitmentExplanation(listing, vehicle) {
       return { compatible: false, reason: field + '_mismatch', label: field === 'trim' ? 'Trim does not match' : 'Engine does not match' };
     }
   }
-  return { compatible: true, reason: 'listed_match', label: 'Matches the seller-listed vehicle details' };
+  const unconfirmed = ['trim', 'engine'].filter(field => String(vehicle[field] || '').trim() && !declaredValue(raw, field));
+  if (unconfirmed.length) {
+    const details = unconfirmed.map(field => field === 'trim' ? 'trim' : 'engine').join(' and ');
+    return {
+      compatible: true,
+      confidence: 'partial',
+      reason: 'variant_unconfirmed',
+      label: 'Year, make and model match; ' + details + ' not confirmed by seller'
+    };
+  }
+  return { compatible: true, confidence: 'listed', reason: 'listed_match', label: 'Matches the seller-listed vehicle details' };
 }
 
 module.exports = { vehicleFitmentExplanation };
