@@ -27,9 +27,12 @@ test('falls back to order creation when no events exist', () => {
   assert.deepEqual(buildOrderTimeline({id:'o1'}),[]);
 });
 test('creates encoded tracking URLs only for supported carriers', () => {
-  assert.equal(carrierTrackingUrl('UPS','1 2/3'),'https://www.ups.com/track?tracknum=1%202%2F3');
-  assert.equal(carrierTrackingUrl('unknown','123'),null);
+  assert.equal(carrierTrackingUrl('UPS','1Z 999-AA1 23'),'https://www.ups.com/track?tracknum=1Z999AA123');
+  assert.equal(carrierTrackingUrl('unknown','12345678'),null);
   assert.equal(carrierTrackingUrl('USPS',''),null);
+  assert.equal(carrierTrackingUrl('UPS','1234567'),null);
+  assert.equal(carrierTrackingUrl('UPS','12345678&evil=1'),null);
+  assert.equal(carrierTrackingUrl('FedEx','ab123456'),'https://www.fedex.com/fedextrack/?trknbr=AB123456');
 });
 test('formats cents using the order currency', () => {
   assert.equal(formatOrderAmount({amountCents:1250,currency:'USD'}),'$12.50');
