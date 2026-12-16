@@ -20,7 +20,7 @@ import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
-import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount } from './lib/order-tracking';
+import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { orderProgress } from './lib/order-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
@@ -644,7 +644,8 @@ export default function App() {
           {!ordersLoading && !ordersError && orders.length === 0 && <Text style={styles.muted}>No orders are associated with this account yet.</Text>}
           {orders.map(order => {
             const timeline = buildOrderTimeline(order, orderEvents);
-            const trackingUrl = carrierTrackingUrl(order.carrier, order.trackingNumber);
+            const shipmentTracking = latestShipmentTracking(order, orderEvents);
+            const trackingUrl = shipmentTracking?.trackingUrl || carrierTrackingUrl(order.carrier, order.trackingNumber);
             return <View key={order.id} style={styles.inventoryCard}>
               <Text style={styles.inventoryTitle}>{order.role === 'buyer' ? 'Purchase' : 'Sale'} · {order.status.toUpperCase()}</Text>
               <Text style={styles.inventoryPrice}>{formatOrderAmount(order)}</Text>
@@ -657,7 +658,7 @@ export default function App() {
                 </View>)}
                 <Text style={styles.footer}>Milestones reflect order records and buyer confirmation, not independently verified carrier scans.</Text>
               </>; })()}
-              {!!order.trackingNumber && <Text style={styles.muted}>{order.carrier || 'Carrier'} · {order.trackingNumber}</Text>}
+              {!!shipmentTracking && <Text style={styles.muted}>{shipmentTracking.carrier || 'Carrier'} · {shipmentTracking.trackingNumber}</Text>}
               {!!trackingUrl && <Action title="Open carrier tracking" secondary onPress={() => Linking.openURL(trackingUrl).catch(error => Alert.alert('Tracking unavailable', error.message))} />}
               {order.role === 'buyer' && order.status === 'shipped' && order.testMode && <Action title={deliveryBusy ? 'Confirming delivery…' : 'Confirm package received'} secondary disabled={deliveryBusy} onPress={() => confirmDelivery(order)} />}
               <Text style={styles.label}>ORDER ACTIVITY</Text>
