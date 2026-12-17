@@ -14,7 +14,13 @@
       "package": "com.partsplug.marketplace"
     },
     "plugins": [
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PartsPlug uses your photo library so you can add part listings and private dispute evidence."
+        }
+      ]
     ]
   }
 }
