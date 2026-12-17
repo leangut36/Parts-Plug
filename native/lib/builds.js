@@ -10,7 +10,7 @@ function isSafeBuildPhotoPath(value) {
   if (typeof value !== 'string') return false;
   const path = value.trim();
   if (!path || path.length > 500 || path.startsWith('/') || path.includes('\\') ||
-      /^(?:[a-z]+:|\\/\\/)/i.test(path) || /[?#%\\s]/.test(path)) return false;
+      /^(?:[a-z]+:|\/\/)/i.test(path) || /[?#%\s]/.test(path)) return false;
   const segments = path.split('/');
   return segments.every(segment => segment && segment !== '.' && segment !== '..' &&
     /^[A-Za-z0-9._-]+$/.test(segment));
