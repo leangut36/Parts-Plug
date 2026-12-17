@@ -33,9 +33,34 @@ function disputeNoteAuthorLabel(note, order) {
   return 'Participant';
 }
 
-function normalizeDispute(row) {
-  if (!row || typeof row.order_id !== 'string' || !['open','reviewing','resolved','declined'].includes(row.status)) return null;
-  return { orderId:row.order_id, reason:row.reason, details:row.details, status:row.status, createdAt:row.created_at || null, resolutionNote:row.resolution_note || null };
+const DISPUTE_TRANSITIONS = {
+  open: ['reviewing'],
+  reviewing: ['resolved', 'declined'],
+  resolved: [],
+  declined: []
+};
+
+function validateDisputeTransition(dispute, nextStatus, actorRole) {
+  if (!dispute || !Object.prototype.hasOwnProperty.call(DISPUTE_TRANSITIONS, dispute.status)) {
+    return { ok:false, error:'This dispute has an unsupported status.' };
+  }
+  if (!DISPUTE_TRANSITIONS[dispute.status].includes(nextStatus)) {
+    return { ok:false, error:'This dispute cannot move to that status.' };
+  }
+  if (actorRole !== 'moderator' && actorRole !== 'admin') {
+    return { ok:false, error:'Only an authorized dispute moderator can change dispute status.' };
+  }
+  return { ok:true, value:{ order_id:dispute.orderId || dispute.order_id, from:dispute.status, to:nextStatus } };
 }
 
-module.exports = { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel };
+function normalizeDispute(row) {
+  if (!row || typeof row.order_id !== 'string' || !Object.prototype.hasOwnProperty.call(DISPUTE_TRANSITIONS, row.status)) return null;
+  const terminal = DISPUTE_TRANSITIONS[row.status].length === 0;
+  return {
+    orderId:row.order_id, reason:row.reason, details:row.details, status:row.status,
+    createdAt:row.created_at || null, resolutionNote:row.resolution_note || null,
+    isTerminal:terminal, canRespond:!terminal
+  };
+}
+
+module.exports = { REASONS, DISPUTE_TRANSITIONS, validateDispute, disputeRpcArgs, validateDisputeNote, validateDisputeTransition, normalizeDispute, disputeNoteAuthorLabel };
