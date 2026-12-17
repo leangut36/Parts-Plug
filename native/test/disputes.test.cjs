@@ -18,3 +18,26 @@ test('allows a different order when another order has a dispute',()=>{const exis
 
 test('labels dispute responses by the actual order participant',()=>{const {disputeNoteAuthorLabel}=require('../lib/disputes');const order={buyerId:'buyer-1',sellerId:'seller-1'};assert.equal(disputeNoteAuthorLabel({author_id:'buyer-1'},order),'Buyer');assert.equal(disputeNoteAuthorLabel({author_id:'seller-1'},order),'Seller');});
 test('does not misattribute unknown or incomplete dispute authors',()=>{const {disputeNoteAuthorLabel}=require('../lib/disputes');const order={buyerId:'buyer-1',sellerId:'seller-1'};assert.equal(disputeNoteAuthorLabel({author_id:'other'},order),'Participant');assert.equal(disputeNoteAuthorLabel(null,order),'Participant');assert.equal(disputeNoteAuthorLabel({author_id:'buyer-1'},null),'Participant');});
+
+test('dispute lifecycle permits only forward moderation transitions',()=>{
+ const {validateDisputeTransition}=require('../lib/disputes');
+ const d={order_id:'order-1',status:'open'};
+ assert.equal(validateDisputeTransition(d,'reviewing','moderator').ok,true);
+ assert.equal(validateDisputeTransition({...d,status:'reviewing'},'resolved','admin').ok,true);
+ assert.equal(validateDisputeTransition({...d,status:'reviewing'},'declined','moderator').ok,true);
+});
+test('buyers and sellers cannot change dispute status',()=>{
+ const {validateDisputeTransition}=require('../lib/disputes');
+ const d={order_id:'order-1',status:'open'};
+ assert.equal(validateDisputeTransition(d,'reviewing','buyer').ok,false);
+ assert.equal(validateDisputeTransition(d,'reviewing','seller').ok,false);
+});
+test('terminal disputes cannot be reopened or changed',()=>{
+ const {validateDisputeTransition,normalizeDispute}=require('../lib/disputes');
+ for (const status of ['resolved','declined']) {
+  assert.equal(validateDisputeTransition({order_id:'order-1',status},'open','admin').ok,false);
+  const normalized=normalizeDispute({order_id:'order-1',status});
+  assert.equal(normalized.isTerminal,true);
+  assert.equal(normalized.canRespond,false);
+ }
+});
