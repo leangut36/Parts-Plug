@@ -10,7 +10,7 @@ const steps = [
 function getSellerOnboardingProgress(profile, listings) {
   const items = steps.map(step => ({ key: step.key, label: step.label, complete: Boolean(step.complete(profile || {}, listings || [])) }));
   const completed = items.filter(item => item.complete).length;
-  return { items, completed, total: items.length, percent: Math.round((completed / items.length) * 100), ready: completed === items.length };
+  const remainingItems = items.filter(item => !item.complete);\n  const nextStep = remainingItems[0] || null;\n  const activeListings = (listings || []).filter(item => item && !item.sold && String(item.title || '').trim().length >= 3).length;\n  return { items, completed, total: items.length, percent: Math.round((completed / items.length) * 100), ready: completed === items.length, remainingItems, nextStep, activeListings };
 }
 
 module.exports = { getSellerOnboardingProgress };
