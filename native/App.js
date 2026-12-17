@@ -94,6 +94,7 @@ export default function App() {
   const [shipmentBusy, setShipmentBusy] = useState(false);
   const [deliveryBusy, setDeliveryBusy] = useState(false);
   const [evidenceBusy, setEvidenceBusy] = useState(false);
+  const [disputeEvidence, setDisputeEvidence] = useState([]);
 
   async function addDisputeEvidence(order) {
     if (evidenceBusy) return;
@@ -215,7 +216,7 @@ export default function App() {
       const normalized = (data || []).map(row => normalizeOrder({ ...row, viewerRole: row.buyer_id === session.user.id ? 'buyer' : 'seller' })).filter(Boolean);
       setOrders(normalized);
       const ids = normalized.map(order => order.id);
-      if (!ids.length) { setOrderEvents([]); setDisputes([]); setDisputeNotes([]); setOrderReviews([]); return; }
+      if (!ids.length) { setOrderEvents([]); setDisputes([]); setDisputeNotes([]); setOrderReviews([]); setDisputeEvidence([]); return; }
       const disputeResult = await supabase.from('test_order_disputes').select('order_id,reason,details,status,created_at,resolution_note').in('order_id', ids);
       if (disputeResult.error) throw disputeResult.error;
       const normalizedDisputes = (disputeResult.data || []).map(normalizeDispute).filter(Boolean);
@@ -223,6 +224,9 @@ export default function App() {
       const reviewResult = await supabase.from('test_order_reviews').select('order_id,rating,body,created_at').in('order_id', ids);
       if (reviewResult.error) throw reviewResult.error;
       setOrderReviews((reviewResult.data || []).map(normalizeOrderReview).filter(Boolean));
+      const evidenceResult = await supabase.from('test_dispute_evidence').select('id,order_id,object_path,mime_type,size_bytes,created_at').in('order_id', ids).order('created_at', { ascending: true });
+      if (evidenceResult.error) throw evidenceResult.error;
+      setDisputeEvidence(evidenceResult.data || []);
       if (normalizedDisputes.length) {
         const noteResult = await supabase.from('test_dispute_notes').select('id,order_id,author_id,body,created_at').in('order_id', normalizedDisputes.map(d => d.orderId)).order('created_at', {ascending:true}).limit(200);
         if (noteResult.error) throw noteResult.error;
@@ -705,6 +709,7 @@ export default function App() {
                   <Text style={styles.inventoryPrice}>Dispute: {dispute.status.toUpperCase()} · {dispute.reason.replace(/_/g,' ')}</Text>
                   <Text style={styles.muted}>{dispute.details}</Text>
                   {notes.map(note => <View key={note.id} style={styles.messageBubble}><Text style={styles.messageTime}>{disputeNoteAuthorLabel(note, order)} · {new Date(note.created_at).toLocaleString()}</Text><Text style={styles.messageBody}>{note.body}</Text></View>)}
+                  {disputeEvidence.filter(file => file.order_id === order.id).map(file => <View key={file.id} style={styles.messageBubble}><Text style={styles.messageBody}>Private evidence · {file.mime_type} · {(file.size_bytes / 1024).toFixed(0)} KB</Text><Text style={styles.messageTime}>{new Date(file.created_at).toLocaleString()}</Text></View>)}
                   {['open','reviewing'].includes(dispute.status) && <Action title={evidenceBusy ? 'Uploading evidence…' : 'Attach dispute photos'} secondary disabled={evidenceBusy} onPress={() => addDisputeEvidence(order)} />}
                   {['open','reviewing'].includes(dispute.status) && <>
                     <Field label="ADD DISPUTE RESPONSE" value={disputeNoteDraft} onChangeText={setDisputeNoteDraft} placeholder="Share information with the other participant…" multiline maxLength={2000} />
