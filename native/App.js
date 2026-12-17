@@ -61,6 +61,9 @@ export default function App() {
   const [buildQuery, setBuildQuery] = useState('');
   const [buildsLoading, setBuildsLoading] = useState(false);
   const [buildsError, setBuildsError] = useState('');
+  const [buildLikeCounts, setBuildLikeCounts] = useState({});
+  const [likedBuildIds, setLikedBuildIds] = useState([]);
+  const [buildLikeBusy, setBuildLikeBusy] = useState([]);
   const [catalog, setCatalog] = useState([]);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -472,7 +475,16 @@ export default function App() {
       .select('id,owner,title,vehicle,description,photo_paths,created_at')
       .order('created_at', { ascending: false }).limit(60);
     if (error) setBuildsError(error.message);
-    else setBuilds(data || []);
+    else {
+      setBuilds(data || []);
+      const likes = await supabase.from('community_build_likes').select('build_id,user_id');
+      if (!likes.error) {
+        const grouped = {};
+        (likes.data || []).forEach(row => { grouped[row.build_id] = (grouped[row.build_id] || 0) + 1; });
+        setBuildLikeCounts(grouped);
+        setLikedBuildIds((likes.data || []).filter(row => row.user_id === session?.user?.id).map(row => row.build_id));
+      }
+    }
     setBuildsLoading(false);
   }
 
@@ -491,6 +503,23 @@ export default function App() {
     })();
     return () => { alive = false; };
   }, []);
+
+  async function toggleBuildLike(build) {
+    if (!session?.user?.id) return Alert.alert('Sign in required', 'Sign in to like community builds.');
+    if (build.owner === session.user.id) return Alert.alert('Your build', 'You cannot like your own build.');
+    if (buildLikeBusy.includes(build.id)) return;
+    const isLiked = likedBuildIds.includes(build.id);
+    setBuildLikeBusy(current => [...current, build.id]);
+    try {
+      const result = isLiked
+        ? await supabase.from('community_build_likes').delete().eq('build_id', build.id).eq('user_id', session.user.id)
+        : await supabase.from('community_build_likes').insert({ build_id: build.id, user_id: session.user.id });
+      if (result.error) throw result.error;
+      setLikedBuildIds(current => isLiked ? current.filter(id => id !== build.id) : [...current, build.id]);
+      setBuildLikeCounts(current => ({ ...current, [build.id]: Math.max(0, (current[build.id] || 0) + (isLiked ? -1 : 1)) }));
+    } catch (error) { Alert.alert('Like not updated', error.message); }
+    finally { setBuildLikeBusy(current => current.filter(id => id !== build.id)); }
+  }
 
   function contactSeller(item) {
     if (!session?.user?.id) return Alert.alert('Sign in required', 'Sign in to contact the seller.');
@@ -801,6 +830,7 @@ export default function App() {
                 <Text style={styles.inventoryTitle}>{build.title}</Text>
                 {!!build.description && <Text style={styles.muted}>{build.description}</Text>}
                 <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
+                <Action title={buildLikeBusy.includes(build.id) ? 'Updating…' : (likedBuildIds.includes(build.id) ? 'Unlike' : 'Like') + ' · ' + (buildLikeCounts[build.id] || 0)} secondary onPress={() => toggleBuildLike(build)} disabled={buildLikeBusy.includes(build.id) || build.owner === session?.user?.id} />
               </View>;
             })}
           </View>)}
