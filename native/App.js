@@ -306,7 +306,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!session?.user?.id) { setMessages([]); setActiveConversation(null); return; }
+    if (!session?.user?.id) { setMessages([]); setMessageReads([]); setActiveConversation(null); return; }
     let alive = true;
     (async () => {
       setMessagesLoading(true); setMessagesError('');
