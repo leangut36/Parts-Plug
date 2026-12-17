@@ -18,6 +18,7 @@ import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LE
 import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds, groupBuildsByVehicle } from './lib/builds';
+import { normalizeBuildEngagement } from './lib/build-engagement';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { summarizeVehicleFitment } from './lib/fitment-explainer';
@@ -498,8 +499,16 @@ export default function App() {
         .order('created_at', { ascending: false }).limit(60);
       if (!alive) return;
       if (error) setBuildsError(error.message);
-      else setBuilds(data || []);
-      setBuildsLoading(false);
+      else {
+        setBuilds(data || []);
+        const likes = await supabase.from('community_build_likes').select('build_id,user_id');
+        if (alive && !likes.error) {
+          const engagement = normalizeBuildEngagement(likes.data, session?.user?.id);
+          setBuildLikeCounts(engagement.counts);
+          setLikedBuildIds(engagement.likedIds);
+        }
+      }
+      if (alive) setBuildsLoading(false);
     })();
     return () => { alive = false; };
   }, []);
