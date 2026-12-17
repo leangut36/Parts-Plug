@@ -33,10 +33,10 @@ test('reports a fully listed match when all supplied vehicle variants are declar
   assert.equal(result.reason, 'listed_match');
 });
 test('accepts any seller-declared trim alternative separated by slash or or', () => {
-  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: xDrive30i / M40i' }, vehicle).confidence, 'listed');
-  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: xDrive30i or M40i' }, vehicle).confidence, 'listed');
+  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: xDrive30i / M40i; engine: B58' }, vehicle).confidence, 'listed');
+  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: xDrive30i or M40i; engine: B58' }, vehicle).confidence, 'listed');
 });
 test('accepts alternative engine codes but rejects a code outside the declared alternatives', () => {
-  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; engine: B48 / B58' }, vehicle).confidence, 'listed');
-  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; engine: B48 / N20' }, vehicle).reason, 'engine_mismatch');
+  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i; engine: B48 / B58' }, vehicle).confidence, 'listed');
+  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i; engine: B48 / N20' }, vehicle).reason, 'engine_mismatch');
 });
