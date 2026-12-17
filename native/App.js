@@ -601,6 +601,8 @@ export default function App() {
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${sellerOnboarding.percent}%` }]} /></View>
             {sellerOnboarding.items.map(item => <Text key={item.key} style={item.complete ? styles.success : styles.muted}>{item.complete ? "✓" : "○"} {item.label}</Text>)}
             <Text style={styles.muted}>{sellerOnboarding.ready ? "Your storefront is ready for buyers." : `${sellerOnboarding.total - sellerOnboarding.completed} steps remaining to complete your storefront.`}</Text>
+            {!!sellerOnboarding.nextStep && <Text style={styles.success}>NEXT ACTION: {sellerOnboarding.nextStep.label}</Text>}
+            <Text style={styles.muted}>Active listings: {sellerOnboarding.activeListings}</Text>
           </View>
           <Field label="SHOP NAME" value={profile.display_name} onChangeText={v => update('display_name', v)} placeholder="e.g. Northern VA Performance" />
           <Field label="ABOUT YOUR SHOP" value={profile.bio} onChangeText={v => update('bio', v)} placeholder="What should buyers know?" multiline />
