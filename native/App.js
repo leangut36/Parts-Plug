@@ -478,12 +478,16 @@ export default function App() {
     if (error) setBuildsError(error.message);
     else {
       setBuilds(data || []);
-      const likes = await supabase.from('community_build_likes').select('build_id,user_id');
-      if (!likes.error) {
-        const grouped = {};
-        (likes.data || []).forEach(row => { grouped[row.build_id] = (grouped[row.build_id] || 0) + 1; });
-        setBuildLikeCounts(grouped);
-        setLikedBuildIds((likes.data || []).filter(row => row.user_id === session?.user?.id).map(row => row.build_id));
+      const [counts, ownLikes] = await Promise.all([
+        supabase.rpc('community_build_like_counts', { p_build_ids: (data || []).map(build => build.id) }),
+        session?.user?.id
+          ? supabase.from('community_build_likes').select('build_id').eq('user_id', session.user.id)
+          : Promise.resolve({ data: [], error: null })
+      ]);
+      if (!counts.error && !ownLikes.error) {
+        const engagement = normalizeBuildEngagement(counts.data, ownLikes.data);
+        setBuildLikeCounts(engagement.counts);
+        setLikedBuildIds(engagement.likedIds);
       }
     }
     setBuildsLoading(false);
@@ -501,9 +505,14 @@ export default function App() {
       if (error) setBuildsError(error.message);
       else {
         setBuilds(data || []);
-        const likes = await supabase.from('community_build_likes').select('build_id,user_id');
-        if (alive && !likes.error) {
-          const engagement = normalizeBuildEngagement(likes.data, session?.user?.id);
+        const [counts, ownLikes] = await Promise.all([
+          supabase.rpc('community_build_like_counts', { p_build_ids: (data || []).map(build => build.id) }),
+          session?.user?.id
+            ? supabase.from('community_build_likes').select('build_id').eq('user_id', session.user.id)
+            : Promise.resolve({ data: [], error: null })
+        ]);
+        if (alive && !counts.error && !ownLikes.error) {
+          const engagement = normalizeBuildEngagement(counts.data, ownLikes.data);
           setBuildLikeCounts(engagement.counts);
           setLikedBuildIds(engagement.likedIds);
         }
