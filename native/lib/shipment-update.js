@@ -17,7 +17,7 @@ function validateShipmentUpdate(order, carrier, trackingNumber, viewerId) {
   if (!CARRIERS.includes(normalizedCarrier)) {
     return { ok: false, error: 'Choose UPS, USPS, FedEx or DHL.' };
   }
-  const normalizedTracking = String(trackingNumber || '').replace(/[\\s-]/g, '').toUpperCase();
+  const normalizedTracking = String(trackingNumber || '').replace(/[\s-]/g, '').toUpperCase();
   if (!TRACKING_PATTERN.test(normalizedTracking)) {
     return { ok: false, error: 'Tracking numbers must contain 8–40 letters or numbers.' };
   }
