@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
 import { searchSellers, toggleFollowed } from './lib/sellers';
 import { summarizeStorefrontInventory } from './lib/storefront-inventory';
+import { indexSellerReviewSummaries } from './lib/seller-review-summary';
 
 export default function SellerDirectory({ supabase, session }) {
   const [rows, setRows] = useState([]);
@@ -13,6 +14,7 @@ export default function SellerDirectory({ supabase, session }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [storeLoading, setStoreLoading] = useState(false);
+  const [reviewSummaries, setReviewSummaries] = useState({});
 
   const refresh = useCallback(async () => {
     setLoading(true); setError('');
@@ -22,6 +24,9 @@ export default function SellerDirectory({ supabase, session }) {
         .order('display_name', { ascending: true }).limit(100);
       if (profileError) throw profileError;
       setRows(data || []);
+      const { data: reviewData, error: reviewError } = await supabase.rpc('public_test_order_review_summaries');
+      if (reviewError) throw reviewError;
+      setReviewSummaries(indexSellerReviewSummaries(reviewData));
       if (session?.user?.id) {
         const { data: follows, error: followError } = await supabase.from('seller_follows')
           .select('seller').eq('follower', session.user.id).limit(500);
@@ -70,6 +75,7 @@ export default function SellerDirectory({ supabase, session }) {
     {visible.map(seller => <View key={seller.userId} style={styles.card}>
       <Text style={styles.title}>{seller.displayName}</Text>
       {!!seller.specialty && <Text style={styles.accent}>{seller.specialty}</Text>}
+      {!!reviewSummaries[seller.userId] && <Text style={styles.meta}>Demo-order feedback · {reviewSummaries[seller.userId].averageRating.toFixed(2)} / 5 · {reviewSummaries[seller.userId].reviewCount} review(s)</Text>}
       {!!seller.bio && <Text style={styles.muted}>{seller.bio}</Text>}
       <Text style={styles.meta}>{seller.fulfillmentMethod === 'both' ? 'Shipping & pickup' : seller.fulfillmentMethod === 'pickup' ? 'Local pickup' : 'Ships orders'} · {seller.handlingDays} handling day(s)</Text>
       <Pressable onPress={() => openStore(seller)} style={styles.button}><Text style={styles.buttonText}>View storefront</Text></Pressable>
@@ -78,6 +84,7 @@ export default function SellerDirectory({ supabase, session }) {
     {!loading && !error && visible.length === 0 && <Text style={styles.muted}>No seller profiles match that search.</Text>}
     {activeSeller && <View style={styles.card}>
       <Text style={styles.title}>{activeSeller.displayName} · STOREFRONT</Text>
+      {!!reviewSummaries[activeSeller.userId] && <Text style={styles.meta}>Demo-order feedback: {reviewSummaries[activeSeller.userId].averageRating.toFixed(2)} / 5 ({reviewSummaries[activeSeller.userId].reviewCount})</Text>}
       <Pressable onPress={() => { setActiveSeller(null); setListings([]); }} style={styles.secondary}><Text style={styles.buttonText}>Close storefront</Text></Pressable>
       {storeLoading && <ActivityIndicator color="#d7ff55" />}
       {!storeLoading && <Text style={styles.meta}>{storefrontSummary.activeCount} available part(s) · {storefrontSummary.categories.length ? storefrontSummary.categories.join(' · ') : 'No categories yet'}{storefrontSummary.lowestPrice !== null ? ' · $' + storefrontSummary.lowestPrice.toFixed(2) + '–$' + storefrontSummary.highestPrice.toFixed(2) : ''}</Text>}
