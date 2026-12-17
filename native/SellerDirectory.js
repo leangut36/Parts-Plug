@@ -5,6 +5,7 @@ import { summarizeStorefrontInventory } from './lib/storefront-inventory';
 import { indexSellerReviewSummaries } from './lib/seller-review-summary';
 import { sellerTrustLabel } from './lib/seller-trust-label';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
+import { STOREFRONT_PAGE_SIZE, storefrontPageRange, mergeStorefrontPages } from './lib/storefront-pagination';
 
 export default function SellerDirectory({ supabase, session }) {
   const [rows, setRows] = useState([]);
@@ -19,6 +20,9 @@ export default function SellerDirectory({ supabase, session }) {
   const [reviewSummaries, setReviewSummaries] = useState({});
   const [storeCategory, setStoreCategory] = useState('all');
   const [storeSort, setStoreSort] = useState('newest');
+  const [storePage, setStorePage] = useState(0);
+  const [storeHasMore, setStoreHasMore] = useState(false);
+  const [storeLoadingMore, setStoreLoadingMore] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true); setError('');
@@ -55,14 +59,29 @@ export default function SellerDirectory({ supabase, session }) {
   }
 
   async function openStore(seller) {
-    setActiveSeller(seller); setListings([]); setStoreCategory('all'); setStoreSort('newest'); setStoreLoading(true);
+    setActiveSeller(seller); setListings([]); setStoreCategory('all'); setStoreSort('newest'); setStorePage(0); setStoreHasMore(false); setStoreLoading(true);
+    const range = storefrontPageRange(0);
     const { data, error: queryError } = await supabase.from('listings')
       .select('id,user_id,title,price,brand,category,fitment,condition,photo_path,created_at')
       .eq('user_id', seller.userId).eq('sold', false)
-      .order('created_at', { ascending: false }).limit(50);
+      .order('created_at', { ascending: false }).range(range.from, range.to);
     if (queryError) Alert.alert('Storefront unavailable', queryError.message);
-    else setListings(data || []);
+    else { setListings(data || []); setStoreHasMore((data || []).length === STOREFRONT_PAGE_SIZE); }
     setStoreLoading(false);
+  }
+
+  async function loadMoreStoreListings() {
+    if (!activeSeller || storeLoadingMore || !storeHasMore) return;
+    const nextPage = storePage + 1;
+    const range = storefrontPageRange(nextPage);
+    setStoreLoadingMore(true);
+    const { data, error: queryError } = await supabase.from('listings')
+      .select('id,user_id,title,price,brand,category,fitment,condition,photo_path,created_at')
+      .eq('user_id', activeSeller.userId).eq('sold', false)
+      .order('created_at', { ascending: false }).range(range.from, range.to);
+    if (queryError) Alert.alert('More parts unavailable', queryError.message);
+    else { setListings(current => mergeStorefrontPages(current, data || [])); setStorePage(nextPage); setStoreHasMore((data || []).length === STOREFRONT_PAGE_SIZE); }
+    setStoreLoadingMore(false);
   }
 
   const visible = searchSellers(rows, query, fulfillment).filter(s => s.userId !== session?.user?.id);
@@ -112,6 +131,7 @@ export default function SellerDirectory({ supabase, session }) {
       </View>)}
       {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
       {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts in this category.</Text>}
+      {!storeLoading && storeHasMore && <Pressable onPress={loadMoreStoreListings} disabled={storeLoadingMore} style={styles.button}><Text style={styles.buttonText}>{storeLoadingMore ? 'Loading more parts…' : 'Load more parts'}</Text></Pressable>}
     </View>}
   </View>;
 }
