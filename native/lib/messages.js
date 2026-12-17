@@ -1,4 +1,5 @@
 const MAX_MESSAGE_LENGTH = 2000;
+const { unreadMessageCount } = require('./conversation-read-state');
 const MAX_PREVIEW_LENGTH = 96;
 
 function validateMessage(value) {
@@ -16,7 +17,7 @@ function messagePreview(value, maxLength = MAX_PREVIEW_LENGTH) {
   return body.slice(0, Math.max(1, limit - 1)).trimEnd() + '…';
 }
 
-function groupConversations(rows, userId) {
+function groupConversations(rows, userId, readMarkers = []) {
   const groups = new Map();
   for (const row of Array.isArray(rows) ? rows : []) {
     if (!row || !row.listing_id || !row.buyer || !row.id || !row.created_at) continue;
@@ -31,7 +32,12 @@ function groupConversations(rows, userId) {
       ...thread,
       title: thread.latest.listings?.title || 'PartsPlug listing',
       preview: messagePreview(thread.latest.body),
-      sentByMe: thread.latest.sender === userId
+      sentByMe: thread.latest.sender === userId,
+      unreadCount: unreadMessageCount(
+        (Array.isArray(rows) ? rows : []).filter(row => row && row.listing_id === thread.listing_id && row.buyer === thread.buyer),
+        userId,
+        (Array.isArray(readMarkers) ? readMarkers : []).find(marker => marker && marker.listing_id === thread.listing_id && marker.buyer === thread.buyer)?.last_read_at
+      )
     }));
 }
 
