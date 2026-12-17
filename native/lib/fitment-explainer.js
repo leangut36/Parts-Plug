@@ -5,7 +5,7 @@ const { normalizeFitmentText, fitmentIncludesYear } = require('./garage');
 function declaredValues(raw, field) {
   const match = String(raw || '').match(new RegExp('(?:^|[;,\\n])\\s*' + field + '\\s*:\\s*([^;,\\n]+)', 'i'));
   if (!match) return [];
-  return match[1].split(/\\s+(?:or)\\s+|\\s*\\/\\s*|\\s*\\|\\s*/i)
+  return match[1].split(/\s+(?:or)\s+|\s*\/\s*|\s*\|\s*/i)
     .map(value => normalizeFitmentText(value))
     .filter(Boolean);
 }
