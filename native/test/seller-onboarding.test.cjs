@@ -48,3 +48,26 @@ test('whitespace-only profile fields do not count', () => {
   assert.equal(result.items[0].complete, false);
   assert.equal(result.items[2].complete, false);
 });
+
+test('returns the first actionable blocker in checklist order', () => {
+  const result = getSellerOnboardingProgress(completeProfile, []);
+  assert.equal(result.nextStep.key, 'firstListing');
+  assert.equal(result.remainingItems.length, 2);
+  assert.equal(result.activeListings, 0);
+});
+
+test('advances the next action when a listing is published without a photo', () => {
+  const result = getSellerOnboardingProgress(completeProfile, [{ title: 'B58 charge pipe', sold: false }]);
+  assert.equal(result.nextStep.key, 'listingPhoto');
+  assert.equal(result.activeListings, 1);
+});
+
+test('completed onboarding has no next action and counts active listings', () => {
+  const result = getSellerOnboardingProgress(completeProfile, [
+    { title: 'B58 charge pipe', sold: false, photo_path: 'listings/part-1.jpg' },
+    { title: 'M Sport wheels', sold: true, photo_path: 'listings/part-2.jpg' }
+  ]);
+  assert.equal(result.nextStep, null);
+  assert.equal(result.remainingItems.length, 0);
+  assert.equal(result.activeListings, 1);
+});
