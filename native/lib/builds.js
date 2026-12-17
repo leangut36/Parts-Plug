@@ -3,16 +3,22 @@ const MAX_BUILD_VEHICLE = 120;
 const MAX_BUILD_DESCRIPTION = 1500;
 const MAX_BUILD_PHOTOS = 5;
 
-// Public build photos must be relative object keys, never URLs or paths that
-// can escape the community-build-photos bucket namespace.
+// Public build photos must be relative object keys in the owning user's
+// Storage folder. This prevents one build from referencing another seller's
+// gallery objects, even when both paths are otherwise syntactically safe.
 function isSafeBuildPhotoPath(value) {
   if (typeof value !== 'string') return false;
   const path = value.trim();
   if (!path || path.length > 500 || path.startsWith('/') || path.includes('\\') ||
-      /^(?:[a-z]+:|\/\/)/i.test(path) || /[?#%\s]/.test(path)) return false;
+      /^(?:[a-z]+:|\\/\\/)/i.test(path) || /[?#%\\s]/.test(path)) return false;
   const segments = path.split('/');
   return segments.every(segment => segment && segment !== '.' && segment !== '..' &&
     /^[A-Za-z0-9._-]+$/.test(segment));
+}
+
+function isOwnedBuildPhotoPath(value, owner) {
+  if (!isSafeBuildPhotoPath(value) || typeof owner !== 'string' || !owner.trim()) return false;
+  return value.trim().startsWith(owner.trim() + '/');
 }
 
 function normalizeBuild(row) {
@@ -22,7 +28,7 @@ function normalizeBuild(row) {
   const vehicle = String(row.vehicle || '').trim();
   if (!title || title.length > MAX_BUILD_TITLE || !vehicle || vehicle.length > MAX_BUILD_VEHICLE) return null;
   const photos = Array.isArray(row.photo_paths)
-    ? row.photo_paths.filter(isSafeBuildPhotoPath).map(path => path.trim()).slice(0, MAX_BUILD_PHOTOS)
+    ? row.photo_paths.filter(path => isOwnedBuildPhotoPath(path, row.owner)).map(path => path.trim()).slice(0, MAX_BUILD_PHOTOS)
     : [];
   return {
     id: row.id,
@@ -38,11 +44,11 @@ function normalizeBuild(row) {
 function normalizeBuildSearchText(value) {
   return String(value || '')
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\\u0300-\\u036f]/g, '')
     .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
     .trim()
-    .replace(/\s+/g, ' ');
+    .replace(/\\s+/g, ' ');
 }
 
 // Prefer a close title/vehicle match over a description-only mention. Recency
@@ -89,4 +95,4 @@ function validateBuildDraft(draft) {
   return { ok:true, value:{ title, vehicle, description } };
 }
 
-module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, buildSearchRank, filterBuilds, validateBuildDraft };
+module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, isOwnedBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, buildSearchRank, filterBuilds, validateBuildDraft };
