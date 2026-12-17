@@ -54,6 +54,7 @@ export default function App() {
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [inventoryError, setInventoryError] = useState('');
   const [messages, setMessages] = useState([]);
+  const [messageReads, setMessageReads] = useState([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [messagesError, setMessagesError] = useState('');
   const [activeConversation, setActiveConversation] = useState(null);
@@ -313,11 +314,23 @@ export default function App() {
         .select('id,listing_id,buyer,sender,body,created_at,listings(title)')
         .order('created_at', { ascending: false }).limit(200);
       if (!alive) return;
-      if (error) setMessagesError(error.message); else setMessages(data || []);
+      if (error) setMessagesError(error.message); else {
+        setMessages(data || []);
+        const reads = await supabase.from('listing_conversation_reads').select('listing_id,buyer,last_read_at').eq('user_id', session.user.id);
+        if (!reads.error) setMessageReads(reads.data || []);
+      }
       setMessagesLoading(false);
     })();
     return () => { alive = false; };
   }, [session?.user?.id]);
+
+  async function markConversationRead(conversation) {
+    if (!session?.user?.id || !conversation) return;
+    const marker = { user_id: session.user.id, listing_id: conversation.listing_id, buyer: conversation.buyer, last_read_at: new Date().toISOString() };
+    const { error } = await supabase.from('listing_conversation_reads').upsert(marker, { onConflict: 'user_id,listing_id,buyer' });
+    if (error) { setMessagesError(error.message); return; }
+    setMessageReads(current => [...current.filter(row => !(row.listing_id === marker.listing_id && row.buyer === marker.buyer)), marker]);
+  }
 
   async function refreshMessages() {
     if (!session?.user?.id) return;
@@ -326,7 +339,11 @@ export default function App() {
       .select('id,listing_id,buyer,sender,body,created_at,listings(title)')
       .order('created_at', { ascending: false }).limit(200);
     if (error) setMessagesError(error.message);
-    else setMessages(data || []);
+    else {
+      setMessages(data || []);
+      const reads = await supabase.from('listing_conversation_reads').select('listing_id,buyer,last_read_at').eq('user_id', session.user.id);
+      if (!reads.error) setMessageReads(reads.data || []);
+    }
     setMessagesLoading(false);
   }
 
@@ -865,10 +882,10 @@ export default function App() {
           <Text style={styles.muted}>Conversations are grouped by listing and buyer. Access is controlled by your Supabase participant policies.</Text>
           <Action title={messagesLoading ? 'Refreshing messages…' : 'Refresh messages'} secondary onPress={refreshMessages} disabled={messagesLoading} />
           {!!messagesError && <Text style={styles.error}>{messagesError}</Text>}
-          {groupConversations(messages, session.user.id).map(conversation => <Pressable key={conversation.key} accessibilityRole="button" onPress={() => { setActiveConversation(conversation); setMessageDraft(''); }} style={[styles.inventoryCard, activeConversation?.key === conversation.key && styles.selectedConversation]}>
+          {groupConversations(messages, session.user.id, messageReads).map(conversation => <Pressable key={conversation.key} accessibilityRole="button" onPress={() => { setActiveConversation(conversation); setMessageDraft(''); markConversationRead(conversation); }} style={[styles.inventoryCard, activeConversation?.key === conversation.key && styles.selectedConversation]}>
             <Text style={styles.inventoryTitle}>{conversation.title}</Text>
             <Text style={styles.muted}>{conversation.sentByMe ? 'You: ' : 'Buyer: '}{conversation.preview}</Text>
-            <Text style={styles.footer}>{conversation.count} loaded message(s) · {new Date(conversation.latest.created_at).toLocaleString()}</Text>
+            <Text style={styles.footer}>{conversation.unreadCount ? `${conversation.unreadCount} unread · ` : ''}{conversation.count} loaded message(s) · {new Date(conversation.latest.created_at).toLocaleString()}</Text>
           </Pressable>)}
           {activeConversation && <>
             <Text style={styles.label}>CONVERSATION · {activeConversation.title}</Text>
