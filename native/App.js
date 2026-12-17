@@ -20,7 +20,7 @@ import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds } from './lib/builds';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
-import { vehicleFitmentExplanation } from './lib/fitment-explainer';
+import { summarizeVehicleFitment } from './lib/fitment-explainer';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { orderProgress } from './lib/order-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
@@ -773,6 +773,10 @@ export default function App() {
           {!!selectedVehicleId && <Action title="Show all parts" secondary onPress={()=>setSelectedVehicleId('')} />}
           <Text style={styles.sectionHeading}>PARTS MARKETPLACE</Text>
           <Text style={styles.muted}>Browse active listings, search by vehicle fitment and save parts to your favorites.</Text>
+          {selectedVehicleId && (() => {
+            const summary = summarizeVehicleFitment(searchListings(catalog, catalogQuery), garage.find(v => v.id === selectedVehicleId));
+            return <Text style={styles.muted}>{summary.confirmed} confirmed fitment · {summary.partial} partial (trim/engine unconfirmed) · {summary.incompatible} not matched</Text>;
+          })()}
           <Field label="SEARCH PARTS" value={catalogQuery} onChangeText={setCatalogQuery} placeholder="Part, brand, category or vehicle…" />
           <Action title={catalogLoading ? 'Loading marketplace…' : 'Refresh marketplace'} secondary onPress={refreshCatalog} disabled={catalogLoading} />
           {!!catalogError && <Text style={styles.error}>{catalogError}</Text>}
