@@ -9,7 +9,7 @@ function validateMessage(value) {
 }
 
 function messagePreview(value, maxLength = MAX_PREVIEW_LENGTH) {
-  const body = String(value ?? '').replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, '').replace(/\\s+/g, ' ').trim();
+  const body = String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
   const limit = Number.isInteger(maxLength) ? Math.max(1, Math.min(maxLength, MAX_MESSAGE_LENGTH)) : MAX_PREVIEW_LENGTH;
   if (!body) return 'No message preview available';
   if (body.length <= limit) return body;
