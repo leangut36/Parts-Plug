@@ -1,0 +1,1 @@
+alter table public.listing_conversation_reads drop constraint if exists listing_conversation_reads_buyer_not_seller;
