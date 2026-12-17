@@ -2,13 +2,20 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { normalizeBuildEngagement, buildLikeRequest } = require('../lib/build-engagement');
 
-test('aggregates public like counts and current-user liked build ids', () => {
+test('uses aggregate counts without requiring public liker identities', () => {
   const result = normalizeBuildEngagement([
-    { build_id:'b1', user_id:'u1' }, { build_id:'b1', user_id:'u2' },
-    { build_id:'b2', user_id:'u1' }, { build_id:null, user_id:'u1' }
-  ], 'u1');
-  assert.deepEqual(result.counts, { b1:2, b2:1 });
-  assert.deepEqual(result.likedIds, ['b1','b2']);
+    { build_id:'b1', like_count:'2' }, { build_id:'b2', like_count:0 }
+  ], [{ build_id:'b1' }]);
+  assert.deepEqual(result.counts, { b1:2, b2:0 });
+  assert.deepEqual(result.likedIds, ['b1']);
+});
+test('ignores malformed counts and duplicate private liked ids', () => {
+  const result = normalizeBuildEngagement([
+    { build_id:'bad', like_count:'NaN' }, { build_id:'negative', like_count:-1 },
+    null, { build_id:'valid', like_count:'4' }
+  ], [{ build_id:'valid' }, { build_id:'valid' }, null, { build_id:3 }]);
+  assert.deepEqual(result.counts, { valid:4 });
+  assert.deepEqual(result.likedIds, ['valid']);
 });
 test('creates owner-scoped toggle requests and rejects incomplete identity', () => {
   assert.deepEqual(buildLikeRequest(' b1 ', ' u1 ', false), {
