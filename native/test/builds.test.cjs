@@ -95,3 +95,22 @@ test('photo ownership check rejects another owner's folder and accepts own neste
   assert.equal(isOwnedBuildPhotoPath('seller-2/photo.jpg', 'seller-1'), false);
   assert.equal(isOwnedBuildPhotoPath('seller-1/../photo.jpg', 'seller-1'), false);
 });
+
+test('groups public builds by vehicle and ranks active vehicle communities first', () => {
+  const { groupBuildsByVehicle } = require('../lib/builds');
+  const rows = [
+    {id:'a',owner:'u',title:'Track one',vehicle:'2018 BMW X3 M40i',created_at:'2026-12-15'},
+    {id:'b',owner:'v',title:'Street setup',vehicle:'2018 BMW X3 M40i',created_at:'2026-12-16'},
+    {id:'c',owner:'w',title:'Civic build',vehicle:'Honda Civic Si',created_at:'2026-12-17'}
+  ];
+  const groups = groupBuildsByVehicle(rows, '');
+  assert.equal(groups[0].vehicle, '2018 BMW X3 M40i');
+  assert.equal(groups[0].builds.length, 2);
+  assert.deepEqual(groups[0].builds.map(build => build.id), ['b', 'a']);
+  assert.deepEqual(groupBuildsByVehicle(rows, 'civic').map(group => group.builds.map(build => build.id)), [['c']]);
+});
+test('gallery grouping safely handles empty and invalid rows', () => {
+  const { groupBuildsByVehicle } = require('../lib/builds');
+  assert.deepEqual(groupBuildsByVehicle(null, ''), []);
+  assert.deepEqual(groupBuildsByVehicle([{id:'x',owner:'u',title:'',vehicle:'BMW'}], ''), []);
+});
