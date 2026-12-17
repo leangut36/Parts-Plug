@@ -28,6 +28,7 @@ import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } fr
 import { validateShipment } from './lib/shipping';
 import { orderEventRequest } from './lib/order-notification';
 import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
+import { uploadDisputeEvidence } from './lib/dispute-evidence-upload';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -92,6 +93,25 @@ export default function App() {
   const [shipmentTracking, setShipmentTracking] = useState('');
   const [shipmentBusy, setShipmentBusy] = useState(false);
   const [deliveryBusy, setDeliveryBusy] = useState(false);
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
+
+  async function addDisputeEvidence(order) {
+    if (evidenceBusy) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: 5, quality: 0.85
+    });
+    if (result.canceled || !result.assets?.length) return;
+    setEvidenceBusy(true);
+    try {
+      const uploaded = await uploadDisputeEvidence(supabase, result.assets.map(asset => ({
+        uri: asset.uri, mimeType: asset.mimeType, fileSize: asset.fileSize
+      })), order.id, session.user.id);
+      if (!uploaded.ok) throw new Error(uploaded.error);
+      await refreshOrders();
+      Alert.alert('Evidence attached', uploaded.value.length + ' private evidence file(s) added to this test dispute.');
+    } catch (error) { Alert.alert('Evidence not uploaded', error.message); }
+    finally { setEvidenceBusy(false); }
+  }
 
   async function openDispute(order) {
     const checked = validateDispute({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, disputeReason, disputeDetails, session.user.id, disputes);
@@ -685,6 +705,7 @@ export default function App() {
                   <Text style={styles.inventoryPrice}>Dispute: {dispute.status.toUpperCase()} · {dispute.reason.replace(/_/g,' ')}</Text>
                   <Text style={styles.muted}>{dispute.details}</Text>
                   {notes.map(note => <View key={note.id} style={styles.messageBubble}><Text style={styles.messageTime}>{disputeNoteAuthorLabel(note, order)} · {new Date(note.created_at).toLocaleString()}</Text><Text style={styles.messageBody}>{note.body}</Text></View>)}
+                  {['open','reviewing'].includes(dispute.status) && <Action title={evidenceBusy ? 'Uploading evidence…' : 'Attach dispute photos'} secondary disabled={evidenceBusy} onPress={() => addDisputeEvidence(order)} />}
                   {['open','reviewing'].includes(dispute.status) && <>
                     <Field label="ADD DISPUTE RESPONSE" value={disputeNoteDraft} onChangeText={setDisputeNoteDraft} placeholder="Share information with the other participant…" multiline maxLength={2000} />
                     <Action title={disputeBusy ? 'Sending…' : 'Send response'} secondary disabled={disputeBusy} onPress={() => addDisputeNote(order.id)} />
