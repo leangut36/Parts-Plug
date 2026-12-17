@@ -29,6 +29,7 @@ import { validateShipment } from './lib/shipping';
 import { orderEventRequest } from './lib/order-notification';
 import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
 import { uploadDisputeEvidence } from './lib/dispute-evidence-upload';
+import { summarizeSellerDispatchQueue } from './lib/seller-dispatch-queue';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -665,6 +666,17 @@ export default function App() {
               {!!selectedVehicleId && <Text style={styles.muted}>{vehicleFitmentExplanation(item, garage.find(v=>v.id===selectedVehicleId)).label}</Text>}
             <Action title={item.sold ? 'Mark available' : 'Mark sold'} secondary onPress={() => toggleSold(item)} />
           </View>)}
+          {(() => {
+            const queue = summarizeSellerDispatchQueue(orders.map(order => ({
+              id: order.id, seller_id: order.sellerId, status: order.status,
+              test_mode: order.testMode, created_at: order.createdAt
+            })), session?.user?.id);
+            return queue.count > 0 ? <View style={styles.inventoryCard}>
+              <Text style={styles.inventoryTitle}>SELLER DISPATCH QUEUE · {queue.count}</Text>
+              <Text style={styles.muted}>Paid test order(s) awaiting your tracking details.</Text>
+              <Text style={styles.footer}>Oldest waiting: {queue.oldestAgeHours} hour(s) · Order {queue.oldestOrderId}</Text>
+            </View> : null;
+          })()}
           <Text style={styles.sectionHeading}>ORDERS & TRACKING</Text>
           <Text style={styles.muted}>Your purchases and sales, with the shipment activity recorded by PartsPlug. Carrier links open the carrier website; PartsPlug does not verify carrier scans.</Text>
           <Action title={ordersLoading ? 'Refreshing orders…' : 'Refresh orders'} secondary onPress={refreshOrders} disabled={ordersLoading} />
