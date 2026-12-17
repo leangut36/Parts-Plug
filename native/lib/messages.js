@@ -1,10 +1,19 @@
 const MAX_MESSAGE_LENGTH = 2000;
+const MAX_PREVIEW_LENGTH = 96;
 
 function validateMessage(value) {
   const body = String(value ?? '').trim();
   if (!body) return { ok: false, error: 'Write a message before sending.' };
   if (body.length > MAX_MESSAGE_LENGTH) return { ok: false, error: 'Messages must be 2,000 characters or fewer.' };
   return { ok: true, body };
+}
+
+function messagePreview(value, maxLength = MAX_PREVIEW_LENGTH) {
+  const body = String(value ?? '').replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, '').replace(/\\s+/g, ' ').trim();
+  const limit = Number.isInteger(maxLength) ? Math.max(1, Math.min(maxLength, MAX_MESSAGE_LENGTH)) : MAX_PREVIEW_LENGTH;
+  if (!body) return 'No message preview available';
+  if (body.length <= limit) return body;
+  return body.slice(0, Math.max(1, limit - 1)).trimEnd() + '…';
 }
 
 function groupConversations(rows, userId) {
@@ -21,7 +30,7 @@ function groupConversations(rows, userId) {
     .map(thread => ({
       ...thread,
       title: thread.latest.listings?.title || 'PartsPlug listing',
-      preview: thread.latest.body,
+      preview: messagePreview(thread.latest.body),
       sentByMe: thread.latest.sender === userId
     }));
 }
@@ -32,4 +41,4 @@ function sortThreadMessages(rows) {
     .slice().sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }
 
-module.exports = { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH };
+module.exports = { validateMessage, messagePreview, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH, MAX_PREVIEW_LENGTH };
