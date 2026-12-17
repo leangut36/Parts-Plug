@@ -74,3 +74,24 @@ test('uses recency then id as deterministic tie-breakers for equal relevance', (
   ];
   assert.deepEqual(filterBuilds(rows,'BMW').map(x=>x.id),['a','b','older']);
 });
+
+test('public build photos must belong to the build owner folder', () => {
+  const build = normalizeBuild({
+    id:'owned', owner:'seller-1', title:'Track build', vehicle:'BMW X3',
+    photo_paths:[
+      'seller-1/front.jpg',
+      'seller-2/private.jpg',
+      'seller-1/nested/rear.webp',
+      'seller-1/../other.jpg'
+    ]
+  });
+  assert.deepEqual(build.photoPaths, ['seller-1/front.jpg', 'seller-1/nested/rear.webp']);
+});
+
+test('photo ownership check rejects another owner's folder and accepts own nested keys', () => {
+  const { isOwnedBuildPhotoPath } = require('../lib/builds');
+  assert.equal(isOwnedBuildPhotoPath('seller-1/build/photo.jpg', 'seller-1'), true);
+  assert.equal(isOwnedBuildPhotoPath('seller-10/photo.jpg', 'seller-1'), false);
+  assert.equal(isOwnedBuildPhotoPath('seller-2/photo.jpg', 'seller-1'), false);
+  assert.equal(isOwnedBuildPhotoPath('seller-1/../photo.jpg', 'seller-1'), false);
+});
