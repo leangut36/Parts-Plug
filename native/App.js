@@ -30,6 +30,7 @@ import { validateShipment } from './lib/shipping';
 import { orderEventRequest } from './lib/order-notification';
 import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
 import { uploadDisputeEvidence } from './lib/dispute-evidence-upload';
+import { createDisputeEvidenceLink } from './lib/dispute-evidence-link';
 import { summarizeSellerDispatchQueue } from './lib/seller-dispatch-queue';
 import { shipmentAttention } from './lib/shipment-attention';
 
@@ -118,6 +119,13 @@ export default function App() {
       Alert.alert('Evidence attached', uploaded.value.length + ' private evidence file(s) added to this test dispute.');
     } catch (error) { Alert.alert('Evidence not uploaded', error.message); }
     finally { setEvidenceBusy(false); }
+  }
+
+  async function openDisputeEvidence(file, order) {
+    const result = await createDisputeEvidenceLink(supabase, file, order, session?.user?.id);
+    if (!result.ok) return Alert.alert('Evidence unavailable', result.error);
+    try { await Linking.openURL(result.value.url); }
+    catch (error) { Alert.alert('Evidence unavailable', error.message || 'Could not open the private file.'); }
   }
 
   async function openDispute(order) {
@@ -774,7 +782,7 @@ export default function App() {
                   <Text style={styles.inventoryPrice}>Dispute: {dispute.status.toUpperCase()} · {dispute.reason.replace(/_/g,' ')}</Text>
                   <Text style={styles.muted}>{dispute.details}</Text>
                   {notes.map(note => <View key={note.id} style={styles.messageBubble}><Text style={styles.messageTime}>{disputeNoteAuthorLabel(note, order)} · {new Date(note.created_at).toLocaleString()}</Text><Text style={styles.messageBody}>{note.body}</Text></View>)}
-                  {disputeEvidence.filter(file => file.order_id === order.id).map(file => <View key={file.id} style={styles.messageBubble}><Text style={styles.messageBody}>Private evidence · {file.mime_type} · {(file.size_bytes / 1024).toFixed(0)} KB</Text><Text style={styles.messageTime}>{new Date(file.created_at).toLocaleString()}</Text></View>)}
+                  {disputeEvidence.filter(file => file.order_id === order.id).map(file => <View key={file.id} style={styles.messageBubble}><Text style={styles.messageBody}>Private evidence · {file.mime_type} · {(file.size_bytes / 1024).toFixed(0)} KB</Text><Text style={styles.messageTime}>{new Date(file.created_at).toLocaleString()}</Text><Action title="View private evidence" secondary onPress={() => openDisputeEvidence(file, order)} /></View>)}
                   {['open','reviewing'].includes(dispute.status) && <Action title={evidenceBusy ? 'Uploading evidence…' : 'Attach dispute photos'} secondary disabled={evidenceBusy} onPress={() => addDisputeEvidence(order)} />}
                   {['open','reviewing'].includes(dispute.status) && <>
                     <Field label="ADD DISPUTE RESPONSE" value={disputeNoteDraft} onChangeText={setDisputeNoteDraft} placeholder="Share information with the other participant…" multiline maxLength={2000} />
