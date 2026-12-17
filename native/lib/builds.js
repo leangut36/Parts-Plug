@@ -85,6 +85,25 @@ function filterBuilds(rows, query) {
   });
 }
 
+// Group the public gallery by normalized vehicle identity. Groups are ranked by
+// community activity (build count), then by the newest build, while each group
+// preserves the relevance/recency ordering from filterBuilds().
+function groupBuildsByVehicle(rows, query) {
+  const groups = new Map();
+  for (const build of filterBuilds(rows, query)) {
+    const key = normalizeBuildSearchText(build.vehicle);
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, { key, vehicle: build.vehicle, builds: [] });
+    groups.get(key).builds.push(build);
+  }
+  return Array.from(groups.values()).sort((a, b) => {
+    if (b.builds.length !== a.builds.length) return b.builds.length - a.builds.length;
+    const at = Date.parse(a.builds[0]?.createdAt || '') || 0;
+    const bt = Date.parse(b.builds[0]?.createdAt || '') || 0;
+    return bt - at || a.key.localeCompare(b.key);
+  });
+}
+
 function validateBuildDraft(draft) {
   const title = String(draft?.title || '').trim();
   const vehicle = String(draft?.vehicle || '').trim();
@@ -95,4 +114,4 @@ function validateBuildDraft(draft) {
   return { ok:true, value:{ title, vehicle, description } };
 }
 
-module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, isOwnedBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, buildSearchRank, filterBuilds, validateBuildDraft };
+module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, isOwnedBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, buildSearchRank, filterBuilds, groupBuildsByVehicle, validateBuildDraft };
