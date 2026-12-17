@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { vehicleFitmentExplanation } = require('../lib/fitment-explainer');
+const { vehicleFitmentExplanation, summarizeVehicleFitment } = require('../lib/fitment-explainer');
 const vehicle = { year: 2018, make: 'BMW', model: 'X3', trim: 'M40i', engine: 'B58' };
 
 test('explains compatible exact vehicle and declared variants', () => {
@@ -39,4 +39,31 @@ test('accepts any seller-declared trim alternative separated by slash or or', ()
 test('accepts alternative engine codes but rejects a code outside the declared alternatives', () => {
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i; engine: B48 / B58' }, vehicle).confidence, 'listed');
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i; engine: B48 / N20' }, vehicle).reason, 'engine_mismatch');
+});
+
+test('summarizes confirmed, partial and incompatible listings without losing explanations', () => {
+  const summary = summarizeVehicleFitment([
+    { id: 'confirmed', fitment: '2018 BMW X3; trim: M40i; engine: B58' },
+    { id: 'partial', fitment: '2018 BMW X3' },
+    { id: 'wrong', fitment: '2018 BMW X5' }
+  ], vehicle);
+  assert.deepEqual({
+    total: summary.total,
+    compatible: summary.compatible,
+    confirmed: summary.confirmed,
+    partial: summary.partial,
+    incompatible: summary.incompatible
+  }, { total: 3, compatible: 2, confirmed: 1, partial: 1, incompatible: 1 });
+  assert.deepEqual(summary.results.map(result => result.listing.id), ['confirmed', 'partial', 'wrong']);
+  assert.equal(summary.results[1].reason, 'variant_unconfirmed');
+  assert.equal(summary.results[2].reason, 'model_mismatch');
+});
+
+test('fitment summary safely handles missing listing arrays and incomplete vehicles', () => {
+  const empty = summarizeVehicleFitment(null, vehicle);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.compatible, 0);
+  const invalid = summarizeVehicleFitment([{ fitment: '2018 BMW X3' }], null);
+  assert.equal(invalid.incompatible, 1);
+  assert.equal(invalid.results[0].reason, 'vehicle_incomplete');
 });
