@@ -1,10 +1,13 @@
-function normalizeBuildEngagement(rows, userId) {
+function normalizeBuildEngagement(countRows, ownRows) {
   const counts = {};
   const likedIds = [];
-  for (const row of Array.isArray(rows) ? rows : []) {
+  for (const row of Array.isArray(countRows) ? countRows : []) {
     if (!row || typeof row.build_id !== 'string') continue;
-    counts[row.build_id] = (counts[row.build_id] || 0) + 1;
-    if (userId && row.user_id === userId && !likedIds.includes(row.build_id)) likedIds.push(row.build_id);
+    const count = Number(row.like_count);
+    if (Number.isSafeInteger(count) && count >= 0) counts[row.build_id] = count;
+  }
+  for (const row of Array.isArray(ownRows) ? ownRows : []) {
+    if (row && typeof row.build_id === 'string' && !likedIds.includes(row.build_id)) likedIds.push(row.build_id);
   }
   return { counts, likedIds };
 }
