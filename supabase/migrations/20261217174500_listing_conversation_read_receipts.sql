@@ -3,8 +3,7 @@ create table if not exists public.listing_conversation_reads (
   listing_id uuid not null references public.listings(id) on delete cascade,
   buyer uuid not null references auth.users(id) on delete cascade,
   last_read_at timestamptz not null default now(),
-  primary key (user_id, listing_id, buyer),
-  constraint listing_conversation_reads_buyer_not_seller check (user_id <> buyer)
+  primary key (user_id, listing_id, buyer)
 );
 
 alter table public.listing_conversation_reads enable row level security;
