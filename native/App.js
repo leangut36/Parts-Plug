@@ -30,6 +30,7 @@ import { orderEventRequest } from './lib/order-notification';
 import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
 import { uploadDisputeEvidence } from './lib/dispute-evidence-upload';
 import { summarizeSellerDispatchQueue } from './lib/seller-dispatch-queue';
+import { shipmentAttention } from './lib/shipment-attention';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -685,6 +686,7 @@ export default function App() {
           {orders.map(order => {
             const timeline = buildOrderTimeline(order, orderEvents);
             const shipmentTracking = latestShipmentTracking(order, orderEvents);
+            const trackingAttention = shipmentAttention(order, orderEvents);
             const trackingUrl = shipmentTracking?.trackingUrl || carrierTrackingUrl(order.carrier, order.trackingNumber);
             return <View key={order.id} style={styles.inventoryCard}>
               <Text style={styles.inventoryTitle}>{order.role === 'buyer' ? 'Purchase' : 'Sale'} · {order.status.toUpperCase()}</Text>
@@ -698,6 +700,10 @@ export default function App() {
                 </View>)}
                 <Text style={styles.footer}>Milestones reflect order records and buyer confirmation, not independently verified carrier scans.</Text>
               </>; })()}
+              {trackingAttention.state === 'awaiting_dispatch' && <Text style={styles.muted}>Awaiting seller dispatch · tracking has not been recorded.</Text>}
+              {trackingAttention.state === 'tracking_unavailable' && <Text style={styles.muted}>Shipment status is recorded, but no valid tracking event is available yet.</Text>}
+              {trackingAttention.state === 'tracking_recorded' && <Text style={styles.muted}>Tracking recorded {trackingAttention.ageHours} hour(s) ago. Carrier scans are not verified by PartsPlug.</Text>}
+              {trackingAttention.state === 'follow_up' && <Text style={styles.error}>Tracking was last recorded {trackingAttention.ageHours} hour(s) ago. Check the carrier directly if the package has not moved.</Text>}
               {!!shipmentTracking && <Text style={styles.muted}>{shipmentTracking.carrier || 'Carrier'} · {shipmentTracking.trackingNumber}</Text>}
               {!!trackingUrl && <Action title="Open carrier tracking" secondary onPress={() => Linking.openURL(trackingUrl).catch(error => Alert.alert('Tracking unavailable', error.message))} />}
               {order.role === 'buyer' && order.status === 'shipped' && order.testMode && <Action title={deliveryBusy ? 'Confirming delivery…' : 'Confirm package received'} secondary disabled={deliveryBusy} onPress={() => confirmDelivery(order)} />}
