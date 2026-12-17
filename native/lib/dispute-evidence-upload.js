@@ -16,9 +16,9 @@ async function uploadDisputeEvidence(supabase, assets, orderId, uploaderId, fetc
   }
 
   const files = assets.map((asset, index) => ({
-    name: 'evidence-' + (index + 1) + '.' + (EXTENSIONS[asset?.mimeType] || 'bin'),
+    name: 'evidence-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '-' + (index + 1) + '.' + (EXTENSIONS[asset?.mimeType] || 'bin'),
     mimeType: asset?.mimeType,
-    sizeBytes: Number(asset?.fileSize)
+    sizeBytes: Number.isSafeInteger(asset?.fileSize) && asset.fileSize > 0 ? asset.fileSize : 1
   }));
   const checked = validateDisputeEvidence(files, orderId, uploaderId);
   if (!checked.ok) return checked;
@@ -32,7 +32,8 @@ async function uploadDisputeEvidence(supabase, assets, orderId, uploaderId, fetc
       const response = await fetchImpl(asset.uri);
       if (!response.ok) throw new Error('Could not read evidence file ' + (index + 1) + '.');
       const bytes = await response.arrayBuffer();
-      if (bytes.byteLength !== files[index].sizeBytes) throw new Error('Evidence file size changed. Please select it again.');
+      if (bytes.byteLength < 1 || bytes.byteLength > 10 * 1024 * 1024) throw new Error('Each evidence file must be between 1 byte and 10 MB.');
+      if (Number.isSafeInteger(asset.fileSize) && asset.fileSize > 0 && bytes.byteLength !== asset.fileSize) throw new Error('Evidence file size changed. Please select it again.');
       const item = checked.value[index];
       const { error: uploadError } = await supabase.storage.from('dispute-evidence')
         .upload(item.objectPath, bytes, { contentType: item.mimeType, upsert: false });
