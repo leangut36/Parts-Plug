@@ -4,6 +4,7 @@ import { searchSellers, toggleFollowed } from './lib/sellers';
 import { summarizeStorefrontInventory } from './lib/storefront-inventory';
 import { indexSellerReviewSummaries } from './lib/seller-review-summary';
 import { sellerTrustLabel } from './lib/seller-trust-label';
+import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
 
 export default function SellerDirectory({ supabase, session }) {
   const [rows, setRows] = useState([]);
@@ -16,6 +17,8 @@ export default function SellerDirectory({ supabase, session }) {
   const [error, setError] = useState('');
   const [storeLoading, setStoreLoading] = useState(false);
   const [reviewSummaries, setReviewSummaries] = useState({});
+  const [storeCategory, setStoreCategory] = useState('all');
+  const [storeSort, setStoreSort] = useState('newest');
 
   const refresh = useCallback(async () => {
     setLoading(true); setError('');
@@ -52,9 +55,9 @@ export default function SellerDirectory({ supabase, session }) {
   }
 
   async function openStore(seller) {
-    setActiveSeller(seller); setListings([]); setStoreLoading(true);
+    setActiveSeller(seller); setListings([]); setStoreCategory('all'); setStoreSort('newest'); setStoreLoading(true);
     const { data, error: queryError } = await supabase.from('listings')
-      .select('id,user_id,title,price,brand,category,fitment,condition,photo_path')
+      .select('id,user_id,title,price,brand,category,fitment,condition,photo_path,created_at')
       .eq('user_id', seller.userId).eq('sold', false)
       .order('created_at', { ascending: false }).limit(50);
     if (queryError) Alert.alert('Storefront unavailable', queryError.message);
@@ -64,6 +67,8 @@ export default function SellerDirectory({ supabase, session }) {
 
   const visible = searchSellers(rows, query, fulfillment).filter(s => s.userId !== session?.user?.id);
   const storefrontSummary = summarizeStorefrontInventory(listings);
+  const availableStoreCategories = storefrontCategories(listings);
+  const visibleStoreListings = discoverStorefrontListings(listings, { category: storeCategory, sort: storeSort });
   const trustFor = sellerId => sellerTrustLabel(reviewSummaries[sellerId]);
   return <View>
     <Text style={styles.heading}>SELLER STOREFRONTS</Text>
@@ -90,12 +95,23 @@ export default function SellerDirectory({ supabase, session }) {
       <Pressable onPress={() => { setActiveSeller(null); setListings([]); }} style={styles.secondary}><Text style={styles.buttonText}>Close storefront</Text></Pressable>
       {storeLoading && <ActivityIndicator color="#d7ff55" />}
       {!storeLoading && <Text style={styles.meta}>{storefrontSummary.activeCount} available part(s) · {storefrontSummary.categories.length ? storefrontSummary.categories.join(' · ') : 'No categories yet'}{storefrontSummary.lowestPrice !== null ? ' · $' + storefrontSummary.lowestPrice.toFixed(2) + '–$' + storefrontSummary.highestPrice.toFixed(2) : ''}</Text>}
-      {listings.map(item => <View key={item.id} style={styles.listing}>
+      {!storeLoading && listings.length > 0 && <>
+        <Text style={styles.meta}>FILTER BY PART CATEGORY</Text>
+        <View style={styles.filters}>
+          {[{value:'all',label:'All parts'}, ...availableStoreCategories.map(value => ({value,label:value}))].map(option => <Pressable key={option.value} onPress={() => setStoreCategory(option.value)} style={[styles.filter, storeCategory === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+        </View>
+        <Text style={styles.meta}>SORT INVENTORY</Text>
+        <View style={styles.filters}>
+          {[{value:'newest',label:'Newest'},{value:'price_low',label:'Price: low'},{value:'price_high',label:'Price: high'}].map(option => <Pressable key={option.value} onPress={() => setStoreSort(option.value)} style={[styles.filter, storeSort === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+        </View>
+      </>}
+      {visibleStoreListings.map(item => <View key={item.id} style={styles.listing}>
         <Text style={styles.title}>{item.title}</Text>
         <Text style={styles.accent}>{'$' + Number(item.price || 0).toFixed(2)}</Text>
         {!!item.fitment && <Text style={styles.meta}>{item.fitment}</Text>}
       </View>)}
       {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
+      {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts in this category.</Text>}
     </View>}
   </View>;
 }
