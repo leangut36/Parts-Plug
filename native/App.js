@@ -17,7 +17,7 @@ import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
 import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
-import { filterBuilds } from './lib/builds';
+import { filterBuilds, groupBuildsByVehicle } from './lib/builds';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { summarizeVehicleFitment } from './lib/fitment-explainer';
@@ -791,17 +791,19 @@ export default function App() {
           <Field label="SEARCH BUILDS" value={buildQuery} onChangeText={setBuildQuery} placeholder="Search cars, titles or modifications…" />
           <Action title={buildsLoading ? 'Loading builds…' : 'Refresh public builds'} secondary onPress={refreshBuilds} disabled={buildsLoading} />
           {!!buildsError && <Text style={styles.error}>{buildsError}</Text>}
-          {filterBuilds(builds, buildQuery).map(build => {
-            const photoPath = build.photoPaths[0];
-            const photoUrl = photoPath ? supabase.storage.from('community-build-photos').getPublicUrl(photoPath).data.publicUrl : null;
-            return <View key={build.id} style={styles.inventoryCard}>
-              {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={build.title + ' build photo'} style={styles.buildPhoto} />}
-              <Text style={styles.inventoryTitle}>{build.title}</Text>
-              <Text style={styles.inventoryPrice}>{build.vehicle}</Text>
-              {!!build.description && <Text style={styles.muted}>{build.description}</Text>}
-              <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
-            </View>;
-          })}
+          {groupBuildsByVehicle(builds, buildQuery).map(group => <View key={group.key}>
+            <Text style={styles.sectionHeading}>{group.vehicle} · {group.builds.length} build(s)</Text>
+            {group.builds.map(build => {
+              const photoPath = build.photoPaths[0];
+              const photoUrl = photoPath ? supabase.storage.from('community-build-photos').getPublicUrl(photoPath).data.publicUrl : null;
+              return <View key={build.id} style={styles.inventoryCard}>
+                {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={build.title + ' build photo'} style={styles.buildPhoto} />}
+                <Text style={styles.inventoryTitle}>{build.title}</Text>
+                {!!build.description && <Text style={styles.muted}>{build.description}</Text>}
+                <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
+              </View>;
+            })}
+          </View>)}
           {!buildsLoading && !buildsError && filterBuilds(builds, buildQuery).length === 0 && <Text style={styles.muted}>No public builds match that search.</Text>}
           <Text style={styles.sectionHeading}>MESSAGES</Text>
           <Text style={styles.muted}>Conversations are grouped by listing and buyer. Access is controlled by your Supabase participant policies.</Text>
