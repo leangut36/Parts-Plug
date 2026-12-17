@@ -80,61 +80,7 @@ export default function SellerDirectory({ supabase, session }) {
       <Text style={styles.title}>{activeSeller.displayName} · STOREFRONT</Text>
       <Pressable onPress={() => { setActiveSeller(null); setListings([]); }} style={styles.secondary}><Text style={styles.buttonText}>Close storefront</Text></Pressable>
       {storeLoading && <ActivityIndicator color="#d7ff55" />}
-      {!storeLoading && <Text style={styles.meta}>{storefrontSummary.activeCount} available part(s) · {storefrontSummary.categories.length ? storefrontSummary.categories.join(' · ') : 'No categories yet'}{storefrontSummary.lowestPrice !== null ? ' · 
-        <Text style={styles.title}>{item.title}</Text>
-        <Text style={styles.accent}>{'$' + Number(item.price || 0).toFixed(2)}</Text>
-        {!!item.fitment && <Text style={styles.meta}>{item.fitment}</Text>}
-      </View>)}
-      {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
-    </View>}
-  </View>;
-}
-
-const styles = StyleSheet.create({
-  heading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},
-  muted:{color:'#aaa',fontSize:13,lineHeight:20,marginTop:8,marginBottom:12},
-  input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:14,color:'#fff',fontSize:15,borderRadius:8,marginBottom:8},
-  button:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
-  secondary:{backgroundColor:'#30391f',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
-  buttonText:{color:'#fff',fontWeight:'800'},
-  card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},
-  title:{color:'#fff',fontSize:15,fontWeight:'800'},
-  accent:{color:'#d7ff55',fontWeight:'800',marginTop:6},
-  meta:{color:'#888',fontSize:11,marginTop:8},
-  error:{color:'#ff8b8b',marginTop:10},
-  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10},
-  filters:{flexDirection:'row',gap:8,marginBottom:8},
-  filter:{flex:1,backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:10,borderRadius:8,alignItems:'center'},
-  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'}
-});
- + storefrontSummary.lowestPrice.toFixed(2) + '–
-        <Text style={styles.title}>{item.title}</Text>
-        <Text style={styles.accent}>{'$' + Number(item.price || 0).toFixed(2)}</Text>
-        {!!item.fitment && <Text style={styles.meta}>{item.fitment}</Text>}
-      </View>)}
-      {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
-    </View>}
-  </View>;
-}
-
-const styles = StyleSheet.create({
-  heading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},
-  muted:{color:'#aaa',fontSize:13,lineHeight:20,marginTop:8,marginBottom:12},
-  input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:14,color:'#fff',fontSize:15,borderRadius:8,marginBottom:8},
-  button:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
-  secondary:{backgroundColor:'#30391f',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
-  buttonText:{color:'#fff',fontWeight:'800'},
-  card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},
-  title:{color:'#fff',fontSize:15,fontWeight:'800'},
-  accent:{color:'#d7ff55',fontWeight:'800',marginTop:6},
-  meta:{color:'#888',fontSize:11,marginTop:8},
-  error:{color:'#ff8b8b',marginTop:10},
-  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10},
-  filters:{flexDirection:'row',gap:8,marginBottom:8},
-  filter:{flex:1,backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:10,borderRadius:8,alignItems:'center'},
-  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'}
-});
- + storefrontSummary.highestPrice.toFixed(2) : ''}</Text>}
+      {!storeLoading && <Text style={styles.meta}>{storefrontSummary.activeCount} available part(s) · {storefrontSummary.categories.length ? storefrontSummary.categories.join(' · ') : 'No categories yet'}{storefrontSummary.lowestPrice !== null ? ' · $' + storefrontSummary.lowestPrice.toFixed(2) + '–$' + storefrontSummary.highestPrice.toFixed(2) : ''}</Text>}
       {listings.map(item => <View key={item.id} style={styles.listing}>
         <Text style={styles.title}>{item.title}</Text>
         <Text style={styles.accent}>{'$' + Number(item.price || 0).toFixed(2)}</Text>
