@@ -2,9 +2,22 @@
 
 const { normalizeFitmentText, fitmentIncludesYear } = require('./garage');
 
-function declaredValue(raw, field) {
+function declaredValues(raw, field) {
   const match = String(raw || '').match(new RegExp('(?:^|[;,\\n])\\s*' + field + '\\s*:\\s*([^;,\\n]+)', 'i'));
-  return match ? normalizeFitmentText(match[1]) : '';
+  if (!match) return [];
+  return match[1].split(/\\s+(?:or)\\s+|\\s*\\/\\s*|\\s*\\|\\s*/i)
+    .map(value => normalizeFitmentText(value))
+    .filter(Boolean);
+}
+
+function variantMatches(declared, requested) {
+  if (!declared.length) return true;
+  if (!requested) return false;
+  const normalized = normalizeFitmentText(requested);
+  return declared.some(value =>
+    value === normalized ||
+    value.split(' ').every(token => normalized.split(' ').includes(token))
+  );
 }
 
 function vehicleFitmentExplanation(listing, vehicle) {
@@ -20,13 +33,13 @@ function vehicleFitmentExplanation(listing, vehicle) {
   if (!(' ' + text + ' ').includes(' ' + make + ' ')) return { compatible: false, reason: 'make_mismatch', label: 'Vehicle make not listed' };
   if (!(' ' + text + ' ').includes(' ' + model + ' ')) return { compatible: false, reason: 'model_mismatch', label: 'Vehicle model not listed' };
   for (const field of ['trim', 'engine']) {
-    const declared = declaredValue(raw, field);
+    const declared = declaredValues(raw, field);
     const requested = normalizeFitmentText(vehicle[field]);
-    if (declared && (!requested || !(declared === requested || declared.split(' ').every(token => requested.split(' ').includes(token))))) {
+    if (declared.length && !variantMatches(declared, requested)) {
       return { compatible: false, reason: field + '_mismatch', label: field === 'trim' ? 'Trim does not match' : 'Engine does not match' };
     }
   }
-  const unconfirmed = ['trim', 'engine'].filter(field => String(vehicle[field] || '').trim() && !declaredValue(raw, field));
+  const unconfirmed = ['trim', 'engine'].filter(field => String(vehicle[field] || '').trim() && !declaredValues(raw, field).length);
   if (unconfirmed.length) {
     const details = unconfirmed.map(field => field === 'trim' ? 'trim' : 'engine').join(' and ');
     return {
