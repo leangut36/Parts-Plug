@@ -52,4 +52,24 @@ function vehicleFitmentExplanation(listing, vehicle) {
   return { compatible: true, confidence: 'listed', reason: 'listed_match', label: 'Matches the seller-listed vehicle details' };
 }
 
-module.exports = { vehicleFitmentExplanation };
+
+function summarizeVehicleFitment(listings, vehicle) {
+  const rows = Array.isArray(listings) ? listings : [];
+  const results = rows.map(listing => ({
+    listing,
+    ...vehicleFitmentExplanation(listing, vehicle)
+  }));
+  const compatible = results.filter(result => result.compatible);
+  const confirmed = compatible.filter(result => result.confidence === 'listed');
+  const partial = compatible.filter(result => result.confidence === 'partial');
+  return {
+    total: results.length,
+    compatible: compatible.length,
+    confirmed: confirmed.length,
+    partial: partial.length,
+    incompatible: results.length - compatible.length,
+    results
+  };
+}
+
+module.exports = { vehicleFitmentExplanation, summarizeVehicleFitment };
