@@ -238,7 +238,7 @@ export default function App() {
       const reviewResult = await supabase.from('test_order_reviews').select('order_id,rating,body,created_at').in('order_id', ids);
       if (reviewResult.error) throw reviewResult.error;
       setOrderReviews((reviewResult.data || []).map(normalizeOrderReview).filter(Boolean));
-      const evidenceResult = await supabase.from('test_dispute_evidence').select('id,order_id,object_path,mime_type,size_bytes,created_at').in('order_id', ids).order('created_at', { ascending: true });
+      const evidenceResult = await supabase.from('test_dispute_evidence').select('id,order_id,uploader_id,object_path,mime_type,size_bytes,created_at').in('order_id', ids).order('created_at', { ascending: true });
       if (evidenceResult.error) throw evidenceResult.error;
       setDisputeEvidence(evidenceResult.data || []);
       if (normalizedDisputes.length) {
