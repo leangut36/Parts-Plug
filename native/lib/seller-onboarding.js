@@ -3,9 +3,21 @@ const steps = [
   { key: 'shopStory', label: 'Describe your shop', complete: p => String(p?.bio || '').trim().length >= 20 },
   { key: 'specialty', label: 'Choose your specialty', complete: p => String(p?.specialty || '').trim().length >= 2 },
   { key: 'fulfillment', label: 'Set fulfillment and handling', complete: p => ['shipping', 'pickup', 'both'].includes(p?.fulfillment_method) && Number.isInteger(Number(p?.handling_days)) && Number(p.handling_days) >= 1 && Number(p.handling_days) <= 14 },
-  { key: 'firstListing', label: 'Publish your first part', complete: (_p, listings) => listings.some(item => item && !item.sold && String(item.title || '').trim().length >= 3) },
-  { key: 'listingPhoto', label: 'Add a photo to your first listing', complete: (_p, listings) => listings.some(item => item && !item.sold && String(item.title || '').trim().length >= 3 && (String(item.photo_path || '').trim() || (Array.isArray(item.photos) && item.photos.some(photo => String(photo?.path || photo || '').trim())))) }
+  { key: 'firstListing', label: 'Publish your first priced part', complete: (_p, listings) => listings.some(isLaunchReadyListing) },
+  { key: 'listingPhoto', label: 'Add a photo to your first listing', complete: (_p, listings) => listings.some(item => isLaunchReadyListing(item) && hasListingPhoto(item)) }
 ];
+
+function isLaunchReadyListing(item) {
+  if (!item || item.sold) return false;
+  const title = String(item.title || '').trim();
+  const price = Number(item.price);
+  return title.length >= 3 && Number.isFinite(price) && price > 0;
+}
+
+function hasListingPhoto(item) {
+  return Boolean(String(item?.photo_path || '').trim()) ||
+    (Array.isArray(item?.photos) && item.photos.some(photo => String(photo?.path || photo || '').trim()));
+}
 
 function getSellerOnboardingProgress(profile, listings) {
   const safeProfile = profile && typeof profile === 'object' ? profile : {};
@@ -18,9 +30,7 @@ function getSellerOnboardingProgress(profile, listings) {
   const completed = items.filter(item => item.complete).length;
   const remainingItems = items.filter(item => !item.complete);
   const nextStep = remainingItems[0] || null;
-  const activeListings = safeListings.filter(item =>
-    item && !item.sold && String(item.title || '').trim().length >= 3
-  ).length;
+  const activeListings = safeListings.filter(isLaunchReadyListing).length;
 
   return {
     items,
@@ -34,4 +44,4 @@ function getSellerOnboardingProgress(profile, listings) {
   };
 }
 
-module.exports = { getSellerOnboardingProgress };
+module.exports = { getSellerOnboardingProgress, isLaunchReadyListing, hasListingPhoto };
