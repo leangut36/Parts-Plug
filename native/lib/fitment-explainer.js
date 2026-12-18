@@ -72,4 +72,19 @@ function summarizeVehicleFitment(listings, vehicle) {
   };
 }
 
-module.exports = { vehicleFitmentExplanation, summarizeVehicleFitment };
+
+/**
+ * Return listings that meet the buyer's requested fitment confidence.
+ * By default only seller-declared year/make/model/known variants are shown.
+ * Buyers may opt into partial matches, which are explicitly unconfirmed.
+ */
+function filterListingsByFitmentConfidence(listings, vehicle, options = {}) {
+  const includePartial = options.includePartial === true;
+  const summary = summarizeVehicleFitment(listings, vehicle);
+  return summary.results.filter(result =>
+    result.compatible && (result.confidence === 'listed' ||
+      (includePartial && result.confidence === 'partial'))
+  );
+}
+
+module.exports = { vehicleFitmentExplanation, summarizeVehicleFitment, filterListingsByFitmentConfidence };
