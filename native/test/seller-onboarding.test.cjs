@@ -74,7 +74,7 @@ test('completed onboarding has no next action and counts active listings', () =>
 
 test('unpriced, zero-priced, and invalid-priced drafts do not count as published inventory', () => {
   const result = getSellerOnboardingProgress(completeProfile, [
-    { title: 'B58 charge pipe', price: 149.99, sold: false },
+    { title: 'B58 charge pipe', sold: false },
     { title: 'M Sport wheels', price: 0, sold: false, photo_path: 'wheels.jpg' },
     { title: 'Turbo inlet', price: 'not-a-price', sold: false, photo_path: 'turbo.jpg' }
   ]);
