@@ -10,8 +10,8 @@ function validateSellerProfile(input) {
   if (display_name.length < 2 || display_name.length > 40) {
     return { ok: false, error: 'Shop name must be 2–40 characters.' };
   }
-  if (bio.length > 500) return { ok: false, error: 'Shop description must be 500 characters or fewer.' };
-  if (specialty.length > 80) return { ok: false, error: 'Specialty must be 80 characters or fewer.' };
+  if (bio.length < 20 || bio.length > 500) return { ok: false, error: 'Shop description must be 20–500 characters.' };
+  if (specialty.length < 2 || specialty.length > 80) return { ok: false, error: 'Specialty must be 2–80 characters.' };
   if (!ALLOWED_FULFILLMENT.has(fulfillment_method)) {
     return { ok: false, error: 'Choose shipping, pickup, or both.' };
   }
