@@ -28,7 +28,7 @@ import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normaliz
 import { disputeResponseState } from './lib/dispute-response';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { validateShipment } from './lib/shipping';
-import { orderEventRequest } from './lib/order-notification';
+import { orderEventRequest, orderNotificationTarget } from './lib/order-notification';
 import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
 import { uploadDisputeEvidence } from './lib/dispute-evidence-upload';
 import { createDisputeEvidenceLink } from './lib/dispute-evidence-link';
@@ -212,7 +212,24 @@ export default function App() {
       const { error } = await supabase.rpc('confirm_test_delivery', request.value);
       if (error) throw error;
       await refreshOrders();
-      Alert.alert('Delivery confirmed', 'The test order is marked delivered. You can now leave a test purchase review. No payment or refund was initiated.');
+      // The database audit trigger records the buyer's delivered transition. Notify the seller
+      // from that exact event so the push function can independently validate the actor.
+      try {
+        const { data: event } = await supabase.from('marketplace_order_events')
+          .select('id,order_id,actor_id,event_type')
+          .eq('order_id', order.id).eq('actor_id', session.user.id)
+          .eq('to_status', 'delivered').order('created_at', { ascending: false }).limit(1).maybeSingle();
+        const target = orderNotificationTarget(event, {
+          id: order.id, buyer_id: order.buyerId, seller_id: order.sellerId, test_mode: order.testMode
+        }, session.user.id);
+        const request = orderEventRequest(event?.id);
+        if (target && request.ok) {
+          await supabase.functions.invoke('dispatch-order-push', { body: request.value });
+        }
+      } catch (pushError) {
+        console.warn('Delivery confirmed; seller notification could not be dispatched.', pushError);
+      }
+      Alert.alert('Delivery confirmed', 'The test order is marked delivered. The seller was notified when push delivery was available. You can now leave a test purchase review. No payment or refund was initiated.');
     } catch (error) {
       Alert.alert('Delivery not confirmed', error.message || 'Please refresh the order and try again.');
     } finally {
