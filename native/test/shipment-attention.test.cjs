@@ -31,7 +31,7 @@ test('terminal orders never request follow-up', () => {
 test('recorded shipment activity takes precedence over a lagging paid order status', () => {
   const events = [{ order_id: 'o1', event_type: 'tracking_added', created_at: '2026-12-16T12:00:00Z' }];
   assert.deepEqual(shipmentAttention({ id: 'o1', status: 'paid' }, events, now), {
-    state: 'tracking_recorded', ageHours: 48
+    state: 'tracking_recorded', ageHours: 24
   });
 });
 
