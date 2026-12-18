@@ -153,7 +153,11 @@ export default function App() {
     if (!checked.ok) return Alert.alert('Review not submitted', checked.error);
     setReviewBusy(true);
     try {
-      const { error } = await supabase.from('test_order_reviews').insert(checked.value);
+      const { error } = await supabase.rpc('submit_test_review', {
+        p_order: checked.value.order_id,
+        p_rating: checked.value.rating,
+        p_body: checked.value.body
+      });
       if (error) throw error;
       setReviewDraft('');
       await refreshOrders();
