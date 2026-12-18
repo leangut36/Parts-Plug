@@ -99,3 +99,28 @@ test('keeps historical carrier events visible after an order is cancelled', () =
   assert.equal(latestShipmentTracking(order, events), null);
   assert.equal(buildOrderTimeline(order, events)[0].trackingUrl, 'https://www.ups.com/track?tracknum=1Z999AA123');
 });
+
+
+test('ignores future-dated shipment events when resolving current tracking', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const now = Date.parse('2026-12-18T06:00:00Z');
+  const order = { id: 'o1', carrier: 'USPS', trackingNumber: '94001111222233334444' };
+  const result = latestShipmentTracking(order, [
+    { id: 'old', order_id: 'o1', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-17T06:00:00Z' },
+    { id: 'future', order_id: 'o1', carrier: 'FedEx', tracking_number: '1234567890', created_at: '2026-12-19T06:00:00Z' }
+  ], now);
+  assert.equal(result.sourceEventId, 'old');
+  assert.equal(result.carrier, 'UPS');
+});
+
+test('falls back to order tracking when every shipment event is future-dated', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const now = Date.parse('2026-12-18T06:00:00Z');
+  const result = latestShipmentTracking(
+    { id: 'o1', carrier: 'USPS', trackingNumber: '94001111222233334444' },
+    [{ id: 'future', order_id: 'o1', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-20T00:00:00Z' }],
+    now
+  );
+  assert.equal(result.sourceEventId, null);
+  assert.equal(result.carrier, 'USPS');
+});
