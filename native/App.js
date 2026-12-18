@@ -25,6 +25,7 @@ import { summarizeVehicleFitment } from './lib/fitment-explainer';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { orderProgress } from './lib/order-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
+import { disputeResponseState } from './lib/dispute-response';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { validateShipment } from './lib/shipping';
 import { orderEventRequest } from './lib/order-notification';
@@ -232,7 +233,7 @@ export default function App() {
       setOrders(normalized);
       const ids = normalized.map(order => order.id);
       if (!ids.length) { setOrderEvents([]); setDisputes([]); setDisputeNotes([]); setOrderReviews([]); setDisputeEvidence([]); return; }
-      const disputeResult = await supabase.from('test_order_disputes').select('order_id,reason,details,status,created_at,resolution_note').in('order_id', ids);
+      const disputeResult = await supabase.from('test_order_disputes').select('order_id,reason,details,status,created_at,resolution_note,seller_responded_at').in('order_id', ids);
       if (disputeResult.error) throw disputeResult.error;
       const normalizedDisputes = (disputeResult.data || []).map(normalizeDispute).filter(Boolean);
       setDisputes(normalizedDisputes);
@@ -797,6 +798,7 @@ export default function App() {
               {(() => { const dispute = disputes.find(d => d.orderId === order.id); const notes = disputeNotes.filter(n => n.order_id === order.id); return <>
                 {dispute ? <>
                   <Text style={styles.inventoryPrice}>Dispute: {dispute.status.toUpperCase()} · {dispute.reason.replace(/_/g,' ')}</Text>
+                  <Text style={styles.messageTime}>{disputeResponseState(dispute)?.label}{disputeResponseState(dispute)?.timestamp ? ' · ' + new Date(disputeResponseState(dispute).timestamp).toLocaleString() : ''}</Text>
                   <Text style={styles.muted}>{dispute.details}</Text>
                   {notes.map(note => <View key={note.id} style={styles.messageBubble}><Text style={styles.messageTime}>{disputeNoteAuthorLabel(note, order)} · {new Date(note.created_at).toLocaleString()}</Text><Text style={styles.messageBody}>{note.body}</Text></View>)}
                   {disputeEvidence.filter(file => file.order_id === order.id).map(file => <View key={file.id} style={styles.messageBubble}><Text style={styles.messageBody}>Private evidence · {file.mime_type} · {(file.size_bytes / 1024).toFixed(0)} KB</Text><Text style={styles.messageTime}>{new Date(file.created_at).toLocaleString()}</Text><Action title="View private evidence" secondary onPress={() => openDisputeEvidence(file, order)} /></View>)}
