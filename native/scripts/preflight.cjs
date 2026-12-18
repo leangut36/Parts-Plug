@@ -29,6 +29,14 @@ function inspectProject({ appConfig, packageJson, nodeMajor = Number(process.ver
   for (const name of ['expo', 'react', 'react-native', '@supabase/supabase-js', 'expo-notifications', 'expo-image-picker', 'expo-image-manipulator']) {
     if (!deps[name]) errors.push('Required dependency is missing: ' + name);
   }
+  // Expo SDK 54 is pinned to React 19.1 and React Native 0.81. Reject
+  // obvious package drift before native compilation rather than failing in EAS/Xcode.
+  const expected = { expo: /^~54\\.0\\.0$/, react: /^19\\.1\\.0$/, 'react-native': /^0\\.81\\.4$/ };
+  for (const [name, pattern] of Object.entries(expected)) {
+    if (typeof deps[name] !== 'string' || !pattern.test(deps[name])) {
+      errors.push(name + ' must match the PartsPlug Expo SDK 54 baseline (' + pattern.source + ').');
+    }
+  }
   if (packageJson?.main !== 'node_modules/expo/AppEntry.js') warnings.push('Unexpected Expo entry point; verify it before building.');
   if (!env.EXPO_PUBLIC_SUPABASE_URL) errors.push('EXPO_PUBLIC_SUPABASE_URL is not configured.');
   if (!env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY) errors.push('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not configured.');
