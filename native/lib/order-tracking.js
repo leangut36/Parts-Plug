@@ -73,7 +73,7 @@ function formatOrderAmount(order) {
   }).format(order.amountCents / 100);
 }
 
-function latestShipmentTracking(order, events = []) {
+function latestShipmentTracking(order, events = [], nowMs = Date.now()) {
   if (!order || typeof order.id !== 'string') return null;
   // A terminal order must not present an old tracking number as its active shipment.
   // Historical shipment events remain available in the timeline for audit purposes.
@@ -82,7 +82,7 @@ function latestShipmentTracking(order, events = []) {
   const candidates = (Array.isArray(events) ? events : [])
     .filter(event => event && event.order_id === order.id && event.created_at)
     .map(event => ({ event, timestamp: Date.parse(event.created_at) }))
-    .filter(item => Number.isFinite(item.timestamp) &&
+    .filter(item => Number.isFinite(item.timestamp) && item.timestamp <= nowMs &&
       carrierTrackingUrl(item.event.carrier, item.event.tracking_number))
     .sort((a, b) => b.timestamp - a.timestamp || String(b.event.id || '').localeCompare(String(a.event.id || '')));
   if (candidates.length) {
