@@ -1,0 +1,10 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { disputeResponseState } = require('../lib/dispute-response');
+assert.deepEqual(disputeResponseState({status:'open'}), {kind:'waiting',timestamp:null,label:'Waiting for seller response'});
+assert.equal(disputeResponseState({status:'reviewing',seller_responded_at:'2026-12-17T18:00:00Z'}).kind,'responded');
+assert.equal(disputeResponseState({status:'reviewing',sellerRespondedAt:'2026-12-17T18:00:00Z'}).timestamp,'2026-12-17T18:00:00.000Z');
+assert.equal(disputeResponseState({status:'resolved'}).kind,'closed');
+assert.equal(disputeResponseState(null),null);
+assert.equal(disputeResponseState({status:'open',seller_responded_at:'invalid'}).kind,'responded');
+console.log('6 dispute response-state assertions passed');
