@@ -18,7 +18,16 @@ function disputeResponseState(dispute) {
       return { kind: 'responded', timestamp: new Date(parsed).toISOString(), label: 'Seller responded' };
     }
   }
-  return { kind: 'waiting', timestamp: null, label: 'Waiting for seller response' };
+
+  // Keep the buyer-facing dispute timeline anchored to when the case was opened.
+  // Do not imply an SLA or response deadline that the marketplace has not defined.
+  const openedAt = dispute.created_at || dispute.createdAt || null;
+  const openedTime = openedAt ? Date.parse(openedAt) : NaN;
+  return {
+    kind: 'waiting',
+    timestamp: Number.isFinite(openedTime) ? new Date(openedTime).toISOString() : null,
+    label: 'Waiting for seller response'
+  };
 }
 
 module.exports = { disputeResponseState };
