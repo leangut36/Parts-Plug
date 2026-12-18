@@ -71,3 +71,27 @@ test('completed onboarding has no next action and counts active listings', () =>
   assert.equal(result.remainingItems.length, 0);
   assert.equal(result.activeListings, 1);
 });
+
+test('unpriced, zero-priced, and invalid-priced drafts do not count as published inventory', () => {
+  const result = getSellerOnboardingProgress(completeProfile, [
+    { title: 'B58 charge pipe', sold: false },
+    { title: 'M Sport wheels', price: 0, sold: false, photo_path: 'wheels.jpg' },
+    { title: 'Turbo inlet', price: 'not-a-price', sold: false, photo_path: 'turbo.jpg' }
+  ]);
+  assert.equal(result.items[4].complete, false);
+  assert.equal(result.items[5].complete, false);
+  assert.equal(result.activeListings, 0);
+  assert.equal(result.nextStep.key, 'firstListing');
+});
+
+test('valid priced active listing counts while sold and malformed rows are excluded', () => {
+  const result = getSellerOnboardingProgress(completeProfile, [
+    { title: 'B58 charge pipe', price: '149.99', sold: false, photo_path: 'parts/b58.jpg' },
+    { title: 'M Sport wheels', price: 500, sold: true, photo_path: 'wheels.jpg' },
+    null
+  ]);
+  assert.equal(result.items[4].complete, true);
+  assert.equal(result.items[5].complete, true);
+  assert.equal(result.activeListings, 1);
+  assert.equal(result.ready, true);
+});
