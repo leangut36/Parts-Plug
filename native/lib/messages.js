@@ -1,5 +1,4 @@
 const MAX_MESSAGE_LENGTH = 2000;
-const { unreadMessageCount } = require('./conversation-read-state');
 const MAX_PREVIEW_LENGTH = 96;
 
 function validateMessage(value) {
@@ -19,25 +18,36 @@ function messagePreview(value, maxLength = MAX_PREVIEW_LENGTH) {
 
 function groupConversations(rows, userId, readMarkers = []) {
   const groups = new Map();
-  for (const row of Array.isArray(rows) ? rows : []) {
-    if (!row || !row.listing_id || !row.buyer || !row.id || !row.created_at) continue;
-    const key = row.listing_id + ':' + row.buyer;
-    const current = groups.get(key);
-    if (!current || Date.parse(row.created_at) > Date.parse(current.latest.created_at)) {
-      groups.set(key, { key, listing_id: row.listing_id, buyer: row.buyer, latest: row, count: (current?.count || 0) + 1 });
-    } else current.count += 1;
+  const markers = new Map();
+  for (const marker of Array.isArray(readMarkers) ? readMarkers : []) {
+    if (marker?.listing_id && marker?.buyer) {
+      const key = JSON.stringify([marker.listing_id, marker.buyer]);
+      const timestamp = Date.parse(marker.last_read_at);
+      if (Number.isFinite(timestamp)) markers.set(key, Math.max(markers.get(key) ?? 0, timestamp));
+    }
   }
-  return [...groups.values()].sort((a, b) => Date.parse(b.latest.created_at) - Date.parse(a.latest.created_at))
-    .map(thread => ({
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const timestamp = Date.parse(row?.created_at);
+    if (!row || !row.listing_id || !row.buyer || !row.id || !Number.isFinite(timestamp)) continue;
+    const key = JSON.stringify([row.listing_id, row.buyer]);
+    const current = groups.get(key);
+    if (!current) {
+      groups.set(key, { key, listing_id: row.listing_id, buyer: row.buyer, latest: row, latestTimestamp: timestamp, count: 1, unreadCount: row.sender !== userId && timestamp > (markers.get(key) ?? 0) ? 1 : 0 });
+      continue;
+    }
+    current.count += 1;
+    if (row.sender !== userId && timestamp > (markers.get(key) ?? 0)) current.unreadCount += 1;
+    if (timestamp > current.latestTimestamp) {
+      current.latest = row;
+      current.latestTimestamp = timestamp;
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.latestTimestamp - a.latestTimestamp)
+    .map(({ latestTimestamp, ...thread }) => ({
       ...thread,
       title: thread.latest.listings?.title || 'PartsPlug listing',
       preview: messagePreview(thread.latest.body),
-      sentByMe: thread.latest.sender === userId,
-      unreadCount: unreadMessageCount(
-        (Array.isArray(rows) ? rows : []).filter(row => row && row.listing_id === thread.listing_id && row.buyer === thread.buyer),
-        userId,
-        (Array.isArray(readMarkers) ? readMarkers : []).find(marker => marker && marker.listing_id === thread.listing_id && marker.buyer === thread.buyer)?.last_read_at
-      )
+      sentByMe: thread.latest.sender === userId
     }));
 }
 
