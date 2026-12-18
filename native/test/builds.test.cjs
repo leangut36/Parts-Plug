@@ -114,3 +114,21 @@ test('gallery grouping safely handles empty and invalid rows', () => {
   assert.deepEqual(groupBuildsByVehicle(null, ''), []);
   assert.deepEqual(groupBuildsByVehicle([{id:'x',owner:'u',title:'',vehicle:'BMW'}], ''), []);
 });
+
+
+test('garage vehicle build filter matches vehicle identity, not description mentions', () => {
+  const { filterBuildsForVehicle } = require('../lib/builds');
+  const rows = [
+    {id:'match',owner:'u',title:'Track setup',vehicle:'2018 BMW X3 M40i',description:'B58'},
+    {id:'description-only',owner:'v',title:'Honda build',vehicle:'Civic Si',description:'Fits BMW X3 too'},
+    {id:'wrong-year',owner:'w',title:'Older X3',vehicle:'2017 BMW X3 M40i'}
+  ];
+  assert.deepEqual(filterBuildsForVehicle(rows,{year:2018,make:'BMW',model:'X3'}).map(x=>x.id),['match']);
+});
+
+test('garage vehicle build filter fails closed for incomplete vehicle identity', () => {
+  const { filterBuildsForVehicle } = require('../lib/builds');
+  const rows = [{id:'1',owner:'u',title:'BMW project',vehicle:'2018 BMW X3'}];
+  assert.deepEqual(filterBuildsForVehicle(rows,null),[]);
+  assert.deepEqual(filterBuildsForVehicle(rows,{year:2018}),[]);
+});
