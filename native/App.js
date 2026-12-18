@@ -28,6 +28,7 @@ import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normaliz
 import { disputeResponseState } from './lib/dispute-response';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { validateShipment } from './lib/shipping';
+import { parseShipmentReference } from './lib/shipment-reference';
 import { orderEventRequest, orderNotificationTarget } from './lib/order-notification';
 import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
 import { uploadDisputeEvidence } from './lib/dispute-evidence-upload';
@@ -186,7 +187,9 @@ export default function App() {
 
   async function submitShipment(order) {
     if (shipmentBusy) return;
-    const checked = validateShipment(order, shipmentCarrier, shipmentTracking);
+    const parsed = parseShipmentReference(shipmentCarrier, shipmentTracking);
+    if (!parsed.ok) return Alert.alert('Shipment not saved', parsed.error);
+    const checked = validateShipment(order, parsed.value.carrier, parsed.value.trackingNumber);
     if (!checked.ok) return Alert.alert('Shipment not saved', checked.error);
     setShipmentBusy(true);
     try {
