@@ -31,7 +31,7 @@ test('requires a 20 to 500 character shop story after trimming', () => {
 test('requires a 2 to 80 character specialty after trimming', () => {
   assert.match(validateSellerProfile({ ...valid, specialty: ' ' }).error, /2–80/);
   assert.match(validateSellerProfile({ ...valid, specialty: 'x'.repeat(81) }).error, /2–80/);
-  assert.equal(validateSellerProfile({ ...valid, specialty: ' B ' }).ok, true);
+  assert.equal(validateSellerProfile({ ...valid, specialty: ' BB ' }).ok, true);
 });
 
 test('rejects unsupported fulfillment values', () => {
