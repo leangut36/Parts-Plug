@@ -30,3 +30,13 @@ test('sorts thread messages oldest to newest without mutating input', () => {
   assert.deepEqual(sortThreadMessages(rows).map(x=>x.id), ['1','2']);
   assert.equal(rows[0].id, '2');
 });
+test('deduplicates overlapping refresh and realtime message batches', () => {
+  const first = {id:'m1',body:'hello',created_at:'2026-01-01T00:00:00Z'};
+  const second = {id:'m2',body:'world',created_at:'2026-01-02T00:00:00Z'};
+  assert.deepEqual(sortThreadMessages([second,first,{...first,body:'duplicate'}]), [first,second]);
+});
+test('drops invalid timestamps and keeps stable order for equal timestamps', () => {
+  const first = {id:'m1',body:'first',created_at:'2026-01-01T00:00:00Z'};
+  const second = {id:'m2',body:'second',created_at:'2026-01-01T00:00:00Z'};
+  assert.deepEqual(sortThreadMessages([{id:'bad',body:'bad',created_at:'not-a-date'},first,second]).map(row=>row.id), ['m1','m2']);
+});
