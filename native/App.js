@@ -23,7 +23,6 @@ import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { summarizeVehicleFitment } from './lib/fitment-explainer';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
-import { orderProgress } from './lib/order-progress';
 import { summarizeShipmentProgress } from './lib/shipment-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { disputeResponseState } from './lib/dispute-response';
