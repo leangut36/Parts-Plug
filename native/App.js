@@ -17,7 +17,7 @@ import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
 import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
-import { filterBuilds, groupBuildsByVehicle } from './lib/builds';
+import { filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle } from './lib/builds';
 import { normalizeBuildEngagement } from './lib/build-engagement';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
@@ -63,6 +63,7 @@ export default function App() {
   const [sendingMessage, setSendingMessage] = useState(false);
   const [builds, setBuilds] = useState([]);
   const [buildQuery, setBuildQuery] = useState('');
+  const [buildsForGarageOnly, setBuildsForGarageOnly] = useState(false);
   const [buildsLoading, setBuildsLoading] = useState(false);
   const [buildsError, setBuildsError] = useState('');
   const [buildLikeCounts, setBuildLikeCounts] = useState({});
@@ -892,9 +893,11 @@ export default function App() {
               <Text style={styles.inventoryPrice}>{item.price === null ? 'Contact seller' : '
           <Text style={styles.muted}>Explore public vehicle projects shared by the PartsPlug community.</Text>
           <Field label="SEARCH BUILDS" value={buildQuery} onChangeText={setBuildQuery} placeholder="Search cars, titles or modifications…" />
+          {!!selectedVehicleId && <Action title={buildsForGarageOnly ? 'Showing my garage vehicle · Show all builds' : 'Show builds for my garage vehicle'} secondary onPress={() => setBuildsForGarageOnly(value => !value)} />}
+          {buildsForGarageOnly && !selectedVehicleId && <Text style={styles.footer}>Select a vehicle in My Garage to filter community builds.</Text>}
           <Action title={buildsLoading ? 'Loading builds…' : 'Refresh public builds'} secondary onPress={refreshBuilds} disabled={buildsLoading} />
           {!!buildsError && <Text style={styles.error}>{buildsError}</Text>}
-          {groupBuildsByVehicle(builds, buildQuery).map(group => <View key={group.key}>
+          {groupBuildsByVehicle(buildsForGarageOnly ? filterBuildsForVehicle(builds, garage.find(vehicle => vehicle.id === selectedVehicleId)) : builds, buildQuery).map(group => <View key={group.key}>
             <Text style={styles.sectionHeading}>{group.vehicle} · {group.builds.length} build(s)</Text>
             {group.builds.map(build => {
               const photoPath = build.photoPaths[0];
@@ -908,7 +911,7 @@ export default function App() {
               </View>;
             })}
           </View>)}
-          {!buildsLoading && !buildsError && filterBuilds(builds, buildQuery).length === 0 && <Text style={styles.muted}>No public builds match that search.</Text>}
+          {!buildsLoading && !buildsError && filterBuilds(buildsForGarageOnly ? filterBuildsForVehicle(builds, garage.find(vehicle => vehicle.id === selectedVehicleId)) : builds, buildQuery).length === 0 && <Text style={styles.muted}>No public builds match that search.</Text>}
           <Text style={styles.sectionHeading}>MESSAGES</Text>
           <Text style={styles.muted}>Conversations are grouped by listing and buyer. Access is controlled by your Supabase participant policies.</Text>
           <Action title={messagesLoading ? 'Refreshing messages…' : 'Refresh messages'} secondary onPress={refreshMessages} disabled={messagesLoading} />
@@ -958,9 +961,11 @@ const styles = StyleSheet.create({
           <Text style={styles.sectionHeading}>COMMUNITY BUILDS</Text>
           <Text style={styles.muted}>Explore public vehicle projects shared by the PartsPlug community.</Text>
           <Field label="SEARCH BUILDS" value={buildQuery} onChangeText={setBuildQuery} placeholder="Search cars, titles or modifications…" />
+          {!!selectedVehicleId && <Action title={buildsForGarageOnly ? 'Showing my garage vehicle · Show all builds' : 'Show builds for my garage vehicle'} secondary onPress={() => setBuildsForGarageOnly(value => !value)} />}
+          {buildsForGarageOnly && !selectedVehicleId && <Text style={styles.footer}>Select a vehicle in My Garage to filter community builds.</Text>}
           <Action title={buildsLoading ? 'Loading builds…' : 'Refresh public builds'} secondary onPress={refreshBuilds} disabled={buildsLoading} />
           {!!buildsError && <Text style={styles.error}>{buildsError}</Text>}
-          {filterBuilds(builds, buildQuery).map(build => {
+          {filterBuilds(buildsForGarageOnly ? filterBuildsForVehicle(builds, garage.find(vehicle => vehicle.id === selectedVehicleId)) : builds, buildQuery).map(build => {
             const photoPath = build.photoPaths[0];
             const photoUrl = photoPath ? supabase.storage.from('community-build-photos').getPublicUrl(photoPath).data.publicUrl : null;
             return <View key={build.id} style={styles.inventoryCard}>
@@ -971,7 +976,7 @@ const styles = StyleSheet.create({
               <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
             </View>;
           })}
-          {!buildsLoading && !buildsError && filterBuilds(builds, buildQuery).length === 0 && <Text style={styles.muted}>No public builds match that search.</Text>}
+          {!buildsLoading && !buildsError && filterBuilds(buildsForGarageOnly ? filterBuildsForVehicle(builds, garage.find(vehicle => vehicle.id === selectedVehicleId)) : builds, buildQuery).length === 0 && <Text style={styles.muted}>No public builds match that search.</Text>}
           <Text style={styles.sectionHeading}>MESSAGES</Text>
           <Text style={styles.muted}>Conversations are grouped by listing and buyer. Access is controlled by your Supabase participant policies.</Text>
           <Action title={messagesLoading ? 'Refreshing messages…' : 'Refresh messages'} secondary onPress={refreshMessages} disabled={messagesLoading} />
