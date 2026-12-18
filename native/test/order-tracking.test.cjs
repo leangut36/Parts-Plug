@@ -66,8 +66,8 @@ test('resolves the latest valid shipment tracking event for the order', () => {
   const { latestShipmentTracking } = require('../lib/order-tracking');
   const order = { id: 'o1', carrier: 'USPS', trackingNumber: '94001111222233334444' };
   const result = latestShipmentTracking(order, [
-    { id: 1, order_id: 'o1', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-01T00:00:00Z' },
-    { id: 2, order_id: 'o1', carrier: 'FedEx', tracking_number: '1234567890', created_at: '2026-12-02T00:00:00Z' },
+    { id: 1, order_id: 'o1', event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-01T00:00:00Z' },
+    { id: 2, order_id: 'o1', event_type: 'tracking_added', carrier: 'FedEx', tracking_number: '1234567890', created_at: '2026-12-02T00:00:00Z' },
     { id: 3, order_id: 'other', carrier: 'DHL', tracking_number: '12345678', created_at: '2026-12-03T00:00:00Z' },
     { id: 4, order_id: 'o1', carrier: 'Unknown', tracking_number: '12345678', created_at: '2026-12-04T00:00:00Z' }
   ]);
@@ -76,6 +76,16 @@ test('resolves the latest valid shipment tracking event for the order', () => {
   assert.equal(result.sourceEventId, '2');
   assert.equal(result.trackingUrl, 'https://www.fedex.com/fedextrack/?trknbr=1234567890');
 });
+test('ignores non-shipment order events even if they contain stale tracking fields', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const result = latestShipmentTracking({ id: 'o1', carrier: 'USPS', trackingNumber: '94001111222233334444' }, [
+    { id: 'paid', order_id: 'o1', event_type: 'paid', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-02T00:00:00Z' },
+    { id: 'shipment', order_id: 'o1', event_type: 'tracking_added', carrier: 'FedEx', tracking_number: '1234567890', created_at: '2026-12-01T00:00:00Z' }
+  ], Date.parse('2026-12-18T06:00:00Z'));
+  assert.equal(result.sourceEventId, 'shipment');
+  assert.equal(result.carrier, 'FedEx');
+});
+
 test('falls back to order tracking only when no valid event exists', () => {
   const { latestShipmentTracking } = require('../lib/order-tracking');
   assert.equal(latestShipmentTracking({ id: 'o1', carrier: 'UPS', trackingNumber: '12345678' }, []).carrier, 'UPS');
