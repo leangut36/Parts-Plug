@@ -18,6 +18,7 @@ import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LE
 import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle } from './lib/builds';
+import { DEFAULT_BUILD_PAGE_SIZE, buildPageCursor, buildPageFilter, mergeBuildPages } from './lib/build-pagination';
 import { normalizeBuildEngagement } from './lib/build-engagement';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
@@ -63,6 +64,8 @@ export default function App() {
   const [messageDraft, setMessageDraft] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
   const [builds, setBuilds] = useState([]);
+  const [buildCursor, setBuildCursor] = useState(null);
+  const [buildsHasMore, setBuildsHasMore] = useState(false);
   const [buildQuery, setBuildQuery] = useState('');
   const [buildsForGarageOnly, setBuildsForGarageOnly] = useState(false);
   const [buildsLoading, setBuildsLoading] = useState(false);
@@ -526,10 +529,12 @@ export default function App() {
     setBuildsLoading(true); setBuildsError('');
     const { data, error } = await supabase.from('community_builds')
       .select('id,owner,title,vehicle,description,photo_paths,created_at')
-      .order('created_at', { ascending: false }).limit(60);
+      .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(DEFAULT_BUILD_PAGE_SIZE);
     if (error) setBuildsError(error.message);
     else {
       setBuilds(data || []);
+      setBuildCursor(buildPageCursor(data || []));
+      setBuildsHasMore((data || []).length === DEFAULT_BUILD_PAGE_SIZE);
       const [counts, ownLikes] = await Promise.all([
         supabase.rpc('community_build_like_counts', { p_build_ids: (data || []).map(build => build.id) }),
         session?.user?.id
@@ -545,6 +550,36 @@ export default function App() {
     setBuildsLoading(false);
   }
 
+  async function loadMoreBuilds() {
+    if (buildsLoading || !buildsHasMore || !buildCursor) return;
+    setBuildsLoading(true); setBuildsError('');
+    try {
+      let query = supabase.from('community_builds')
+        .select('id,owner,title,vehicle,description,photo_paths,created_at')
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(DEFAULT_BUILD_PAGE_SIZE);
+      const filter = buildPageFilter(buildCursor);
+      if (!filter) throw new Error('Could not continue public-build pagination safely.');
+      const { data, error } = await query.or(filter);
+      if (error) throw error;
+      const page = data || [];
+      setBuilds(current => mergeBuildPages(current, page));
+      setBuildCursor(buildPageCursor(page));
+      setBuildsHasMore(page.length === DEFAULT_BUILD_PAGE_SIZE);
+      const [counts, ownLikes] = await Promise.all([
+        supabase.rpc('community_build_like_counts', { p_build_ids: page.map(build => build.id) }),
+        session?.user?.id
+          ? supabase.from('community_build_likes').select('build_id').eq('user_id', session.user.id)
+          : Promise.resolve({ data: [], error: null })
+      ]);
+      if (!counts.error && !ownLikes.error) {
+        const engagement = normalizeBuildEngagement(counts.data, ownLikes.data);
+        setBuildLikeCounts(current => ({ ...current, ...engagement.counts }));
+        setLikedBuildIds(current => Array.from(new Set([...current, ...engagement.likedIds])));
+      }
+    } catch (error) { setBuildsError(error.message || 'Could not load more builds.'); }
+    finally { setBuildsLoading(false); }
+  }
+
   useEffect(() => {
     if (!supabase) return;
     let alive = true;
@@ -552,11 +587,13 @@ export default function App() {
       setBuildsLoading(true);
       const { data, error } = await supabase.from('community_builds')
         .select('id,owner,title,vehicle,description,photo_paths,created_at')
-        .order('created_at', { ascending: false }).limit(60);
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(DEFAULT_BUILD_PAGE_SIZE);
       if (!alive) return;
       if (error) setBuildsError(error.message);
       else {
         setBuilds(data || []);
+        setBuildCursor(buildPageCursor(data || []));
+        setBuildsHasMore((data || []).length === DEFAULT_BUILD_PAGE_SIZE);
         const [counts, ownLikes] = await Promise.all([
           supabase.rpc('community_build_like_counts', { p_build_ids: (data || []).map(build => build.id) }),
           session?.user?.id
@@ -900,6 +937,7 @@ export default function App() {
           {buildsForGarageOnly && !selectedVehicleId && <Text style={styles.footer}>Select a vehicle in My Garage to filter community builds.</Text>}
           <Action title={buildsLoading ? 'Loading builds…' : 'Refresh public builds'} secondary onPress={refreshBuilds} disabled={buildsLoading} />
           {!!buildsError && <Text style={styles.error}>{buildsError}</Text>}
+          {buildsHasMore && <Action title={buildsLoading ? 'Loading more builds…' : 'Load more community builds'} secondary onPress={loadMoreBuilds} disabled={buildsLoading} />}
           {groupBuildsByVehicle(buildsForGarageOnly ? filterBuildsForVehicle(builds, garage.find(vehicle => vehicle.id === selectedVehicleId)) : builds, buildQuery).map(group => <View key={group.key}>
             <Text style={styles.sectionHeading}>{group.vehicle} · {group.builds.length} build(s)</Text>
             {group.builds.map(build => {
