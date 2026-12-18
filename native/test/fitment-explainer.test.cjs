@@ -67,3 +67,9 @@ test('fitment summary safely handles missing listing arrays and incomplete vehic
   assert.equal(invalid.incompatible, 1);
   assert.equal(invalid.results[0].reason, 'vehicle_incomplete');
 });
+
+test('requires an exact seller-declared trim or engine alternative', () => {
+  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i Competition; engine: B58' }, vehicle).reason, 'trim_mismatch');
+  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i; engine: B58TU' }, vehicle).reason, 'engine_mismatch');
+  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: xDrive30i / M40i; engine: B48 / B58' }, vehicle).confidence, 'listed');
+});
