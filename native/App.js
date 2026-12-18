@@ -766,6 +766,7 @@ export default function App() {
               <Text style={styles.inventoryTitle}>SELLER DISPATCH QUEUE · {queue.count}</Text>
               <Text style={styles.muted}>Paid test order(s) awaiting your tracking details.</Text>
               <Text style={styles.footer}>Oldest waiting: {queue.oldestAgeHours} hour(s) · Order {queue.oldestOrderId}</Text>
+              {queue.attentionCount > 0 && <Text style={styles.footer}>{queue.attentionCount} order(s) have waited at least 24 hours. Review these dispatches first.</Text>}
             </View> : null;
           })()}
           <Text style={styles.sectionHeading}>ORDERS & TRACKING</Text>
