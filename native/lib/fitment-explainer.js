@@ -14,10 +14,7 @@ function variantMatches(declared, requested) {
   if (!declared.length) return true;
   if (!requested) return false;
   const normalized = normalizeFitmentText(requested);
-  return declared.some(value =>
-    value === normalized ||
-    value.split(' ').every(token => normalized.split(' ').includes(token))
-  );
+  return declared.includes(normalized);
 }
 
 function vehicleFitmentExplanation(listing, vehicle) {
