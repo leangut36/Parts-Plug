@@ -21,7 +21,7 @@ import { filterBuilds, groupBuildsByVehicle } from './lib/builds';
 import { normalizeBuildEngagement } from './lib/build-engagement';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
-import { summarizeVehicleFitment } from './lib/fitment-explainer';
+import { summarizeVehicleFitment, filterListingsByFitmentConfidence } from './lib/fitment-explainer';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { summarizeShipmentProgress } from './lib/shipment-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
@@ -79,6 +79,7 @@ export default function App() {
   const [garageError, setGarageError] = useState('');
   const [vehicleForm, setVehicleForm] = useState({year:'',make:'',model:'',trim:'',engine:''});
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [includePartialFitment, setIncludePartialFitment] = useState(false);
   const [garageSaving, setGarageSaving] = useState(false);
   const [orders, setOrders] = useState([]);
   const [orderEvents, setOrderEvents] = useState([]);
@@ -871,12 +872,18 @@ export default function App() {
           <Text style={styles.muted}>Browse active listings, search by vehicle fitment and save parts to your favorites.</Text>
           {selectedVehicleId && (() => {
             const summary = summarizeVehicleFitment(searchListings(catalog, catalogQuery), garage.find(v => v.id === selectedVehicleId));
-            return <Text style={styles.muted}>{summary.confirmed} confirmed fitment · {summary.partial} partial (trim/engine unconfirmed) · {summary.incompatible} not matched</Text>;
+            return <>
+              <Text style={styles.muted}>{summary.confirmed} confirmed fitment · {summary.partial} partial (trim/engine unconfirmed) · {summary.incompatible} not matched</Text>
+              <Action title={includePartialFitment ? 'Showing partial matches · Hide partial' : 'Show partial fitment matches'} secondary onPress={() => setIncludePartialFitment(value => !value)} />
+              <Text style={styles.footer}>Confirmed matches are shown by default. Partial matches have unconfirmed trim or engine details; verify with the seller before ordering.</Text>
+            </>;
           })()}
           <Field label="SEARCH PARTS" value={catalogQuery} onChangeText={setCatalogQuery} placeholder="Part, brand, category or vehicle…" />
           <Action title={catalogLoading ? 'Loading marketplace…' : 'Refresh marketplace'} secondary onPress={refreshCatalog} disabled={catalogLoading} />
           {!!catalogError && <Text style={styles.error}>{catalogError}</Text>}
-          {(selectedVehicleId ? filterListingsForVehicle(searchListings(catalog, catalogQuery), garage.find(v=>v.id===selectedVehicleId)) : searchListings(catalog, catalogQuery)).map(item => {
+          {(selectedVehicleId
+            ? filterListingsByFitmentConfidence(searchListings(catalog, catalogQuery), garage.find(v => v.id === selectedVehicleId), { includePartial: includePartialFitment }).map(result => result.listing)
+            : searchListings(catalog, catalogQuery)).map(item => {
             const photoUrl = item.photoPath ? supabase.storage.from('listing-photos').getPublicUrl(item.photoPath).data.publicUrl : null;
             const isSaved = favoriteIds.includes(item.id);
             return <View key={item.id} style={styles.inventoryCard}>
