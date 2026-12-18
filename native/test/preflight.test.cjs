@@ -37,3 +37,14 @@ test('accepts plugin option arrays and rejects blank permission copy', () => {
   const blank = {expo:{...appConfig.expo,plugins:['expo-notifications',['expo-image-picker',{photosPermission:'  '}]]}};
   assert.match(inspectProject({appConfig:blank,packageJson,env,nodeMajor:22}).errors.join(' '),/photosPermission/);
 });
+
+test('rejects React and React Native versions outside the Expo SDK 54 baseline', () => {
+  const drifted = {...packageJson,dependencies:{...packageJson.dependencies,react:'18.2.0','react-native':'0.74.0'}};
+  const errors = inspectProject({appConfig,packageJson:drifted,env,nodeMajor:22}).errors.join(' ');
+  assert.match(errors,/react must match the PartsPlug Expo SDK 54 baseline/);
+  assert.match(errors,/react-native must match the PartsPlug Expo SDK 54 baseline/);
+});
+test('rejects an Expo SDK version drift before native compilation', () => {
+  const drifted = {...packageJson,dependencies:{...packageJson.dependencies,expo:'~53.0.0'}};
+  assert.match(inspectProject({appConfig,packageJson:drifted,env,nodeMajor:22}).errors.join(' '),/expo must match the PartsPlug Expo SDK 54 baseline/);
+});
