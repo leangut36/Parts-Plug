@@ -57,14 +57,14 @@ test('returns the first actionable blocker in checklist order', () => {
 });
 
 test('advances the next action when a listing is published without a photo', () => {
-  const result = getSellerOnboardingProgress(completeProfile, [{ title: 'B58 charge pipe', sold: false }]);
+  const result = getSellerOnboardingProgress(completeProfile, [{ title: 'B58 charge pipe', price: 149.99, sold: false }]);
   assert.equal(result.nextStep.key, 'listingPhoto');
   assert.equal(result.activeListings, 1);
 });
 
 test('completed onboarding has no next action and counts active listings', () => {
   const result = getSellerOnboardingProgress(completeProfile, [
-    { title: 'B58 charge pipe', sold: false, photo_path: 'listings/part-1.jpg' },
+    { title: 'B58 charge pipe', price: 149.99, sold: false, photo_path: 'listings/part-1.jpg' },
     { title: 'M Sport wheels', price: 500, sold: true, photo_path: 'listings/part-2.jpg' }
   ]);
   assert.equal(result.nextStep, null);
@@ -74,7 +74,7 @@ test('completed onboarding has no next action and counts active listings', () =>
 
 test('unpriced, zero-priced, and invalid-priced drafts do not count as published inventory', () => {
   const result = getSellerOnboardingProgress(completeProfile, [
-    { title: 'B58 charge pipe', sold: false },
+    { title: 'B58 charge pipe', price: 149.99, sold: false },
     { title: 'M Sport wheels', price: 0, sold: false, photo_path: 'wheels.jpg' },
     { title: 'Turbo inlet', price: 'not-a-price', sold: false, photo_path: 'turbo.jpg' }
   ]);
