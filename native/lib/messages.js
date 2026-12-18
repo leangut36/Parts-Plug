@@ -10,7 +10,7 @@ function validateMessage(value) {
 }
 
 function messagePreview(value, maxLength = MAX_PREVIEW_LENGTH) {
-  const body = String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
+  const body = String(value ?? '').replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, '').replace(/\\s+/g, ' ').trim();
   const limit = Number.isInteger(maxLength) ? Math.max(1, Math.min(maxLength, MAX_MESSAGE_LENGTH)) : MAX_PREVIEW_LENGTH;
   if (!body) return 'No message preview available';
   if (body.length <= limit) return body;
@@ -41,10 +41,21 @@ function groupConversations(rows, userId, readMarkers = []) {
     }));
 }
 
+// Merge overlapping refresh/realtime batches without rendering duplicate messages.
+// Invalid timestamps are discarded; equal timestamps retain their first-seen order.
 function sortThreadMessages(rows) {
+  const seen = new Set();
   return (Array.isArray(rows) ? rows : [])
-    .filter(row => row && row.id && row.created_at && typeof row.body === 'string')
-    .slice().sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    .map((row, index) => ({ row, index, timestamp: Date.parse(row?.created_at) }))
+    .filter(item => {
+      const row = item.row;
+      if (!row || typeof row.id !== 'string' || !row.id || typeof row.body !== 'string' ||
+          !Number.isFinite(item.timestamp) || seen.has(row.id)) return false;
+      seen.add(row.id);
+      return true;
+    })
+    .sort((a, b) => a.timestamp - b.timestamp || a.index - b.index)
+    .map(item => item.row);
 }
 
 module.exports = { validateMessage, messagePreview, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH, MAX_PREVIEW_LENGTH };
