@@ -104,6 +104,21 @@ function groupBuildsByVehicle(rows, query) {
   });
 }
 
+// Match community projects against a selected garage vehicle using vehicle identity
+// only (year/make/model). Never match a build merely because its description mentions it.
+function filterBuildsForVehicle(rows, vehicle) {
+  if (!vehicle || typeof vehicle !== 'object') return [];
+  const identity = [vehicle.year, vehicle.make, vehicle.model]
+    .map(value => String(value || '').trim()).filter(Boolean);
+  if (identity.length < 2) return [];
+  const tokens = normalizeBuildSearchText(identity.join(' ')).split(' ').filter(Boolean);
+  if (!tokens.length) return [];
+  return filterBuilds(rows, '').filter(build => {
+    const candidate = normalizeBuildSearchText(build.vehicle);
+    return tokens.every(token => candidate.includes(token));
+  });
+}
+
 function validateBuildDraft(draft) {
   const title = String(draft?.title || '').trim();
   const vehicle = String(draft?.vehicle || '').trim();
@@ -114,4 +129,4 @@ function validateBuildDraft(draft) {
   return { ok:true, value:{ title, vehicle, description } };
 }
 
-module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, isOwnedBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, buildSearchRank, filterBuilds, groupBuildsByVehicle, validateBuildDraft };
+module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, isOwnedBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, buildSearchRank, filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle, validateBuildDraft };
