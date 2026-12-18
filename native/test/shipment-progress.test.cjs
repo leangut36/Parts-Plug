@@ -1,0 +1,46 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { summarizeShipmentProgress } = require('../lib/shipment-progress');
+const order = { id: 'o1', status: 'paid', created_at: '2026-12-17T10:00:00Z' };
+const events = [
+  { id: '1', order_id: 'o1', event_type: 'order_created', created_at: '2026-12-17T10:00:00Z' },
+  { id: '2', order_id: 'o1', event_type: 'tracking_added', created_at: '2026-12-17T12:00:00Z' },
+  { id: '3', order_id: 'o1', to_status: 'delivered', created_at: '2026-12-18T10:00:00Z' }
+];
+test('paid order shows placed only', () => {
+  const result = summarizeShipmentProgress(order, events.slice(0, 1));
+  assert.equal(result.currentStage, 'placed');
+  assert.deepEqual(result.stages.map(s => s.complete), [true, false, false]);
+});
+test('tracking event advances shipment and preserves timestamps', () => {
+  const result = summarizeShipmentProgress(order, events.slice(0, 2));
+  assert.equal(result.currentStage, 'shipped');
+  assert.equal(result.hasTracking, true);
+  assert.equal(result.stages[1].timestamp, '2026-12-17T12:00:00.000Z');
+});
+test('delivery event completes all stages', () => {
+  const result = summarizeShipmentProgress({ ...order, status: 'delivered' }, events);
+  assert.deepEqual(result.stages.map(s => s.complete), [true, true, true]);
+  assert.equal(result.currentStage, 'delivered');
+});
+test('ignores events belonging to another order and malformed timestamps', () => {
+  const result = summarizeShipmentProgress(order, [
+    ...events,
+    { id: 'x', order_id: 'other', event_type: 'tracking_added', created_at: '2026-12-17T13:00:00Z' },
+    { id: 'bad', order_id: 'o1', event_type: 'tracking_added', created_at: 'not-a-date' }
+  ]);
+  assert.equal(result.hasTracking, false);
+});
+test('cancelled and refunded orders do not show active progress', () => {
+  for (const status of ['cancelled', 'refunded']) {
+    const result = summarizeShipmentProgress({ ...order, status }, events);
+    assert.equal(result.currentStage, status);
+    assert.deepEqual(result.stages.map(s => s.complete), [false, false, false]);
+    assert.equal(result.terminalStatus, status);
+  }
+});
+test('invalid order returns null and invalid event collection is safe', () => {
+  assert.equal(summarizeShipmentProgress(null, events), null);
+  assert.equal(summarizeShipmentProgress(order, null).currentStage, 'placed');
+});
