@@ -24,6 +24,7 @@ import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehic
 import { summarizeVehicleFitment } from './lib/fitment-explainer';
 import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { orderProgress } from './lib/order-progress';
+import { summarizeShipmentProgress } from './lib/shipment-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { disputeResponseState } from './lib/dispute-response';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
@@ -786,14 +787,14 @@ export default function App() {
             return <View key={order.id} style={styles.inventoryCard}>
               <Text style={styles.inventoryTitle}>{order.role === 'buyer' ? 'Purchase' : 'Sale'} · {order.status.toUpperCase()}</Text>
               <Text style={styles.inventoryPrice}>{formatOrderAmount(order)}</Text>
-              {(() => { const progress = orderProgress(order.status); return <>
-                <Text style={styles.label}>PARTSPLUG ORDER PROGRESS</Text>
-                <Text style={styles.muted}>{progress.known ? progress.current : progress.current}</Text>
-                {progress.steps.map((step, index) => <View key={step.key} style={styles.messageBubble}>
-                  <Text style={styles.messageBody}>{step.state === 'complete' ? '✓ ' : step.state === 'current' ? '● ' : '○ '}{index + 1}. {step.title}</Text>
-                  <Text style={styles.messageTime}>{step.description}</Text>
+              {(() => { const progress = summarizeShipmentProgress(order, orderEvents); return <>
+                <Text style={styles.label}>SHIPMENT MILESTONES</Text>
+                {progress.terminalStatus && <Text style={styles.muted}>Order {progress.terminalStatus}; shipment progress is inactive.</Text>}
+                {progress.stages.map((step, index) => <View key={step.key} style={styles.messageBubble}>
+                  <Text style={styles.messageBody}>{step.complete ? '✓ ' : '○ '}{index + 1}. {step.label}</Text>
+                  <Text style={styles.messageTime}>{step.timestamp ? new Date(step.timestamp).toLocaleString() : 'Not recorded yet'}</Text>
                 </View>)}
-                <Text style={styles.footer}>Milestones reflect order records and buyer confirmation, not independently verified carrier scans.</Text>
+                <Text style={styles.footer}>Milestones use this order's recorded events. Carrier scans are not independently verified by PartsPlug.</Text>
               </>; })()}
               {trackingAttention.state === 'awaiting_dispatch' && <Text style={styles.muted}>Awaiting seller dispatch · tracking has not been recorded.</Text>}
               {trackingAttention.state === 'tracking_unavailable' && <Text style={styles.muted}>Shipment status is recorded, but no valid tracking event is available yet.</Text>}
