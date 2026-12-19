@@ -1,21 +1,31 @@
 const DEFAULT_BUILD_PAGE_SIZE = 30;
 
+// community_builds.id is a PostgreSQL UUID. Restrict cursor IDs to its
+// canonical representation before interpolating them into a PostgREST filter.
+function isBuildCursorId(value) {
+  return typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
 function buildPageCursor(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return null;
   const last = rows[rows.length - 1];
-  if (!last || typeof last.id !== 'string' || !last.id.trim()) return null;
+  if (!last || !isBuildCursorId(last.id)) return null;
   const timestamp = Date.parse(last.created_at || '');
   if (!Number.isFinite(timestamp)) return null;
-  return { createdAt: new Date(timestamp).toISOString(), id: last.id };
+  return { createdAt: new Date(timestamp).toISOString(), id: last.id.toLowerCase() };
 }
 
 function buildPageFilter(cursor) {
-  if (!cursor || typeof cursor.id !== 'string' || !cursor.id.trim()) return null;
+  if (!cursor || !isBuildCursorId(cursor.id)) return null;
   const timestamp = Date.parse(cursor.createdAt || '');
   if (!Number.isFinite(timestamp)) return null;
-  // PostgREST OR filter for descending (created_at, id) keyset pagination.
-  return 'created_at.lt.' + new Date(timestamp).toISOString() +
-    ',and(created_at.eq.' + new Date(timestamp).toISOString() + ',id.lt.' + cursor.id + ')';
+  const id = cursor.id.toLowerCase();
+  const createdAt = new Date(timestamp).toISOString();
+  // UUID validation prevents commas, parentheses, quotes, and filter operators
+  // from being injected into the PostgREST OR expression.
+  return 'created_at.lt.' + createdAt +
+    ',and(created_at.eq.' + createdAt + ',id.lt.' + id + ')';
 }
 
 function mergeBuildPages(existing, incoming) {
@@ -30,4 +40,4 @@ function mergeBuildPages(existing, incoming) {
   });
 }
 
-module.exports = { DEFAULT_BUILD_PAGE_SIZE, buildPageCursor, buildPageFilter, mergeBuildPages };
+module.exports = { DEFAULT_BUILD_PAGE_SIZE, isBuildCursorId, buildPageCursor, buildPageFilter, mergeBuildPages };
