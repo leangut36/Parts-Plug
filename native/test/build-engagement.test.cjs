@@ -25,3 +25,12 @@ test('creates owner-scoped toggle requests and rejects incomplete identity', () 
   assert.equal(buildLikeRequest('', 'u1', false), null);
   assert.equal(buildLikeRequest('b1', '', false), null);
 });
+
+test('reconciles successful like mutations from authoritative database rows', () => {
+  const { reconcileBuildEngagement } = require('../lib/build-engagement');
+  assert.deepEqual(reconcileBuildEngagement([{build_id:'b1',like_count:'7'}],[{build_id:'b1'}],'b1'),{likeCount:7,likedByViewer:true});
+});
+test('reconciliation defaults safely when the count RPC omits a build', () => {
+  const { reconcileBuildEngagement } = require('../lib/build-engagement');
+  assert.deepEqual(reconcileBuildEngagement([],[],'b1'),{likeCount:0,likedByViewer:false});
+});
