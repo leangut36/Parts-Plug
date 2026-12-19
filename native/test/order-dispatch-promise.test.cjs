@@ -31,3 +31,14 @@ test('rejects invalid seller handling preferences', () => {
     assert.equal(orderDispatchPromise(order, days, now).state, 'unavailable');
   }
 });
+
+test('treats the exact advertised deadline as overdue', () => {
+  const result = orderDispatchPromise(order, 2, Date.parse('2026-12-20T12:00:00Z'));
+  assert.equal(result.state, 'dispatch_overdue');
+  assert.equal(result.remainingHours, 0);
+});
+test('reports elapsed hours after the seller promise expires', () => {
+  const result = orderDispatchPromise(order, 1, Date.parse('2026-12-20T15:01:00Z'));
+  assert.equal(result.state, 'dispatch_overdue');
+  assert.equal(result.remainingHours, 3);
+});
