@@ -57,3 +57,30 @@ test('tracking updates replace the original shipment event in progress summary',
   assert.equal(result.trackingEventId, '2');
   assert.equal(result.stages[1].timestamp, '2026-12-17T14:00:00.000Z');
 });
+
+
+test('future-dated shipment and delivery events cannot advance current progress', () => {
+  const now = Date.parse('2026-12-19T12:00:00Z');
+  const result = summarizeShipmentProgress(order, [
+    { id: 'placed', order_id: 'o1', event_type: 'order_created', created_at: '2026-12-17T10:00:00Z' },
+    { id: 'future-ship', order_id: 'o1', event_type: 'tracking_added', created_at: '2026-12-20T10:00:00Z' },
+    { id: 'future-delivery', order_id: 'o1', to_status: 'delivered', created_at: '2026-12-21T10:00:00Z' }
+  ], now);
+  assert.equal(result.currentStage, 'placed');
+  assert.equal(result.hasTracking, false);
+  assert.equal(result.trackingEventId, null);
+  assert.deepEqual(result.stages.map(stage => stage.complete), [true, false, false]);
+  assert.equal(result.stages[1].timestamp, null);
+  assert.equal(result.stages[2].timestamp, null);
+});
+
+test('keeps recorded shipment progress and ignores a later future correction', () => {
+  const now = Date.parse('2026-12-19T12:00:00Z');
+  const result = summarizeShipmentProgress(order, [
+    { id: 'recorded', order_id: 'o1', event_type: 'tracking_added', created_at: '2026-12-18T10:00:00Z' },
+    { id: 'future-correction', order_id: 'o1', event_type: 'tracking_updated', created_at: '2026-12-20T10:00:00Z' }
+  ], now);
+  assert.equal(result.currentStage, 'shipped');
+  assert.equal(result.trackingEventId, 'recorded');
+  assert.equal(result.stages[1].timestamp, '2026-12-18T10:00:00.000Z');
+});
