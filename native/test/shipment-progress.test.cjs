@@ -30,7 +30,8 @@ test('ignores events belonging to another order and malformed timestamps', () =>
     { id: 'x', order_id: 'other', event_type: 'tracking_added', created_at: '2026-12-17T13:00:00Z' },
     { id: 'bad', order_id: 'o1', event_type: 'tracking_added', created_at: 'not-a-date' }
   ]);
-  assert.equal(result.hasTracking, false);
+  assert.equal(result.hasTracking, true);
+  assert.equal(result.trackingEventId, '2');
 });
 test('cancelled and refunded orders do not show active progress', () => {
   for (const status of ['cancelled', 'refunded']) {
