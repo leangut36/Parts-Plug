@@ -132,3 +132,17 @@ test('garage vehicle build filter fails closed for incomplete vehicle identity',
   assert.deepEqual(filterBuildsForVehicle(rows,null),[]);
   assert.deepEqual(filterBuildsForVehicle(rows,{year:2018}),[]);
 });
+
+test('public build search normalizes accented Latin text without dropping letters', () => {
+  const { normalizeBuildSearchText } = require('../lib/builds');
+  assert.equal(normalizeBuildSearchText('Café BMW-X3'), 'cafe bmw x3');
+  const rows = [{id:'accent',owner:'u',title:'Café build',vehicle:'BMW X3'}];
+  assert.deepEqual(filterBuilds(rows, 'cafe').map(build => build.id), ['accent']);
+});
+
+test('public build search preserves non-Latin letters and numbers', () => {
+  const { normalizeBuildSearchText } = require('../lib/builds');
+  assert.equal(normalizeBuildSearchText('東京 BMW X3'), '東京 bmw x3');
+  const rows = [{id:'jp',owner:'u',title:'東京 project',vehicle:'Nissan Z'}];
+  assert.deepEqual(filterBuilds(rows, '東京').map(build => build.id), ['jp']);
+});
