@@ -1,20 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, View, StyleSheet } from 'react-native';
 import { CARRIERS, normalizeShippingPreferences, validateShippingPreferences } from './lib/shipping-preferences';
-import { getSellerOnboardingProgress } from './lib/seller-onboarding';
+import { getSellerOnboardingProgress, SELLER_ONBOARDING_LISTING_SELECT } from './lib/seller-onboarding';
 const initial = {carrier:'USPS',handlingDays:3,domesticShipping:true,localPickup:false,freight:false};
 export default function SellerShippingPreferences({supabase,session}) {
   const [value,setValue]=useState(initial);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
-  const [onboarding,setOnboarding]=useState({items:[],completed:0,total:5,percent:0,ready:false});
+  const [onboarding,setOnboarding]=useState({items:[],completed:0,total:6,percent:0,ready:false});
   useEffect(()=>{
     let alive=true;
     if(!session?.user?.id){setValue(initial);setLoading(false);setOnboarding(getSellerOnboardingProgress({},[]));return;}
     Promise.all([
       supabase.from('seller_shipping_preferences').select('carrier,handling_days,domestic_shipping,local_pickup,freight').eq('user_id',session.user.id).maybeSingle(),
       supabase.from('seller_profiles').select('display_name,bio,specialty,fulfillment_method,handling_days').eq('user_id',session.user.id).maybeSingle(),
-      supabase.from('listings').select('id,sold').eq('user_id',session.user.id).eq('sold',false).limit(1)
+      supabase.from('listings').select(SELLER_ONBOARDING_LISTING_SELECT).eq('user_id',session.user.id).eq('sold',false).limit(20)
     ]).then(([shipping,profile,listings])=>{
       if(!alive)return;
       if(shipping.error)Alert.alert('Shipping preferences unavailable',shipping.error.message);
