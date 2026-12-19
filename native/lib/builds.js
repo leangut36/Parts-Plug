@@ -111,11 +111,11 @@ function filterBuildsForVehicle(rows, vehicle) {
   const identity = [vehicle.year, vehicle.make, vehicle.model]
     .map(value => String(value || '').trim()).filter(Boolean);
   if (identity.length < 2) return [];
-  const tokens = normalizeBuildSearchText(identity.join(' ')).split(' ').filter(Boolean);
-  if (!tokens.length) return [];
+  const requiredTokens = identity.flatMap(value => normalizeBuildSearchText(value).split(' ').filter(Boolean));
+  if (!requiredTokens.length) return [];
   return filterBuilds(rows, '').filter(build => {
-    const candidate = normalizeBuildSearchText(build.vehicle);
-    return tokens.every(token => candidate.includes(token));
+    const candidateTokens = new Set(normalizeBuildSearchText(build.vehicle).split(' ').filter(Boolean));
+    return requiredTokens.every(token => candidateTokens.has(token));
   });
 }
 
