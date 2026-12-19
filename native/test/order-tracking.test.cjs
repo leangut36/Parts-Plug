@@ -147,3 +147,12 @@ test('uses the latest corrected tracking event and ignores future corrections', 
   assert.equal(result.carrier, 'FedEx');
   assert.equal(result.trackingNumber, '1234567890');
 });
+
+
+test('recognizes common full carrier names when generating buyer tracking links', () => {
+  assert.equal(carrierTrackingUrl('United Parcel Service', '1Z999AA123'), 'https://www.ups.com/track?tracknum=1Z999AA123');
+  assert.equal(carrierTrackingUrl('United States Postal Service', '94001111222233334444'), 'https://tools.usps.com/go/TrackConfirmAction?tLabels=94001111222233334444');
+  assert.equal(carrierTrackingUrl('FedEx Express', '1234567890'), 'https://www.fedex.com/fedextrack/?trknbr=1234567890');
+  assert.equal(carrierTrackingUrl('DHL Express', '1234567890'), 'https://www.dhl.com/global-en/home/tracking.html?tracking-id=1234567890');
+  assert.equal(carrierTrackingUrl('United Parcel', '12345678'), null);
+});
