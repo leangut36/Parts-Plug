@@ -778,7 +778,7 @@ export default function App() {
             <Text style={styles.sectionHeading}>SELLER LAUNCH CHECKLIST · {sellerOnboarding.percent}%</Text>
             <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${sellerOnboarding.percent}%` }]} /></View>
             {sellerOnboarding.items.map(item => <Text key={item.key} style={item.complete ? styles.success : styles.muted}>{item.complete ? "✓" : "○"} {item.label}</Text>)}
-            <Text style={styles.muted}>{sellerOnboarding.ready ? "Your storefront is ready for buyers." : `${sellerOnboarding.total - sellerOnboarding.completed} steps remaining to complete your storefront.`}</Text>
+            <Text style={styles.muted}>{sellerOnboarding.readiness.headline + " " + sellerOnboarding.readiness.detail}</Text>
             {!!sellerOnboarding.nextStep && <Text style={styles.success}>NEXT ACTION: {sellerOnboarding.nextStep.label}</Text>}
             <Text style={styles.muted}>Active listings: {sellerOnboarding.activeListings}</Text>
           </View>
