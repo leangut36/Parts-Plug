@@ -83,7 +83,7 @@ function latestShipmentTracking(order, events = [], nowMs = Date.now()) {
     .filter(event => event && event.order_id === order.id && event.created_at)
     .map(event => ({ event, timestamp: Date.parse(event.created_at) }))
     .filter(item => Number.isFinite(item.timestamp) && item.timestamp <= nowMs &&
-      item.event.event_type === 'tracking_added' &&
+      (item.event.event_type === 'tracking_added' || item.event.event_type === 'tracking_updated') &&
       carrierTrackingUrl(item.event.carrier, item.event.tracking_number))
     .sort((a, b) => b.timestamp - a.timestamp || String(b.event.id || '').localeCompare(String(a.event.id || '')));
   if (candidates.length) {
