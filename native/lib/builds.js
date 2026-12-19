@@ -44,7 +44,7 @@ function normalizeBuild(row) {
 function normalizeBuildSearchText(value) {
   return String(value || '')
     .normalize('NFKD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/\\p{M}/gu, '')
     .toLocaleLowerCase()
     .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
     .trim()
