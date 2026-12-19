@@ -104,8 +104,8 @@ function groupBuildsByVehicle(rows, query) {
   });
 }
 
-// Match community projects against a selected garage vehicle using vehicle identity
-// only (year/make/model). Never match a build merely because its description mentions it.
+// Match community projects against a selected garage vehicle using exact identity
+// tokens (year/make/model, plus optional trim/engine). Description mentions never count.
 function filterBuildsForVehicle(rows, vehicle) {
   if (!vehicle || typeof vehicle !== 'object') return [];
   const identity = [vehicle.year, vehicle.make, vehicle.model, vehicle.trim, vehicle.engine]
