@@ -42,7 +42,13 @@ function getSellerOnboardingProgress(profile, listings) {
     ready: completed === items.length,
     remainingItems,
     nextStep,
-    activeListings
+    activeListings,
+    readiness: {
+      state: completed === items.length ? 'ready' : 'incomplete',
+      headline: completed === items.length ? 'Your storefront is ready for buyers.' : (items.length - completed) + ' launch requirements remaining',
+      detail: completed === items.length ? activeListings + ' active priced listing(s) meet the launch checklist.' : 'Complete ' + (remainingItems[0]?.label || 'the remaining checklist') + ' to move toward a buyer-ready storefront.',
+      blockingKeys: remainingItems.map(item => item.key)
+    }
   };
 }
 
