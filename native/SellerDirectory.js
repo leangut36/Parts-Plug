@@ -4,6 +4,7 @@ import { searchSellers, toggleFollowed } from './lib/sellers';
 import { summarizeStorefrontInventory } from './lib/storefront-inventory';
 import { indexSellerReviewSummaries } from './lib/seller-review-summary';
 import { sellerTrustLabel } from './lib/seller-trust-label';
+import { rankSellerDirectory } from './lib/seller-directory-ranking';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
 import { STOREFRONT_PAGE_SIZE, storefrontPageRange, mergeStorefrontPages } from './lib/storefront-pagination';
 
@@ -11,6 +12,8 @@ export default function SellerDirectory({ supabase, session }) {
   const [rows, setRows] = useState([]);
   const [query, setQuery] = useState('');
   const [fulfillment, setFulfillment] = useState('all');
+  const [sellerSort, setSellerSort] = useState('name');
+  const [minimumReviews, setMinimumReviews] = useState(0);
   const [followed, setFollowed] = useState([]);
   const [activeSeller, setActiveSeller] = useState(null);
   const [listings, setListings] = useState([]);
@@ -84,7 +87,7 @@ export default function SellerDirectory({ supabase, session }) {
     setStoreLoadingMore(false);
   }
 
-  const visible = searchSellers(rows, query, fulfillment).filter(s => s.userId !== session?.user?.id);
+  const visible = rankSellerDirectory(searchSellers(rows, query, fulfillment).filter(s => s.userId !== session?.user?.id), reviewSummaries, { sort: sellerSort, minReviews: minimumReviews });
   const storefrontSummary = summarizeStorefrontInventory(listings);
   const availableStoreCategories = storefrontCategories(listings);
   const visibleStoreListings = discoverStorefrontListings(listings, { category: storeCategory, sort: storeSort });
@@ -95,6 +98,14 @@ export default function SellerDirectory({ supabase, session }) {
     <TextInput value={query} onChangeText={setQuery} placeholder="Search shop, specialty or description…" placeholderTextColor="#777" style={styles.input} />
     <View style={styles.filters}>
       {[{value:"all",label:"All shops"},{value:"shipping",label:"Ships"},{value:"pickup",label:"Pickup"}].map(option => <Pressable key={option.value} onPress={() => setFulfillment(option.value)} style={[styles.filter, fulfillment === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+    </View>
+    <Text style={styles.meta}>SORT SELLERS</Text>
+    <View style={styles.filters}>
+      {[{value:'name',label:'Shop name'},{value:'top_rated',label:'Top rated'}].map(option => <Pressable key={option.value} onPress={() => setSellerSort(option.value)} style={[styles.filter, sellerSort === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+    </View>
+    <Text style={styles.meta}>REVIEW REQUIREMENT</Text>
+    <View style={styles.filters}>
+      {[{value:0,label:'Any feedback'},{value:5,label:'5+ reviews'},{value:20,label:'20+ reviews'}].map(option => <Pressable key={option.value} onPress={() => setMinimumReviews(option.value)} style={[styles.filter, minimumReviews === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
     </View>
     <Pressable onPress={refresh} disabled={loading} style={styles.button}><Text style={styles.buttonText}>{loading ? 'Refreshing sellers…' : 'Refresh seller directory'}</Text></Pressable>
     {!!error && <Text style={styles.error}>{error}</Text>}
