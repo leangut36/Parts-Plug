@@ -44,3 +44,15 @@ test('invalid order returns null and invalid event collection is safe', () => {
   assert.equal(summarizeShipmentProgress(null, events), null);
   assert.equal(summarizeShipmentProgress(order, null).currentStage, 'placed');
 });
+
+
+test('tracking updates replace the original shipment event in progress summary', () => {
+  const result = summarizeShipmentProgress(order, [
+    { id: '1', order_id: 'o1', event_type: 'tracking_added', created_at: '2026-12-17T12:00:00Z' },
+    { id: '2', order_id: 'o1', event_type: 'tracking_updated', created_at: '2026-12-17T14:00:00Z' }
+  ]);
+  assert.equal(result.currentStage, 'shipped');
+  assert.equal(result.hasTracking, true);
+  assert.equal(result.trackingEventId, '2');
+  assert.equal(result.stages[1].timestamp, '2026-12-17T14:00:00.000Z');
+});
