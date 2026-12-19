@@ -35,6 +35,7 @@ import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
 import { uploadDisputeEvidence } from './lib/dispute-evidence-upload';
 import { createDisputeEvidenceLink } from './lib/dispute-evidence-link';
 import { summarizeSellerDispatchQueue } from './lib/seller-dispatch-queue';
+import { orderDispatchPromise } from './lib/order-dispatch-promise';
 import { shipmentAttention } from './lib/shipment-attention';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -259,7 +260,21 @@ export default function App() {
         .order('created_at', { ascending: false }).limit(50);
       if (error) throw error;
       const normalized = (data || []).map(row => normalizeOrder({ ...row, viewerRole: row.buyer_id === session.user.id ? 'buyer' : 'seller' })).filter(Boolean);
-      setOrders(normalized);
+      // Seller profiles are publicly readable; expose only the advertised handling window,
+      // never private shipping preferences, to calculate a buyer-facing dispatch promise.
+      const sellerIds = [...new Set(normalized.map(order => order.sellerId).filter(Boolean))];
+      let handlingBySeller = {};
+      if (sellerIds.length) {
+        const { data: sellerRows, error: sellerError } = await supabase.from('seller_profiles')
+          .select('user_id,handling_days').in('user_id', sellerIds);
+        if (sellerError) throw sellerError;
+        handlingBySeller = Object.fromEntries((sellerRows || []).map(row => [row.user_id, row.handling_days]));
+      }
+      const ordersWithPromises = normalized.map(order => ({
+        ...order,
+        dispatchPromise: orderDispatchPromise(order, handlingBySeller[order.sellerId])
+      }));
+      setOrders(ordersWithPromises);
       const ids = normalized.map(order => order.id);
       if (!ids.length) { setOrderEvents([]); setDisputes([]); setDisputeNotes([]); setOrderReviews([]); setDisputeEvidence([]); return; }
       const disputeResult = await supabase.from('test_order_disputes').select('order_id,reason,details,status,created_at,resolution_note,seller_responded_at').in('order_id', ids);
@@ -844,6 +859,15 @@ export default function App() {
             return <View key={order.id} style={styles.inventoryCard}>
               <Text style={styles.inventoryTitle}>{order.role === 'buyer' ? 'Purchase' : 'Sale'} · {order.status.toUpperCase()}</Text>
               <Text style={styles.inventoryPrice}>{formatOrderAmount(order)}</Text>
+              {order.role === 'buyer' && order.status === 'paid' && order.testMode && order.dispatchPromise?.state !== 'unavailable' && <View style={styles.messageBubble}>
+                <Text style={styles.messageBody}>{order.dispatchPromise.state === 'dispatch_overdue' ? 'Seller dispatch deadline passed' : 'Seller dispatch promise'}</Text>
+                <Text style={order.dispatchPromise.state === 'dispatch_overdue' ? styles.error : styles.messageTime}>
+                  {order.dispatchPromise.state === 'dispatch_overdue'
+                    ? String(order.dispatchPromise.remainingHours) + ' hour(s) past the advertised handling deadline'
+                    : 'Dispatch expected by ' + new Date(order.dispatchPromise.dueAt).toLocaleString() + ' · ' + order.dispatchPromise.remainingHours + ' hour(s) remaining'}
+                </Text>
+                <Text style={styles.messageTime}>Based on the seller's public handling-time setting; this is not a carrier delivery estimate.</Text>
+              </View>}
               {(() => { const progress = summarizeShipmentProgress(order, orderEvents); return <>
                 <Text style={styles.label}>SHIPMENT MILESTONES</Text>
                 {progress.terminalStatus && <Text style={styles.muted}>Order {progress.terminalStatus}; shipment progress is inactive.</Text>}
