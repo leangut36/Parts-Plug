@@ -129,4 +129,23 @@ function validateBuildDraft(draft) {
   return { ok:true, value:{ title, vehicle, description } };
 }
 
-module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, isOwnedBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, buildSearchRank, filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle, validateBuildDraft };
+function summarizeBuildEngagement(builds, likes, viewerId) {
+  const rows = Array.isArray(builds) ? builds : [];
+  const validBuildIds = new Set(rows.map(build => build && build.id).filter(id => typeof id === 'string' && id));
+  const byBuild = new Map();
+  const viewerLikes = new Set();
+  for (const like of Array.isArray(likes) ? likes : []) {
+    if (!like || typeof like.build_id !== 'string' || !validBuildIds.has(like.build_id) ||
+        typeof like.user_id !== 'string' || !like.user_id) continue;
+    if (!byBuild.has(like.build_id)) byBuild.set(like.build_id, new Set());
+    byBuild.get(like.build_id).add(like.user_id);
+    if (typeof viewerId === 'string' && viewerId && like.user_id === viewerId) viewerLikes.add(like.build_id);
+  }
+  return rows.map(build => ({
+    ...build,
+    likeCount: byBuild.get(build.id)?.size || 0,
+    likedByViewer: viewerLikes.has(build.id)
+  }));
+}
+
+module.exports = { MAX_BUILD_TITLE, MAX_BUILD_VEHICLE, MAX_BUILD_DESCRIPTION, MAX_BUILD_PHOTOS, isSafeBuildPhotoPath, isOwnedBuildPhotoPath, normalizeBuild, normalizeBuildSearchText, buildSearchRank, filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle, summarizeBuildEngagement, validateBuildDraft };
