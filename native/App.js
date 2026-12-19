@@ -823,12 +823,12 @@ export default function App() {
             const queue = summarizeSellerDispatchQueue(orders.map(order => ({
               id: order.id, seller_id: order.sellerId, status: order.status,
               test_mode: order.testMode, created_at: order.createdAt
-            })), session?.user?.id);
+            })), session?.user?.id, Date.now(), Number(profile.handling_days));
             return queue.count > 0 ? <View style={styles.inventoryCard}>
               <Text style={styles.inventoryTitle}>SELLER DISPATCH QUEUE · {queue.count}</Text>
               <Text style={styles.muted}>Paid test order(s) awaiting your tracking details.</Text>
               <Text style={styles.footer}>Oldest waiting: {queue.oldestAgeHours} hour(s) · Order {queue.oldestOrderId}</Text>
-              {queue.attentionCount > 0 && <Text style={styles.footer}>{queue.attentionCount} order(s) have waited at least 24 hours. Review these dispatches first.</Text>}
+              {queue.attentionCount > 0 && <Text style={styles.footer}>{queue.attentionCount} order(s) have exceeded your ${Number(profile.handling_days) || 3}-day handling window. Review these dispatches first.</Text>}
             </View> : null;
           })()}
           <Text style={styles.sectionHeading}>ORDERS & TRACKING</Text>
