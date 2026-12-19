@@ -56,8 +56,20 @@ function buildOrderTimeline(order, events = []) {
     .map(({ _timestamp, _index, ...event }) => event);
 }
 
+const CARRIER_ALIASES = Object.freeze({
+  ups: 'ups',
+  unitedparcelservice: 'ups',
+  usps: 'usps',
+  unitedstatespostalservice: 'usps',
+  fedex: 'fedex',
+  fedexexpress: 'fedex',
+  dhl: 'dhl',
+  dhlexpress: 'dhl'
+});
+
 function carrierTrackingUrl(carrier, trackingNumber) {
-  const key = String(carrier || '').toLowerCase().replace(/[^a-z]/g, '');
+  const entered = String(carrier || '').toLowerCase().replace(/[^a-z]/g, '');
+  const key = CARRIER_ALIASES[entered];
   const raw = String(trackingNumber || '').trim();
   // Apply the same conservative format accepted when a seller records shipment.
   // This prevents untrusted legacy/database values from becoming arbitrary query strings.
