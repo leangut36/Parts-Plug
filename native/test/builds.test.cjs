@@ -172,3 +172,24 @@ test('garage build matching can narrow by supplied trim and engine tokens', () =
     ['m40i']
   );
 });
+
+test('public build engagement aggregates unique likes and identifies the viewer without exposing liker identities', () => {
+  const { summarizeBuildEngagement } = require('../lib/builds');
+  const builds = [{id:'a',title:'Track X3'}, {id:'b',title:'Civic'}];
+  const likes = [
+    {build_id:'a',user_id:'viewer'}, {build_id:'a',user_id:'viewer'},
+    {build_id:'a',user_id:'other'}, {build_id:'b',user_id:'other'},
+    {build_id:'unknown',user_id:'viewer'}, {build_id:'b',user_id:''}
+  ];
+  assert.deepEqual(summarizeBuildEngagement(builds, likes, 'viewer'), [
+    {id:'a',title:'Track X3',likeCount:2,likedByViewer:true},
+    {id:'b',title:'Civic',likeCount:1,likedByViewer:false}
+  ]);
+});
+
+test('public build engagement handles missing arrays and anonymous viewers safely', () => {
+  const { summarizeBuildEngagement } = require('../lib/builds');
+  assert.deepEqual(summarizeBuildEngagement(null, null, null), []);
+  assert.deepEqual(summarizeBuildEngagement([{id:'a'}], [{build_id:'a',user_id:'u'}], null),
+    [{id:'a',likeCount:1,likedByViewer:false}]);
+});
