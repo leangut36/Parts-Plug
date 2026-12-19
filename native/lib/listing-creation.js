@@ -12,7 +12,7 @@ function validateListingDraft(draft){
   const title=clean(draft.title), priceText=clean(draft.price), brand=clean(draft.brand), category=clean(draft.category), fitment=clean(draft.fitment), condition=clean(draft.condition), description=clean(draft.description,true);
   if([title,priceText,brand,category,fitment,condition,description].some(value=>value===null))return {ok:false,error:'Remove unsupported invisible control characters from listing details.'};
   if(title.length<1||title.length>MAX_TITLE)return {ok:false,error:'Title must be 1–80 characters.'};
-  if(!priceText||!/^(?:\\d+)(?:\\.\\d{1,2})?$/.test(priceText))return {ok:false,error:'Enter a valid price with up to two decimal places.'};
+  if(!priceText||!/^(?:\d+)(?:\.\d{1,2})?$/.test(priceText))return {ok:false,error:'Enter a valid price with up to two decimal places.'};
   const price=Number(priceText);
   if(!Number.isFinite(price)||price<=0||price>MAX_PRICE)return {ok:false,error:'Price must be greater than zero and no more than 1,000,000.'};
   if(!brand||brand.length>60)return {ok:false,error:'Brand is required (maximum 60 characters).'};
