@@ -146,3 +146,29 @@ test('public build search preserves non-Latin letters and numbers', () => {
   const rows = [{id:'jp',owner:'u',title:'東京 project',vehicle:'Nissan Z'}];
   assert.deepEqual(filterBuilds(rows, '東京').map(build => build.id), ['jp']);
 });
+
+test('garage build matching uses exact vehicle tokens and rejects substring collisions', () => {
+  const { filterBuildsForVehicle } = require('../lib/builds');
+  const rows = [
+    {id:'exact',owner:'u',title:'Exact',vehicle:'2018 BMW X3 M40i'},
+    {id:'model-collision',owner:'v',title:'X30',vehicle:'2018 BMW X30 M40i'},
+    {id:'year-collision',owner:'w',title:'Year',vehicle:'20180 BMW X3 M40i'},
+    {id:'description-only',owner:'x',title:'Mention',vehicle:'Civic Si',description:'2018 BMW X3'}
+  ];
+  assert.deepEqual(
+    filterBuildsForVehicle(rows, {year:2018, make:'BMW', model:'X3'}).map(row => row.id),
+    ['exact']
+  );
+});
+
+test('garage build matching can narrow by supplied trim and engine tokens', () => {
+  const { filterBuildsForVehicle } = require('../lib/builds');
+  const rows = [
+    {id:'m40i',owner:'u',title:'M40i',vehicle:'2018 BMW X3 M40i B58'},
+    {id:'sdrive',owner:'v',title:'sDrive',vehicle:'2018 BMW X3 sDrive30i B46'}
+  ];
+  assert.deepEqual(
+    filterBuildsForVehicle(rows, {year:2018, make:'BMW', model:'X3', trim:'M40i', engine:'B58'}).map(row => row.id),
+    ['m40i']
+  );
+});
