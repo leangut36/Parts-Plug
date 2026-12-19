@@ -4,7 +4,10 @@ const { getSellerOnboardingProgress, SELLER_ONBOARDING_LISTING_SELECT } = requir
 
 test('onboarding inventory query selects every field required to verify a launch-ready listing and photo', () => {
   for (const field of ['id', 'title', 'price', 'sold', 'photo_path', 'photos']) {
-    assert.match(SELLER_ONBOARDING_LISTING_SELECT.split(',').map(value => value.trim()), new RegExp('^' + field + '
+    assert.ok(SELLER_ONBOARDING_LISTING_SELECT.split(',').map(value => value.trim()).includes(field));
+  }
+});
+
 const completeProfile = { display_name: 'Northside Parts', bio: 'Quality OEM and performance parts for enthusiasts.', specialty: 'BMW and Honda', fulfillment_method: 'shipping', handling_days: '3' };
 
 test('empty seller profile starts at zero', () => {
