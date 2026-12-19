@@ -44,11 +44,11 @@ function normalizeBuild(row) {
 function normalizeBuildSearchText(value) {
   return String(value || '')
     .normalize('NFKD')
-    .replace(/\\p{M}/gu, '')
+    .replace(/\p{M}/gu, '')
     .toLocaleLowerCase()
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-    .replace(/\\s+/g, ' ');
+    .replace(/\s+/g, ' ');
 }
 
 // Prefer a close title/vehicle match over a description-only mention. Recency
