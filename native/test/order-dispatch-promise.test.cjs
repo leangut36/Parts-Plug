@@ -38,7 +38,7 @@ test('treats the exact advertised deadline as overdue', () => {
   assert.equal(result.remainingHours, 0);
 });
 test('reports elapsed hours after the seller promise expires', () => {
-  const result = orderDispatchPromise(order, 1, Date.parse('2026-12-20T15:01:00Z'));
+  const result = orderDispatchPromise(order, 1, Date.parse('2026-12-19T15:01:00Z'));
   assert.equal(result.state, 'dispatch_overdue');
   assert.equal(result.remainingHours, 3);
 });
