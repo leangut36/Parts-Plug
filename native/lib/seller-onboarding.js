@@ -1,3 +1,5 @@
+const SELLER_ONBOARDING_LISTING_SELECT = 'id,title,price,sold,photo_path,photos';
+
 const steps = [
   { key: 'shopName', label: 'Add a shop name', complete: p => String(p?.display_name || '').trim().length >= 2 },
   { key: 'shopStory', label: 'Describe your shop', complete: p => String(p?.bio || '').trim().length >= 20 },
@@ -44,4 +46,4 @@ function getSellerOnboardingProgress(profile, listings) {
   };
 }
 
-module.exports = { getSellerOnboardingProgress, isLaunchReadyListing, hasListingPhoto };
+module.exports = { getSellerOnboardingProgress, isLaunchReadyListing, hasListingPhoto, SELLER_ONBOARDING_LISTING_SELECT };
