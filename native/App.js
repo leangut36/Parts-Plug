@@ -19,7 +19,7 @@ import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle } from './lib/builds';
 import { DEFAULT_BUILD_PAGE_SIZE, buildPageCursor, buildPageFilter, mergeBuildPages } from './lib/build-pagination';
-import { normalizeBuildEngagement } from './lib/build-engagement';
+import { normalizeBuildEngagement, reconcileBuildEngagement } from './lib/build-engagement';
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { summarizeVehicleFitment, filterListingsByFitmentConfidence } from './lib/fitment-explainer';
@@ -622,8 +622,24 @@ export default function App() {
         ? await supabase.from('community_build_likes').delete().eq('build_id', build.id).eq('user_id', session.user.id)
         : await supabase.from('community_build_likes').insert({ build_id: build.id, user_id: session.user.id });
       if (result.error) throw result.error;
-      setLikedBuildIds(current => isLiked ? current.filter(id => id !== build.id) : [...current, build.id]);
-      setBuildLikeCounts(current => ({ ...current, [build.id]: Math.max(0, (current[build.id] || 0) + (isLiked ? -1 : 1)) }));
+      // Reconcile with the database so likes from other devices are not lost
+      // behind a stale local +/- counter.
+      const [counts, ownLikes] = await Promise.all([
+        supabase.rpc('community_build_like_counts', { p_build_ids: [build.id] }),
+        supabase.from('community_build_likes').select('build_id')
+          .eq('build_id', build.id).eq('user_id', session.user.id).maybeSingle()
+      ]);
+      if (!counts.error && !ownLikes.error) {
+        const engagement = reconcileBuildEngagement(counts.data, ownLikes.data ? [ownLikes.data] : [], build.id);
+        setLikedBuildIds(current => engagement.likedByViewer
+          ? (current.includes(build.id) ? current : [...current, build.id])
+          : current.filter(id => id !== build.id));
+        setBuildLikeCounts(current => ({ ...current, [build.id]: engagement.likeCount }));
+      } else {
+        console.warn('Build like saved; engagement will refresh on the next gallery load.');
+        setLikedBuildIds(current => isLiked ? current.filter(id => id !== build.id) : [...current, build.id]);
+        setBuildLikeCounts(current => ({ ...current, [build.id]: Math.max(0, (current[build.id] || 0) + (isLiked ? -1 : 1)) }));
+      }
     } catch (error) { Alert.alert('Like not updated', error.message); }
     finally { setBuildLikeBusy(current => current.filter(id => id !== build.id)); }
   }
