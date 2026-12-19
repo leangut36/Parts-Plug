@@ -42,5 +42,5 @@ test('buyers can opt into partial matches with an explicit unconfirmed label', (
 test('garage fitment filtering composes with text search and sold visibility', () => {
  const rows = [...fitmentRows, { id:'sold', user_id:'s', title:'Exact kit sold', fitment:'2018 BMW X3; trim: M40i; engine: B58', sold:true }];
  assert.deepEqual(searchListings(rows, 'kit', false, { vehicle }).map(x=>x.id), ['exact']);
- assert.deepEqual(searchListings(rows, 'kit', true, { vehicle }).map(x=>x.id), ['sold','exact']);
+ assert.deepEqual(searchListings(rows, 'kit', true, { vehicle }).map(x=>x.id), ['exact','sold']);
 });
