@@ -11,8 +11,12 @@ function normalizeBuildEngagement(countRows, ownRows) {
   }
   return { counts, likedIds };
 }
+function reconcileBuildEngagement(countRows, ownRows, buildId) {
+  const normalized = normalizeBuildEngagement(countRows, ownRows);
+  return { likeCount: normalized.counts[buildId] || 0, likedByViewer: normalized.likedIds.includes(buildId) };
+}
 function buildLikeRequest(buildId, userId, isLiked) {
   if (typeof buildId !== 'string' || !buildId.trim() || typeof userId !== 'string' || !userId.trim()) return null;
   return { table: 'community_build_likes', operation: isLiked ? 'delete' : 'insert', buildId: buildId.trim(), userId: userId.trim() };
 }
-module.exports = { normalizeBuildEngagement, buildLikeRequest };
+module.exports = { normalizeBuildEngagement, reconcileBuildEngagement, buildLikeRequest };
