@@ -3,6 +3,12 @@
 const OPEN_STATUSES = new Set(['open', 'reviewing']);
 const CLOSED_STATUSES = new Set(['resolved', 'declined']);
 
+function validTimestamp(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
 function disputeResponseState(dispute) {
   if (!dispute || typeof dispute !== 'object') return null;
   const status = String(dispute.status || '');
@@ -12,22 +18,19 @@ function disputeResponseState(dispute) {
   if (!OPEN_STATUSES.has(status)) return null;
 
   const respondedAt = dispute.seller_responded_at || dispute.sellerRespondedAt || null;
-  if (respondedAt) {
-    const parsed = Date.parse(respondedAt);
-    if (Number.isFinite(parsed)) {
-      return { kind: 'responded', timestamp: new Date(parsed).toISOString(), label: 'Seller responded' };
-    }
+  const responseTimestamp = validTimestamp(respondedAt);
+  if (responseTimestamp) {
+    return { kind: 'responded', timestamp: responseTimestamp, label: 'Seller responded' };
   }
 
-  // Keep the buyer-facing dispute timeline anchored to when the case was opened.
-  // Do not imply an SLA or response deadline that the marketplace has not defined.
+  // An invalid response timestamp must never be presented as proof of a seller
+  // response. Fall back to the dispute's opening time and keep the case waiting.
   const openedAt = dispute.created_at || dispute.createdAt || null;
-  const openedTime = openedAt ? Date.parse(openedAt) : NaN;
   return {
     kind: 'waiting',
-    timestamp: Number.isFinite(openedTime) ? new Date(openedTime).toISOString() : null,
+    timestamp: validTimestamp(openedAt),
     label: 'Waiting for seller response'
   };
 }
 
-module.exports = { disputeResponseState };
+module.exports = { disputeResponseState, validTimestamp };
