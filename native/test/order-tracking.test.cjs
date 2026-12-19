@@ -134,3 +134,16 @@ test('falls back to order tracking when every shipment event is future-dated', (
   assert.equal(result.sourceEventId, null);
   assert.equal(result.carrier, 'USPS');
 });
+
+test('uses the latest corrected tracking event and ignores future corrections', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const now = Date.parse('2026-12-19T06:00:00Z');
+  const result = latestShipmentTracking({ id: 'o1' }, [
+    { id: 'initial', order_id: 'o1', event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-17T06:00:00Z' },
+    { id: 'corrected', order_id: 'o1', event_type: 'tracking_updated', carrier: 'FedEx', tracking_number: '1234567890', created_at: '2026-12-18T06:00:00Z' },
+    { id: 'future-correction', order_id: 'o1', event_type: 'tracking_updated', carrier: 'DHL', tracking_number: '123456789012', created_at: '2026-12-20T06:00:00Z' }
+  ], now);
+  assert.equal(result.sourceEventId, 'corrected');
+  assert.equal(result.carrier, 'FedEx');
+  assert.equal(result.trackingNumber, '1234567890');
+});
