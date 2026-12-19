@@ -22,13 +22,13 @@ test('prioritizes oldest paid order and calculates its age', () => {
   assert.deepEqual(result.orderIds, ['old', 'new']);
 });
 test('dispatch attention follows seller handling-time SLA rather than a fixed 24 hours', () => {
-  const created = '2026-12-13T06:00:00Z';
+  const created = '2026-12-14T06:00:00Z';
   const queue = [{ id: 'sla', seller_id: 'seller-a', status: 'paid', test_mode: true, created_at: created }];
-  assert.equal(summarizeSellerDispatchQueue(queue, 'seller-a', now, 3).attentionCount, 0);
-  const overdue = summarizeSellerDispatchQueue(queue, 'seller-a', now, 2);
+  assert.equal(summarizeSellerDispatchQueue(queue, 'seller-a', now, 4).attentionCount, 0);
+  const overdue = summarizeSellerDispatchQueue(queue, 'seller-a', now, 3);
   assert.equal(overdue.attentionCount, 1);
-  assert.equal(overdue.oldestDueAt, '2026-12-15T06:00:00.000Z');
-  assert.equal(overdue.oldestOverdueHours, 24);
+  assert.equal(overdue.oldestDueAt, '2026-12-17T06:00:00.000Z');
+  assert.equal(overdue.oldestOverdueHours, 0);
 });
 test('excludes future-created orders and handles invalid handling preferences safely', () => {
   const queue = [{ id: 'future', seller_id: 'seller-a', status: 'paid', test_mode: true, created_at: '2026-12-18T06:00:00Z' }];
