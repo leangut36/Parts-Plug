@@ -108,7 +108,7 @@ function groupBuildsByVehicle(rows, query) {
 // only (year/make/model). Never match a build merely because its description mentions it.
 function filterBuildsForVehicle(rows, vehicle) {
   if (!vehicle || typeof vehicle !== 'object') return [];
-  const identity = [vehicle.year, vehicle.make, vehicle.model]
+  const identity = [vehicle.year, vehicle.make, vehicle.model, vehicle.trim, vehicle.engine]
     .map(value => String(value || '').trim()).filter(Boolean);
   if (identity.length < 2) return [];
   const requiredTokens = identity.flatMap(value => normalizeBuildSearchText(value).split(' ').filter(Boolean));
