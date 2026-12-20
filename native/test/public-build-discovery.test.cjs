@@ -47,3 +47,16 @@ test('summarizes creators and engagement without exposing liker identities', () 
 test('returns a safe empty summary for missing input', () => {
   assert.deepEqual(summarizePublicBuilds(null), { buildCount: 0, creatorCount: 0, totalLikes: 0, mostLikedBuildId: null });
 });
+
+test('ranks the loaded gallery by live aggregate likes and keeps newest as the default', () => {
+  const { rankBuildsByEngagement } = require('../lib/public-build-discovery');
+  const counts = { older: 8, popular: 8, new: 1 };
+  assert.deepEqual(rankBuildsByEngagement(builds, counts, 'popular').map(row => row.id), ['popular', 'older', 'new']);
+  assert.deepEqual(rankBuildsByEngagement(builds, counts).map(row => row.id), ['new', 'popular', 'older']);
+});
+
+test('treats missing or malformed aggregate counts as zero and sorts deterministically', () => {
+  const { rankBuildsByEngagement } = require('../lib/public-build-discovery');
+  const rows = [{ id: 'b', created_at: 'bad' }, { id: 'a', created_at: 'bad' }];
+  assert.deepEqual(rankBuildsByEngagement(rows, { b: -2, a: '99' }, 'popular').map(row => row.id), ['a', 'b']);
+});
