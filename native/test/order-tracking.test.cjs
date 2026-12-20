@@ -189,3 +189,12 @@ test('uses clear buyer-facing labels for order and shipment events', () => {
   assert.equal(orderEventLabel('custom_event_type'), 'custom event type');
   assert.equal(orderEventLabel(null), 'Order update');
 });
+
+
+test('buyer order UI does not revive stale order-level tracking after a correction is rejected', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'App.js'), 'utf8');
+  assert.match(app, /const trackingUrl = shipmentTracking\?\.trackingUrl \|\| null;/);
+  assert.doesNotMatch(app, /shipmentTracking\?\.trackingUrl \|\| carrierTrackingUrl\(order\.carrier, order\.trackingNumber\)/);
+});
