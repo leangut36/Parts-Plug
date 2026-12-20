@@ -21,9 +21,13 @@ function vehicleFitmentExplanation(listing, vehicle) {
   if (!vehicle || !Number.isInteger(Number(vehicle.year)) || !vehicle.make || !vehicle.model) {
     return { compatible: false, reason: 'vehicle_incomplete', label: 'Complete your vehicle details' };
   }
+  const year = Number(vehicle.year);
+  if (year < 1886 || year > 2100) {
+    return { compatible: false, reason: 'invalid_vehicle_year', label: 'Check the vehicle model year' };
+  }
   const raw = String(listing?.fitment || '').trim();
   if (!raw) return { compatible: false, reason: 'fitment_missing', label: 'Seller has not specified fitment' };
-  if (!fitmentIncludesYear(raw, Number(vehicle.year))) return { compatible: false, reason: 'year_mismatch', label: 'Model year not listed' };
+  if (!fitmentIncludesYear(raw, year)) return { compatible: false, reason: 'year_mismatch', label: 'Model year not listed' };
   const text = normalizeFitmentText(raw);
   const make = normalizeFitmentText(vehicle.make);
   const model = normalizeFitmentText(vehicle.model);
