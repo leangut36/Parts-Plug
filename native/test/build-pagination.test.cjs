@@ -45,3 +45,20 @@ test('merges pages without duplicates and keeps deterministic descending order',
 test('ignores invalid page records while merging', () => {
   assert.deepEqual(mergeBuildPages(null,[null,{id:'',created_at:'2026-12-18'},{id:ID_A,created_at:'2026-12-18'}]).map(x=>x.id),[ID_A]);
 });
+
+test('merges UUID identities case-insensitively across overlapping pages', () => {
+  const lower = { id: ID_A, created_at: '2026-12-18T10:00:00Z', title: 'Original' };
+  const upper = { id: ID_A.toUpperCase(), created_at: '2026-12-18T10:00:00Z', title: 'Latest copy' };
+  const merged = mergeBuildPages([lower], [upper]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].id, ID_A);
+  assert.equal(merged[0].title, 'Latest copy');
+});
+
+test('rejects malformed build IDs while merging pages', () => {
+  const merged = mergeBuildPages([], [
+    { id: 'not-a-uuid', created_at: '2026-12-18T10:00:00Z' },
+    { id: ID_A, created_at: '2026-12-18T09:00:00Z' }
+  ]);
+  assert.deepEqual(merged.map(row => row.id), [ID_A]);
+});
