@@ -126,7 +126,7 @@ test('valid priced listing counts while sold and malformed rows are excluded', (
   assert.equal(result.ready, true);
 });
 
-test('exposes ordered launch blockers and an actionable next step', () => { const r = getSellerOnboardingProgress(completeProfile, [{ title: 'B58 charge pipe', price: 149.99, sold: false }]); assert.equal(r.readiness.state, 'incomplete'); assert.deepEqual(r.readiness.blockingKeys, ['listingPhoto']); assert.match(r.readiness.detail, /Add a photo/); });
+test('exposes ordered launch blockers and an actionable next step', () => { const r = getSellerOnboardingProgress(completeProfile, [{ title: 'B58 charge pipe', price: 149.99, sold: false }]); assert.equal(r.readiness.state, 'incomplete'); assert.deepEqual(r.readiness.blockingKeys, ['listingPhoto']); assert.match(r.readiness.detail, /photo showing the actual part/); });
 test('marks a complete storefront buyer-ready', () => { const r = getSellerOnboardingProgress(completeProfile, [{ title: 'B58 charge pipe', price: 149.99, sold: false, photo_path: 'parts/b58.jpg' }]); assert.equal(r.readiness.state, 'ready'); assert.deepEqual(r.readiness.blockingKeys, []); });
 
 test('malformed photo objects do not satisfy the seller launch photo requirement', () => {
