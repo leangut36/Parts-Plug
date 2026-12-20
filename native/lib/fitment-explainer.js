@@ -22,7 +22,7 @@ function vehicleFitmentExplanation(listing, vehicle) {
     return { compatible: false, reason: 'vehicle_incomplete', label: 'Complete your vehicle details' };
   }
   const year = Number(vehicle.year);
-  if (year < 1886 || year > 2100) {
+  if (year < 1900 || year > new Date().getFullYear() + 2) {
     return { compatible: false, reason: 'invalid_vehicle_year', label: 'Check the vehicle model year' };
   }
   const raw = String(listing?.fitment || '').trim();
