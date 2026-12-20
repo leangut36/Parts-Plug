@@ -18,6 +18,7 @@ import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LE
 import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle } from './lib/builds';
+import { rankBuildsByEngagement } from './lib/public-build-discovery';
 import { DEFAULT_BUILD_PAGE_SIZE, buildPageCursor, buildPageFilter, mergeBuildPages } from './lib/build-pagination';
 import { normalizeBuildEngagement, reconcileBuildEngagement } from './lib/build-engagement';
 import { searchListings } from './lib/catalog';
@@ -69,6 +70,7 @@ export default function App() {
   const [buildsHasMore, setBuildsHasMore] = useState(false);
   const [buildQuery, setBuildQuery] = useState('');
   const [buildsForGarageOnly, setBuildsForGarageOnly] = useState(false);
+  const [buildSort, setBuildSort] = useState('newest');
   const [buildsLoading, setBuildsLoading] = useState(false);
   const [buildsError, setBuildsError] = useState('');
   const [buildLikeCounts, setBuildLikeCounts] = useState({});
@@ -770,6 +772,7 @@ export default function App() {
   }
 
   const update = (field, value) => { setSaved(false); setProfile(current => ({ ...current, [field]: value })); };
+  const discoveryBuilds = rankBuildsByEngagement(builds, buildLikeCounts, buildSort);
   const sellerOnboarding = getSellerOnboardingProgress(profile, inventory);
   const inventorySummary = summarizeInventory(inventory);
   if (loading) return <SafeAreaView style={styles.center}><ActivityIndicator color="#d7ff55" /></SafeAreaView>;
@@ -975,12 +978,18 @@ export default function App() {
               <Text style={styles.inventoryPrice}>{item.price === null ? 'Contact seller' : '
           <Text style={styles.muted}>Explore public vehicle projects shared by the PartsPlug community.</Text>
           <Field label="SEARCH BUILDS" value={buildQuery} onChangeText={setBuildQuery} placeholder="Search cars, titles or modifications…" />
+          <Text style={styles.label}>DISCOVERY SORT</Text>
+          <View style={styles.choices}>
+            <Pressable accessibilityRole="button" onPress={() => setBuildSort('newest')} style={[styles.choice, buildSort === 'newest' && styles.selected]}><Text style={styles.choiceText}>Newest</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setBuildSort('popular')} style={[styles.choice, buildSort === 'popular' && styles.selected]}><Text style={styles.choiceText}>Most liked</Text></Pressable>
+          </View>
+          <Text style={styles.footer}>Most liked uses live aggregate counts for the builds currently loaded. Equal counts are ordered by newest first.</Text>
           {!!selectedVehicleId && <Action title={buildsForGarageOnly ? 'Showing my garage vehicle · Show all builds' : 'Show builds for my garage vehicle'} secondary onPress={() => setBuildsForGarageOnly(value => !value)} />}
           {buildsForGarageOnly && !selectedVehicleId && <Text style={styles.footer}>Select a vehicle in My Garage to filter community builds.</Text>}
           <Action title={buildsLoading ? 'Loading builds…' : 'Refresh public builds'} secondary onPress={refreshBuilds} disabled={buildsLoading} />
           {!!buildsError && <Text style={styles.error}>{buildsError}</Text>}
           {buildsHasMore && <Action title={buildsLoading ? 'Loading more builds…' : 'Load more community builds'} secondary onPress={loadMoreBuilds} disabled={buildsLoading} />}
-          {groupBuildsByVehicle(buildsForGarageOnly ? filterBuildsForVehicle(builds, garage.find(vehicle => vehicle.id === selectedVehicleId)) : builds, buildQuery).map(group => <View key={group.key}>
+          {groupBuildsByVehicle(buildsForGarageOnly ? filterBuildsForVehicle(discoveryBuilds, garage.find(vehicle => vehicle.id === selectedVehicleId)) : discoveryBuilds, buildQuery).map(group => <View key={group.key}>
             <Text style={styles.sectionHeading}>{group.vehicle} · {group.builds.length} build(s)</Text>
             {group.builds.map(build => {
               const photoPath = build.photoPaths[0];
