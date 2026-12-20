@@ -198,3 +198,23 @@ test('buyer order UI does not revive stale order-level tracking after a correcti
   assert.match(app, /const trackingUrl = shipmentTracking\?\.trackingUrl \|\| null;/);
   assert.doesNotMatch(app, /shipmentTracking\?\.trackingUrl \|\| carrierTrackingUrl\(order\.carrier, order\.trackingNumber\)/);
 });
+
+test('uses a shipped event as the active tracking source when it includes carrier details', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const result = latestShipmentTracking({ id: 'o1' }, [
+    { id: 'shipped-1', order_id: 'o1', event_type: 'shipped', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-19T10:00:00Z' }
+  ], Date.parse('2026-12-20T10:00:00Z'));
+  assert.equal(result.sourceEventId, 'shipped-1');
+  assert.equal(result.carrier, 'UPS');
+  assert.equal(result.trackingUrl, 'https://www.ups.com/track?tracknum=1Z999AA123');
+});
+
+test('a newer shipped event supersedes older tracking-added event', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const result = latestShipmentTracking({ id: 'o1' }, [
+    { id: 'tracking', order_id: 'o1', event_type: 'tracking_added', carrier: 'USPS', tracking_number: '94001111222233334444', created_at: '2026-12-18T10:00:00Z' },
+    { id: 'shipped', order_id: 'o1', event_type: 'shipped', carrier: 'FedEx', tracking_number: '1234567890', created_at: '2026-12-19T10:00:00Z' }
+  ], Date.parse('2026-12-20T10:00:00Z'));
+  assert.equal(result.sourceEventId, 'shipped');
+  assert.equal(result.carrier, 'FedEx');
+});
