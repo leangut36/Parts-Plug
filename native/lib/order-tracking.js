@@ -111,7 +111,7 @@ function latestShipmentTracking(order, events = [], nowMs = Date.now()) {
   if (orderStatus === 'cancelled' || orderStatus === 'refunded') return null;
   const shipmentEvents = (Array.isArray(events) ? events : [])
     .filter(event => event && event.order_id === order.id && event.created_at &&
-      (event.event_type === 'tracking_added' || event.event_type === 'tracking_updated'))
+      (event.event_type === 'shipped' || event.event_type === 'tracking_added' || event.event_type === 'tracking_updated'))
     .map(event => ({ event, timestamp: Date.parse(event.created_at) }))
     .filter(item => Number.isFinite(item.timestamp) && item.timestamp <= nowMs)
     .sort((a, b) => b.timestamp - a.timestamp || String(b.event.id || '').localeCompare(String(a.event.id || '')));
