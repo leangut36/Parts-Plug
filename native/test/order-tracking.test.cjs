@@ -116,8 +116,8 @@ test('ignores future-dated shipment events when resolving current tracking', () 
   const now = Date.parse('2026-12-18T06:00:00Z');
   const order = { id: 'o1', carrier: 'USPS', trackingNumber: '94001111222233334444' };
   const result = latestShipmentTracking(order, [
-    { id: 'old', order_id: 'o1', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-17T06:00:00Z' },
-    { id: 'future', order_id: 'o1', carrier: 'FedEx', tracking_number: '1234567890', created_at: '2026-12-19T06:00:00Z' }
+    { id: 'old', order_id: 'o1', event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-17T06:00:00Z' },
+    { id: 'future', order_id: 'o1', event_type: 'tracking_updated', carrier: 'FedEx', tracking_number: '1234567890', created_at: '2026-12-19T06:00:00Z' }
   ], now);
   assert.equal(result.sourceEventId, 'old');
   assert.equal(result.carrier, 'UPS');
