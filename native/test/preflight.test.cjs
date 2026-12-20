@@ -48,3 +48,11 @@ test('rejects an Expo SDK version drift before native compilation', () => {
   const drifted = {...packageJson,dependencies:{...packageJson.dependencies,expo:'~53.0.0'}};
   assert.match(inspectProject({appConfig,packageJson:drifted,env,nodeMajor:22}).errors.join(' '),/expo must match the PartsPlug Expo SDK 54 baseline/);
 });
+
+test('rejects patch-level dependency drift instead of accepting a different native baseline', () => {
+  const drifted = {...packageJson,dependencies:{...packageJson.dependencies,expo:'~54.0.1',react:'19.1.1','react-native':'0.81.5'}};
+  const errors = inspectProject({appConfig,packageJson:drifted,env,nodeMajor:22}).errors.join(' ');
+  assert.match(errors,/expo must match the PartsPlug Expo SDK 54 baseline/);
+  assert.match(errors,/react must match the PartsPlug Expo SDK 54 baseline/);
+  assert.match(errors,/react-native must match the PartsPlug Expo SDK 54 baseline/);
+});
