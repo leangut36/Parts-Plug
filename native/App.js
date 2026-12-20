@@ -866,7 +866,7 @@ export default function App() {
             const shipmentTracking = latestShipmentTracking(order, orderEvents);
             const trackingAttention = shipmentAttention(order, orderEvents);
             const shipmentIntegrity = inspectShipmentIntegrity(order, orderEvents);
-            const trackingUrl = shipmentTracking?.trackingUrl || carrierTrackingUrl(order.carrier, order.trackingNumber);
+            const trackingUrl = shipmentTracking?.trackingUrl || null;
             return <View key={order.id} style={styles.inventoryCard}>
               <Text style={styles.inventoryTitle}>{order.role === 'buyer' ? 'Purchase' : 'Sale'} · {order.status.toUpperCase()}</Text>
               <Text style={styles.inventoryPrice}>{formatOrderAmount(order)}</Text>
