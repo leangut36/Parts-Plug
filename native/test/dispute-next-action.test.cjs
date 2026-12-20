@@ -13,7 +13,7 @@ test('seller receives a concrete response action for an open case', () => {
 test('buyer is told to preserve records while awaiting seller', () => {
   const result = disputeNextAction(base, 'buyer-1');
   assert.equal(result.action, 'wait_or_add_evidence');
-  assert.match(result.detail, /tracking/);
+  assert.match(result.detail, /delivery/);
 });
 test('buyer is prompted to review a valid seller response', () => {
   const result = disputeNextAction({ ...base, status: 'reviewing', seller_responded_at: '2026-12-20T10:00:00Z' }, 'buyer-1');
