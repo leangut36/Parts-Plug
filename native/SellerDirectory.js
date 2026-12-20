@@ -8,9 +8,13 @@ import { rankSellerDirectory } from './lib/seller-directory-ranking';
 import { indexSellerFollowerCounts, sellerFollowerCount, adjustSellerFollowerCount } from './lib/seller-follower-counts';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
 import { STOREFRONT_PAGE_SIZE, storefrontPageRange, mergeStorefrontPages } from './lib/storefront-pagination';
+import { SELLER_DIRECTORY_PAGE_SIZE, sellerDirectoryPageRange, mergeSellerDirectoryPages } from './lib/seller-directory-pagination';
 
 export default function SellerDirectory({ supabase, session }) {
   const [rows, setRows] = useState([]);
+  const [sellerPage, setSellerPage] = useState(0);
+  const [sellerHasMore, setSellerHasMore] = useState(false);
+  const [sellerLoadingMore, setSellerLoadingMore] = useState(false);
   const [query, setQuery] = useState('');
   const [fulfillment, setFulfillment] = useState('all');
   const [sellerSort, setSellerSort] = useState('name');
@@ -34,9 +38,11 @@ export default function SellerDirectory({ supabase, session }) {
     try {
       const { data, error: profileError } = await supabase.from('seller_profiles')
         .select('user_id,display_name,bio,specialty,fulfillment_method,handling_days')
-        .order('display_name', { ascending: true }).limit(100);
+        .order('display_name', { ascending: true }).range(0, SELLER_DIRECTORY_PAGE_SIZE - 1);
       if (profileError) throw profileError;
       setRows(data || []);
+      setSellerPage(0);
+      setSellerHasMore((data || []).length === SELLER_DIRECTORY_PAGE_SIZE);
       const sellerIds = (data || []).map(row => row.user_id).filter(Boolean);
       const { data: followerData, error: followerError } = sellerIds.length
         ? await supabase.rpc('public_seller_follower_counts', { p_seller_ids: sellerIds })
@@ -59,6 +65,28 @@ export default function SellerDirectory({ supabase, session }) {
   }, [supabase, session?.user?.id]);
 
   useEffect(() => { if (supabase) refresh(); }, [refresh]);
+
+  async function loadMoreSellers() {
+    if (loading || sellerLoadingMore || !sellerHasMore) return;
+    const nextPage = sellerPage + 1;
+    const range = sellerDirectoryPageRange(nextPage);
+    setSellerLoadingMore(true);
+    try {
+      const { data, error: pageError } = await supabase.from('seller_profiles')
+        .select('user_id,display_name,bio,specialty,fulfillment_method,handling_days')
+        .order('display_name', { ascending: true })
+        .range(range.from, range.to);
+      if (pageError) throw pageError;
+      const pageRows = data || [];
+      setRows(current => mergeSellerDirectoryPages(current, pageRows));
+      setSellerPage(nextPage);
+      setSellerHasMore(pageRows.length === SELLER_DIRECTORY_PAGE_SIZE);
+    } catch (e) {
+      Alert.alert('More sellers unavailable', e.message || 'Could not load more storefronts.');
+    } finally {
+      setSellerLoadingMore(false);
+    }
+  }
 
   async function follow(seller) {
     if (!session?.user?.id) return Alert.alert('Sign in required', 'Sign in to follow sellers.');
@@ -131,6 +159,7 @@ export default function SellerDirectory({ supabase, session }) {
       <Pressable onPress={() => follow(seller)} style={styles.secondary}><Text style={styles.buttonText}>{followed.includes(seller.userId) ? 'Unfollow seller' : 'Follow seller'}</Text></Pressable>
     </View>)}
     {!loading && !error && visible.length === 0 && <Text style={styles.muted}>No seller profiles match that search.</Text>}
+    {!loading && !error && sellerHasMore && <Pressable onPress={loadMoreSellers} disabled={sellerLoadingMore} style={styles.button}><Text style={styles.buttonText}>{sellerLoadingMore ? 'Loading more sellers…' : 'Load more sellers'}</Text></Pressable>}
     {activeSeller && <View style={styles.card}>
       <Text style={styles.title}>{activeSeller.displayName} · STOREFRONT</Text>
       <Text style={styles.meta}>{sellerFollowerCount(followerCounts, activeSeller.userId)} follower(s)</Text>
