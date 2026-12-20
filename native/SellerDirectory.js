@@ -5,6 +5,7 @@ import { summarizeStorefrontInventory } from './lib/storefront-inventory';
 import { indexSellerReviewSummaries } from './lib/seller-review-summary';
 import { sellerTrustLabel } from './lib/seller-trust-label';
 import { rankSellerDirectory } from './lib/seller-directory-ranking';
+import { indexSellerFollowerCounts, sellerFollowerCount } from './lib/seller-follower-counts';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
 import { STOREFRONT_PAGE_SIZE, storefrontPageRange, mergeStorefrontPages } from './lib/storefront-pagination';
 
@@ -15,6 +16,7 @@ export default function SellerDirectory({ supabase, session }) {
   const [sellerSort, setSellerSort] = useState('name');
   const [minimumReviews, setMinimumReviews] = useState(0);
   const [followed, setFollowed] = useState([]);
+  const [followerCounts, setFollowerCounts] = useState({});
   const [activeSeller, setActiveSeller] = useState(null);
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -35,6 +37,14 @@ export default function SellerDirectory({ supabase, session }) {
         .order('display_name', { ascending: true }).limit(100);
       if (profileError) throw profileError;
       setRows(data || []);
+      const sellerIds = (data || []).map(row => row.user_id).filter(Boolean);
+      const { data: followerData, error: followerError } = sellerIds.length
+        ? await supabase.rpc('public_seller_follower_counts', { p_seller_ids: sellerIds })
+        : { data: [], error: null };
+      if (followerError) {
+        console.warn('Seller profiles loaded; follower totals are temporarily unavailable.', followerError.message);
+        setFollowerCounts({});
+      } else setFollowerCounts(indexSellerFollowerCounts(followerData));
       const { data: reviewData, error: reviewError } = await supabase.rpc('public_test_order_review_summaries');
       if (reviewError) throw reviewError;
       setReviewSummaries(indexSellerReviewSummaries(reviewData));
@@ -112,6 +122,7 @@ export default function SellerDirectory({ supabase, session }) {
     {visible.map(seller => <View key={seller.userId} style={styles.card}>
       <Text style={styles.title}>{seller.displayName}</Text>
       {!!seller.specialty && <Text style={styles.accent}>{seller.specialty}</Text>}
+      <Text style={styles.meta}>{sellerFollowerCount(followerCounts, seller.userId)} follower(s)</Text>
       {!!trustFor(seller.userId) && <Text style={styles.meta}>{trustFor(seller.userId).sentiment} · {trustFor(seller.userId).confidence} · {trustFor(seller.userId).averageRating.toFixed(2)} / 5 · {trustFor(seller.userId).reviewCount} demo review(s)</Text>}
       {!!seller.bio && <Text style={styles.muted}>{seller.bio}</Text>}
       <Text style={styles.meta}>{seller.fulfillmentMethod === 'both' ? 'Shipping & pickup' : seller.fulfillmentMethod === 'pickup' ? 'Local pickup' : 'Ships orders'} · {seller.handlingDays} handling day(s)</Text>
@@ -121,6 +132,7 @@ export default function SellerDirectory({ supabase, session }) {
     {!loading && !error && visible.length === 0 && <Text style={styles.muted}>No seller profiles match that search.</Text>}
     {activeSeller && <View style={styles.card}>
       <Text style={styles.title}>{activeSeller.displayName} · STOREFRONT</Text>
+      <Text style={styles.meta}>{sellerFollowerCount(followerCounts, activeSeller.userId)} follower(s)</Text>
       {!!trustFor(activeSeller.userId) && <Text style={styles.meta}>{trustFor(activeSeller.userId).sentiment} · {trustFor(activeSeller.userId).confidence} · {trustFor(activeSeller.userId).averageRating.toFixed(2)} / 5 ({trustFor(activeSeller.userId).reviewCount} demo reviews)</Text>}
       <Pressable onPress={() => { setActiveSeller(null); setListings([]); }} style={styles.secondary}><Text style={styles.buttonText}>Close storefront</Text></Pressable>
       {storeLoading && <ActivityIndicator color="#d7ff55" />}
