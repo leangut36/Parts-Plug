@@ -180,3 +180,12 @@ test('ignores malformed correction timestamps while preserving the latest valid 
   assert.equal(result.sourceEventId, 'valid');
   assert.equal(result.carrier, 'UPS');
 });
+
+test('uses clear buyer-facing labels for order and shipment events', () => {
+  const { orderEventLabel } = require('../lib/order-tracking');
+  assert.equal(orderEventLabel('tracking_added'), 'Shipment dispatched · tracking added');
+  assert.equal(orderEventLabel('tracking_updated'), 'Tracking information corrected');
+  assert.equal(orderEventLabel('delivered'), 'Package delivered');
+  assert.equal(orderEventLabel('custom_event_type'), 'custom event type');
+  assert.equal(orderEventLabel(null), 'Order update');
+});
