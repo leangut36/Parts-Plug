@@ -31,7 +31,11 @@ function buildPageFilter(cursor) {
 function mergeBuildPages(existing, incoming) {
   const byId = new Map();
   for (const row of [...(Array.isArray(existing) ? existing : []), ...(Array.isArray(incoming) ? incoming : [])]) {
-    if (row && typeof row.id === 'string' && row.id.trim()) byId.set(row.id, row);
+    if (!row || !isBuildCursorId(row.id)) continue;
+    // PostgreSQL UUID identity is case-insensitive. Normalize before deduping so
+    // differently-cased copies from overlapping pages cannot appear twice.
+    const id = row.id.toLowerCase();
+    byId.set(id, { ...row, id });
   }
   return Array.from(byId.values()).sort((a, b) => {
     const at = Date.parse(a.created_at || '') || 0;
