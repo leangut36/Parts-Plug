@@ -91,19 +91,22 @@ function latestShipmentTracking(order, events = [], nowMs = Date.now()) {
   // Historical shipment events remain available in the timeline for audit purposes.
   const orderStatus = String(order.status || '').toLowerCase();
   if (orderStatus === 'cancelled' || orderStatus === 'refunded') return null;
-  const candidates = (Array.isArray(events) ? events : [])
-    .filter(event => event && event.order_id === order.id && event.created_at)
+  const shipmentEvents = (Array.isArray(events) ? events : [])
+    .filter(event => event && event.order_id === order.id && event.created_at &&
+      (event.event_type === 'tracking_added' || event.event_type === 'tracking_updated'))
     .map(event => ({ event, timestamp: Date.parse(event.created_at) }))
-    .filter(item => Number.isFinite(item.timestamp) && item.timestamp <= nowMs &&
-      (item.event.event_type === 'tracking_added' || item.event.event_type === 'tracking_updated') &&
-      carrierTrackingUrl(item.event.carrier, item.event.tracking_number))
+    .filter(item => Number.isFinite(item.timestamp) && item.timestamp <= nowMs)
     .sort((a, b) => b.timestamp - a.timestamp || String(b.event.id || '').localeCompare(String(a.event.id || '')));
-  if (candidates.length) {
-    const { event } = candidates[0];
+  if (shipmentEvents.length) {
+    // A newer correction supersedes the previous tracking number even if the
+    // correction is malformed. Never silently send buyers to a stale parcel.
+    const { event } = shipmentEvents[0];
+    const trackingUrl = carrierTrackingUrl(event.carrier, event.tracking_number);
+    if (!trackingUrl) return null;
     return {
       carrier: String(event.carrier).trim(),
       trackingNumber: String(event.tracking_number).trim(),
-      trackingUrl: carrierTrackingUrl(event.carrier, event.tracking_number),
+      trackingUrl,
       sourceEventId: String(event.id || '')
     };
   }
