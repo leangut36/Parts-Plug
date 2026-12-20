@@ -5,7 +5,7 @@ import { summarizeStorefrontInventory } from './lib/storefront-inventory';
 import { indexSellerReviewSummaries } from './lib/seller-review-summary';
 import { sellerTrustLabel } from './lib/seller-trust-label';
 import { rankSellerDirectory } from './lib/seller-directory-ranking';
-import { indexSellerFollowerCounts, sellerFollowerCount } from './lib/seller-follower-counts';
+import { indexSellerFollowerCounts, sellerFollowerCount, adjustSellerFollowerCount } from './lib/seller-follower-counts';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
 import { STOREFRONT_PAGE_SIZE, storefrontPageRange, mergeStorefrontPages } from './lib/storefront-pagination';
 
@@ -69,6 +69,7 @@ export default function SellerDirectory({ supabase, session }) {
       : await supabase.from('seller_follows').insert({ follower: session.user.id, seller: seller.userId });
     if (result.error) return Alert.alert('Follow not updated', result.error.message);
     setFollowed(current => toggleFollowed(current, seller.userId));
+    setFollowerCounts(current => adjustSellerFollowerCount(current, seller.userId, isFollowing ? -1 : 1));
   }
 
   async function openStore(seller) {
