@@ -18,4 +18,12 @@ function sellerFollowerCount(counts, sellerId) {
   return Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
-module.exports = { indexSellerFollowerCounts, sellerFollowerCount };
+function adjustSellerFollowerCount(counts, sellerId, delta) {
+  if (typeof sellerId !== 'string' || !sellerId.trim() || !Number.isInteger(delta) || Math.abs(delta) !== 1) {
+    return counts && typeof counts === 'object' ? { ...counts } : {};
+  }
+  const current = sellerFollowerCount(counts, sellerId);
+  return { ...(counts && typeof counts === 'object' ? counts : {}), [sellerId]: Math.max(0, current + delta) };
+}
+
+module.exports = { indexSellerFollowerCounts, sellerFollowerCount, adjustSellerFollowerCount };
