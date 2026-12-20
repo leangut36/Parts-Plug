@@ -128,3 +128,29 @@ test('valid priced listing counts while sold and malformed rows are excluded', (
 
 test('exposes ordered launch blockers and an actionable next step', () => { const r = getSellerOnboardingProgress(completeProfile, [{ title: 'B58 charge pipe', price: 149.99, sold: false }]); assert.equal(r.readiness.state, 'incomplete'); assert.deepEqual(r.readiness.blockingKeys, ['listingPhoto']); assert.match(r.readiness.detail, /Add a photo/); });
 test('marks a complete storefront buyer-ready', () => { const r = getSellerOnboardingProgress(completeProfile, [{ title: 'B58 charge pipe', price: 149.99, sold: false, photo_path: 'parts/b58.jpg' }]); assert.equal(r.readiness.state, 'ready'); assert.deepEqual(r.readiness.blockingKeys, []); });
+
+test('malformed photo objects do not satisfy the seller launch photo requirement', () => {
+  for (const photos of [[{}], [{ path: '' }], [null], [42]]) {
+    const result = getSellerOnboardingProgress(completeProfile, [
+      { title: 'B58 charge pipe', price: 149.99, sold: false, photos }
+    ]);
+    assert.equal(result.items[5].complete, false);
+    assert.equal(result.ready, false);
+    assert.equal(result.nextStep.key, 'listingPhoto');
+  }
+});
+
+test('accepts a non-empty stored photo path in a photo object', () => {
+  const result = getSellerOnboardingProgress(completeProfile, [
+    { title: 'B58 charge pipe', price: 149.99, sold: false, photos: [{ path: 'listings/b58.jpg' }] }
+  ]);
+  assert.equal(result.items[5].complete, true);
+  assert.equal(result.ready, true);
+});
+
+test('accepts a non-empty legacy string photo reference', () => {
+  const result = getSellerOnboardingProgress(completeProfile, [
+    { title: 'B58 charge pipe', price: 149.99, sold: false, photos: ['listings/b58.jpg'] }
+  ]);
+  assert.equal(result.items[5].complete, true);
+});
