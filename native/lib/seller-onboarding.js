@@ -17,8 +17,11 @@ function isLaunchReadyListing(item) {
 }
 
 function hasListingPhoto(item) {
-  return Boolean(String(item?.photo_path || '').trim()) ||
-    (Array.isArray(item?.photos) && item.photos.some(photo => String(photo?.path || photo || '').trim()));
+  const hasReference = value => typeof value === 'string' && value.trim().length > 0;
+  const hasPhoto = photo => hasReference(photo) ||
+    (photo && typeof photo === 'object' && hasReference(photo.path));
+  return hasReference(item?.photo_path) ||
+    (Array.isArray(item?.photos) && item.photos.some(hasPhoto));
 }
 
 function getSellerOnboardingProgress(profile, listings) {
