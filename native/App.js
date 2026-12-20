@@ -843,7 +843,9 @@ export default function App() {
               <Text style={styles.inventoryTitle}>SELLER DISPATCH QUEUE · {queue.count}</Text>
               <Text style={styles.muted}>Paid test order(s) awaiting your tracking details.</Text>
               <Text style={styles.footer}>Oldest waiting: {queue.oldestAgeHours} hour(s) · Order {queue.oldestOrderId}</Text>
-              {queue.attentionCount > 0 && <Text style={styles.footer}>{queue.attentionCount} order(s) have reached or exceeded your {Number(profile.handling_days) || 3}-day handling window. Review these dispatches first.</Text>}
+              {queue.attentionCount > 0 && <Text style={styles.error}>{queue.attentionCount} overdue order(s) · {queue.overdueOrderIds.join(', ')}. Dispatch these first.</Text>}
+              {queue.dueSoonOrderIds.length > 0 && <Text style={styles.footer}>{queue.dueSoonOrderIds.length} order(s) due within 24 hours: {queue.dueSoonOrderIds.join(', ')}.</Text>}
+              <Text style={styles.footer}>{queue.onTrackCount} order(s) remain within the handling window. Queue order prioritizes overdue, then due-soon, then on-track orders.</Text>
             </View> : null;
           })()}
           <Text style={styles.sectionHeading}>ORDERS & TRACKING</Text>
