@@ -40,6 +40,7 @@ import { summarizeSellerDispatchQueue } from './lib/seller-dispatch-queue';
 import { orderDispatchPromise } from './lib/order-dispatch-promise';
 import { shipmentAttention } from './lib/shipment-attention';
 import { inspectShipmentIntegrity } from './lib/shipment-integrity';
+import { inspectSellerFitment } from './lib/fitment-listing-guidance';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -819,6 +820,7 @@ export default function App() {
           <Field label="BRAND" value={listingDraft.brand} onChangeText={v=>updateListingDraft('brand',v)} placeholder="OEM, Mishimoto…" maxLength={60}/>
           <Field label="CATEGORY" value={listingDraft.category} onChangeText={v=>updateListingDraft('category',v)} placeholder="Engine, wheels, suspension…" maxLength={60}/>
           <Field label="VEHICLE FITMENT" value={listingDraft.fitment} onChangeText={v=>updateListingDraft('fitment',v)} placeholder="Year, make, model and trim" maxLength={300}/>
+          {(() => { const guidance = inspectSellerFitment(listingDraft.fitment); return <Text style={guidance.level === 'error' ? styles.error : styles.footer}>{guidance.message}</Text>; })()}
           <Text style={styles.label}>CONDITION</Text><View style={styles.choices}>{['New','Used','Refurbished','For parts'].map(v=><Pressable key={v} onPress={()=>updateListingDraft('condition',v)} style={[styles.choice,listingDraft.condition===v&&styles.selected]}><Text style={styles.choiceText}>{v}</Text></Pressable>)}</View>
           <Field label="DESCRIPTION" value={listingDraft.description} onChangeText={v=>updateListingDraft('description',v)} placeholder="Describe condition, included hardware and known defects…" multiline maxLength={4000}/>
           <Action title={'Choose photos ('+listingPhotos.length+'/'+MAX_PHOTOS+')'} secondary onPress={chooseListingPhotos}/>
