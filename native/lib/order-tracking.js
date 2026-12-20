@@ -7,6 +7,24 @@ const CARRIERS = {
   dhl: 'https://www.dhl.com/global-en/home/tracking.html?tracking-id='
 };
 
+
+const ORDER_EVENT_LABELS = Object.freeze({
+  order_created: 'Order placed',
+  status_changed: 'Order status changed',
+  tracking_added: 'Shipment dispatched · tracking added',
+  tracking_updated: 'Tracking information corrected',
+  paid: 'Payment recorded',
+  shipped: 'Shipment dispatched',
+  delivered: 'Package delivered',
+  cancelled: 'Order cancelled',
+  refunded: 'Order refunded'
+});
+
+function orderEventLabel(eventType) {
+  const key = typeof eventType === 'string' ? eventType.trim().toLowerCase() : '';
+  return ORDER_EVENT_LABELS[key] || (key ? key.replace(/_/g, ' ') : 'Order update');
+}
+
 function normalizeOrder(row) {
   if (!row || typeof row.id !== 'string' || typeof row.status !== 'string') return null;
   const amount = Number(row.amount_cents);
@@ -119,4 +137,4 @@ function latestShipmentTracking(order, events = [], nowMs = Date.now()) {
   } : null;
 }
 
-module.exports = { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking };
+module.exports = { orderEventLabel, normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking };
