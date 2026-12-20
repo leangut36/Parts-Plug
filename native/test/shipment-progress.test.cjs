@@ -92,7 +92,17 @@ test('a shipped status event advances buyer progress even when no tracking numbe
     { id: 'ship-status', order_id: 'o1', event_type: 'shipped', created_at: '2026-12-17T13:00:00Z' }
   ], Date.parse('2026-12-18T10:00:00Z'));
   assert.equal(result.currentStage, 'shipped');
-  assert.equal(result.hasTracking, true);
+  assert.equal(result.hasTracking, false);
   assert.equal(result.trackingEventId, 'ship-status');
   assert.equal(result.stages[1].timestamp, '2026-12-17T13:00:00.000Z');
+});
+
+test('reports tracking availability only when shipment event has carrier and number', () => {
+  const result = summarizeShipmentProgress(order, [
+    { id: 'ship-status', order_id: 'o1', event_type: 'shipped', created_at: '2026-12-17T13:00:00Z' },
+    { id: 'tracking', order_id: 'o1', event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-17T14:00:00Z' }
+  ], Date.parse('2026-12-18T10:00:00Z'));
+  assert.equal(result.currentStage, 'shipped');
+  assert.equal(result.hasTracking, true);
+  assert.equal(result.trackingEventId, 'tracking');
 });
