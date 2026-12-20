@@ -19,6 +19,7 @@ import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle } from './lib/builds';
 import { rankBuildsByEngagement } from './lib/public-build-discovery';
+import { publicBuildShareMessage } from './lib/public-build-share';
 import { DEFAULT_BUILD_PAGE_SIZE, buildPageCursor, buildPageFilter, mergeBuildPages } from './lib/build-pagination';
 import { normalizeBuildEngagement, reconcileBuildEngagement } from './lib/build-engagement';
 import { searchListings } from './lib/catalog';
@@ -1007,6 +1008,12 @@ export default function App() {
                 {!!build.description && <Text style={styles.muted}>{build.description}</Text>}
                 <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
                 <Action title={buildLikeBusy.includes(build.id) ? 'Updating…' : (likedBuildIds.includes(build.id) ? 'Unlike' : 'Like') + ' · ' + (buildLikeCounts[build.id] || 0)} secondary onPress={() => toggleBuildLike(build)} disabled={buildLikeBusy.includes(build.id) || build.owner === session?.user?.id} />
+                <Action title="Share community build" secondary onPress={async () => {
+                  const message = publicBuildShareMessage(build);
+                  if (!message) return Alert.alert('Build cannot be shared', 'This build is missing its title or vehicle.');
+                  try { await Share.share({ message }); }
+                  catch (error) { Alert.alert('Share unavailable', error.message || 'Could not open the share sheet.'); }
+                }} />
               </View>;
             })}
           </View>)}
