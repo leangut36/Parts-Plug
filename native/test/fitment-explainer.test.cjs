@@ -76,7 +76,6 @@ test('requires an exact seller-declared trim or engine alternative', () => {
 
 
 test('rejects impossible garage model years before comparing seller fitment', () => {
-  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, { ...vehicle, year: 0 }).reason, 'invalid_vehicle_year');
-  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, { ...vehicle, year: 2201 }).reason, 'invalid_vehicle_year');
-  assert.equal(vehicleFitmentExplanation({ fitment: '1886 BMW Benz Patent-Motorwagen' }, { year: 1886, make: 'Benz', model: 'Patent-Motorwagen' }).compatible, true);
+  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, { ...vehicle, year: 1899 }).reason, 'invalid_vehicle_year');
+  assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, { ...vehicle, year: new Date().getFullYear() + 3 }).reason, 'invalid_vehicle_year');
 });
