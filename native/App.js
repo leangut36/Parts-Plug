@@ -25,7 +25,7 @@ import { normalizeBuildEngagement, reconcileBuildEngagement } from './lib/build-
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { summarizeVehicleFitment, filterListingsByFitmentConfidence } from './lib/fitment-explainer';
-import { normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
+import { normalizeOrder, buildOrderTimeline, orderEventLabel, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { summarizeShipmentProgress } from './lib/shipment-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { disputeResponseState } from './lib/dispute-response';
@@ -898,7 +898,7 @@ export default function App() {
               {order.role === 'buyer' && order.status === 'shipped' && order.testMode && <Action title={deliveryBusy ? 'Confirming delivery…' : 'Confirm package received'} secondary disabled={deliveryBusy} onPress={() => confirmDelivery(order)} />}
               <Text style={styles.label}>ORDER ACTIVITY</Text>
               {timeline.map(event => <View key={event.id} style={styles.messageBubble}>
-                <Text style={styles.messageBody}>{event.type.replace(/_/g, ' ')}{event.status ? ` · ${event.status}` : ''}</Text>
+                <Text style={styles.messageBody}>{orderEventLabel(event.type)}{event.status ? ` · ${event.status}` : ''}</Text>
                 {!!event.trackingNumber && <Text style={styles.messageTime}>{event.carrier || 'Carrier'} · {event.trackingNumber}</Text>}
                 {!!event.trackingUrl && <Action title="Track this shipment update" secondary onPress={() => Linking.openURL(event.trackingUrl).catch(error => Alert.alert('Tracking unavailable', error.message))} />}
                 <Text style={styles.messageTime}>{new Date(event.createdAt).toLocaleString()}</Text>
