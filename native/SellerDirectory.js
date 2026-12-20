@@ -79,6 +79,16 @@ export default function SellerDirectory({ supabase, session }) {
       if (pageError) throw pageError;
       const pageRows = data || [];
       setRows(current => mergeSellerDirectoryPages(current, pageRows));
+      const pageSellerIds = pageRows.map(row => row.user_id).filter(Boolean);
+      if (pageSellerIds.length) {
+        const { data: pageFollowerData, error: pageFollowerError } = await supabase.rpc('public_seller_follower_counts', { p_seller_ids: pageSellerIds });
+        if (pageFollowerError) {
+          console.warn('Additional sellers loaded; follower totals are temporarily unavailable.', pageFollowerError.message);
+        } else {
+          const pageCounts = indexSellerFollowerCounts(pageFollowerData);
+          setFollowerCounts(current => ({ ...current, ...pageCounts }));
+        }
+      }
       setSellerPage(nextPage);
       setSellerHasMore(pageRows.length === SELLER_DIRECTORY_PAGE_SIZE);
     } catch (e) {
