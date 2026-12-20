@@ -35,4 +35,20 @@ function summarizePublicBuilds(ranked) {
   };
 }
 
-module.exports = { rankPublicBuilds, summarizePublicBuilds };
+function rankBuildsByEngagement(builds, likeCounts, sort = 'newest') {
+  const rows = Array.isArray(builds) ? builds.filter(row => row && typeof row.id === 'string' && row.id.trim()) : [];
+  const counts = likeCounts && typeof likeCounts === 'object' ? likeCounts : {};
+  return rows.slice().sort((a, b) => {
+    if (sort === 'popular') {
+      const aCount = Number.isSafeInteger(counts[a.id]) && counts[a.id] >= 0 ? counts[a.id] : 0;
+      const bCount = Number.isSafeInteger(counts[b.id]) && counts[b.id] >= 0 ? counts[b.id] : 0;
+      if (bCount !== aCount) return bCount - aCount;
+    }
+    const aTime = Date.parse(a.created_at || '') || 0;
+    const bTime = Date.parse(b.created_at || '') || 0;
+    if (bTime !== aTime) return bTime - aTime;
+    return a.id.localeCompare(b.id);
+  });
+}
+
+module.exports = { rankPublicBuilds, summarizePublicBuilds, rankBuildsByEngagement };
