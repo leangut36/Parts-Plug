@@ -38,7 +38,7 @@ export default function SellerDirectory({ supabase, session }) {
     try {
       const { data, error: profileError } = await supabase.from('seller_profiles')
         .select('user_id,display_name,bio,specialty,fulfillment_method,handling_days')
-        .order('display_name', { ascending: true }).range(0, SELLER_DIRECTORY_PAGE_SIZE - 1);
+        .order('display_name', { ascending: true }).order('user_id', { ascending: true }).range(0, SELLER_DIRECTORY_PAGE_SIZE - 1);
       if (profileError) throw profileError;
       setRows(data || []);
       setSellerPage(0);
@@ -75,6 +75,7 @@ export default function SellerDirectory({ supabase, session }) {
       const { data, error: pageError } = await supabase.from('seller_profiles')
         .select('user_id,display_name,bio,specialty,fulfillment_method,handling_days')
         .order('display_name', { ascending: true })
+        .order('user_id', { ascending: true })
         .range(range.from, range.to);
       if (pageError) throw pageError;
       const pageRows = data || [];
