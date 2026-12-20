@@ -30,7 +30,7 @@ function summarizeShipmentProgress(order, events = [], nowMs = Date.now()) {
       complete: !terminal && index <= stage,
       timestamp: index === 0 ? date(placed) || order.created_at || null : index === 1 ? date(shipped) : date(delivered)
     })),
-    hasTracking: Boolean(shipped && String(shipped.carrier || '').trim() && String(shipped.tracking_number || '').trim()),
+    hasTracking: !terminal && Boolean(shipped && String(shipped.carrier || '').trim() && String(shipped.tracking_number || '').trim()),
     trackingEventId: shipped && shipped.id ? String(shipped.id) : null
   };
 }
