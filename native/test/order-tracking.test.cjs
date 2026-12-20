@@ -156,3 +156,27 @@ test('recognizes common full carrier names when generating buyer tracking links'
   assert.equal(carrierTrackingUrl('DHL Express', '1234567890'), 'https://www.dhl.com/global-en/home/tracking.html?tracking-id=1234567890');
   assert.equal(carrierTrackingUrl('United Parcel', '12345678'), null);
 });
+
+
+test('does not fall back to stale tracking after a malformed newer correction', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const result = latestShipmentTracking(
+    { id: 'o1', carrier: 'USPS', trackingNumber: '94001111222233334444' },
+    [
+      { id: 'original', order_id: 'o1', event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-17T06:00:00Z' },
+      { id: 'bad-correction', order_id: 'o1', event_type: 'tracking_updated', carrier: 'Unknown Carrier', tracking_number: 'bad', created_at: '2026-12-18T06:00:00Z' }
+    ],
+    Date.parse('2026-12-19T06:00:00Z')
+  );
+  assert.equal(result, null);
+});
+
+test('ignores malformed correction timestamps while preserving the latest valid shipment', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const result = latestShipmentTracking({ id: 'o1' }, [
+    { id: 'valid', order_id: 'o1', event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-17T06:00:00Z' },
+    { id: 'bad-date', order_id: 'o1', event_type: 'tracking_updated', carrier: 'FedEx', tracking_number: '1234567890', created_at: 'not-a-date' }
+  ], Date.parse('2026-12-19T06:00:00Z'));
+  assert.equal(result.sourceEventId, 'valid');
+  assert.equal(result.carrier, 'UPS');
+});
