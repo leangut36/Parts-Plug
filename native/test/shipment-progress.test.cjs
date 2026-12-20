@@ -39,6 +39,7 @@ test('cancelled and refunded orders do not show active progress', () => {
     assert.equal(result.currentStage, status);
     assert.deepEqual(result.stages.map(s => s.complete), [false, false, false]);
     assert.equal(result.terminalStatus, status);
+    assert.equal(result.hasTracking, false);
   }
 });
 test('invalid order returns null and invalid event collection is safe', () => {
