@@ -24,3 +24,20 @@ test('rejects invalid, empty and out-of-range aggregates', () => {
 test('handles missing RPC data safely', () => {
   assert.deepEqual(indexSellerReviewSummaries(null), {});
 });
+
+test('review summary RPC errors are isolated from public seller directory data', () => {
+  const { sellerReviewSummaryResult } = require('../lib/seller-review-summary');
+  assert.deepEqual(sellerReviewSummaryResult(null, { message: 'RPC unavailable' }), {
+    summaries: {}, unavailable: true
+  });
+});
+
+test('successful summary data remains available for directory ranking', () => {
+  const { sellerReviewSummaryResult } = require('../lib/seller-review-summary');
+  assert.deepEqual(sellerReviewSummaryResult([
+    { seller_id: 'seller-a', review_count: 8, average_rating: 4.875 }
+  ], null), {
+    summaries: { 'seller-a': { reviewCount: 8, averageRating: 4.88 } },
+    unavailable: false
+  });
+});
