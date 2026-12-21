@@ -46,13 +46,12 @@ function normalizeOrder(row) {
 
 function buildOrderTimeline(order, events = []) {
   if (!order) return [];
-  const seen = new Set();
+  const byId = new Map();
   const rows = events.filter(e => e && e.order_id === order.id && e.created_at)
     .map((e, index) => {
       const timestamp = Date.parse(e.created_at);
       const id = String(e.id ?? '');
-      if (!id || !Number.isFinite(timestamp) || seen.has(id)) return null;
-      seen.add(id);
+      if (!id || !Number.isFinite(timestamp)) return null;
       return {
         id,
         type: String(e.event_type || 'update'),
@@ -65,12 +64,17 @@ function buildOrderTimeline(order, events = []) {
         _index: index
       };
     }).filter(Boolean);
-  if (!rows.length && order.createdAt && Number.isFinite(Date.parse(order.createdAt))) rows.push({
+  for (const row of rows) {
+    const previous = byId.get(row.id);
+    if (!previous || Date.parse(row.createdAt) > Date.parse(previous.createdAt)) byId.set(row.id, row);
+  }
+  const uniqueRows = [...byId.values()];
+  if (!uniqueRows.length && order.createdAt && Number.isFinite(Date.parse(order.createdAt))) rows.push({
     id: 'created-' + order.id, type: 'order_created', status: 'created',
     carrier: null, trackingNumber: null, createdAt: order.createdAt,
     _timestamp: Date.parse(order.createdAt), _index: 0
   });
-  return rows.sort((a, b) => a._timestamp - b._timestamp || a._index - b._index)
+  return uniqueRows.sort((a, b) => a._timestamp - b._timestamp || a._index - b._index)
     .map(({ _timestamp, _index, ...event }) => event);
 }
 
