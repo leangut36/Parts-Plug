@@ -225,7 +225,7 @@ export default function App() {
 
   async function confirmDelivery(order) {
     if (deliveryBusy) return;
-    const request = deliveryConfirmationRequest(order);
+    const request = deliveryConfirmationRequest(order, orderEvents);
     if (!request.ok) return Alert.alert('Cannot confirm delivery', request.error);
     setDeliveryBusy(true);
     try {
