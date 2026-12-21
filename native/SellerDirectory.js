@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
 import { searchSellers, toggleFollowed } from './lib/sellers';
 import { summarizeStorefrontInventory } from './lib/storefront-inventory';
-import { sellerReviewSummaryResult } from './lib/seller-review-summary';
+import { sellerReviewSummaryResult, mergeSellerReviewSummaries } from './lib/seller-review-summary';
 import { sellerTrustLabel } from './lib/seller-trust-label';
 import { sellerDispatchEstimate } from './lib/seller-dispatch-estimate';
 import { rankSellerDirectory } from './lib/seller-directory-ranking';
@@ -90,6 +90,15 @@ export default function SellerDirectory({ supabase, session }) {
         } else {
           const pageCounts = indexSellerFollowerCounts(pageFollowerData);
           setFollowerCounts(current => ({ ...current, ...pageCounts }));
+        }
+      }
+      if (pageSellerIds.length) {
+        const { data: pageReviewData, error: pageReviewError } = await supabase.rpc('public_test_order_review_summaries');
+        const pageReviewResult = sellerReviewSummaryResult(pageReviewData, pageReviewError);
+        if (pageReviewResult.unavailable) {
+          console.warn('Additional sellers loaded; review summaries are temporarily unavailable.', pageReviewError?.message);
+        } else {
+          setReviewSummaries(current => mergeSellerReviewSummaries(current, pageReviewResult.summaries));
         }
       }
       setSellerPage(nextPage);
