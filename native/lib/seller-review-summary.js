@@ -17,4 +17,9 @@ function sellerReviewSummaryResult(rows, error) {
   return { summaries: indexSellerReviewSummaries(rows), unavailable: false };
 }
 
-module.exports = { indexSellerReviewSummaries, sellerReviewSummaryResult };
+// Merge page-scoped RPC results without dropping summaries loaded for earlier pages.
+function mergeSellerReviewSummaries(current, incoming) {
+  return { ...(current && typeof current === 'object' ? current : {}), ...(incoming && typeof incoming === 'object' ? incoming : {}) };
+}
+
+module.exports = { indexSellerReviewSummaries, sellerReviewSummaryResult, mergeSellerReviewSummaries };
