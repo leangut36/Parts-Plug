@@ -6,12 +6,18 @@ function timestamp(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** Classify a dispute using its persisted response deadline; never invent an SLA. */
+const ACTIVE_STATUSES = new Set(['open', 'reviewing']);
+const CLOSED_STATUSES = new Set(['resolved', 'declined']);
+
+/** Classify only known dispute states using a persisted deadline; never invent an SLA. */
 function disputeResponseDeadline(dispute, now = Date.now()) {
   if (!dispute || typeof dispute !== 'object' || Array.isArray(dispute)) return null;
   const status = String(dispute.status || '').toLowerCase();
-  if (status === 'resolved' || status === 'declined') {
+  if (CLOSED_STATUSES.has(status)) {
     return { kind: 'closed', deadline: null, remainingHours: null, label: 'Dispute closed' };
+  }
+  if (!ACTIVE_STATUSES.has(status)) {
+    return { kind: 'unsupported_status', deadline: null, remainingHours: null, label: 'Dispute status unavailable' };
   }
   const responded = timestamp(dispute.seller_responded_at || dispute.sellerRespondedAt);
   if (responded !== null) {
@@ -34,10 +40,10 @@ function disputeResponseDeadline(dispute, now = Date.now()) {
 function summarizeDisputeResponseDeadlines(disputes, now = Date.now()) {
   const rows = Array.isArray(disputes) ? disputes : [];
   const results = rows.map(dispute => ({ dispute, ...disputeResponseDeadline(dispute, now) })).filter(row => row.kind);
-  const counts = { overdue: 0, due_soon: 0, on_time: 0, responded: 0, closed: 0, deadline_unavailable: 0 };
+  const counts = { overdue: 0, due_soon: 0, on_time: 0, responded: 0, closed: 0, deadline_unavailable: 0, unsupported_status: 0 };
   for (const row of results) counts[row.kind] += 1;
   return { total: results.length, counts, results: results.sort((a, b) => {
-    const priority = { overdue: 0, due_soon: 1, on_time: 2, deadline_unavailable: 3, responded: 4, closed: 5 };
+    const priority = { overdue: 0, due_soon: 1, on_time: 2, deadline_unavailable: 3, unsupported_status: 4, responded: 5, closed: 6 };
     return priority[a.kind] - priority[b.kind] || (a.remainingHours ?? Infinity) - (b.remainingHours ?? Infinity);
   }) };
 }
