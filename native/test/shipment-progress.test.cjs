@@ -107,3 +107,14 @@ test('reports tracking availability only when shipment event has carrier and num
   assert.equal(result.hasTracking, true);
   assert.equal(result.trackingEventId, 'tracking');
 });
+
+test('a delivered event type completes buyer progress without a to_status field', () => {
+  const result = summarizeShipmentProgress(order, [
+    { id: 'placed', order_id: 'o1', event_type: 'order_created', created_at: '2026-12-17T10:00:00Z' },
+    { id: 'dispatch', order_id: 'o1', event_type: 'shipped', created_at: '2026-12-17T12:00:00Z' },
+    { id: 'delivered', order_id: 'o1', event_type: 'delivered', created_at: '2026-12-18T10:00:00Z' }
+  ], Date.parse('2026-12-19T12:00:00Z'));
+  assert.equal(result.currentStage, 'delivered');
+  assert.deepEqual(result.stages.map(stage => stage.complete), [true, true, true]);
+  assert.equal(result.stages[2].timestamp, '2026-12-18T10:00:00.000Z');
+});
