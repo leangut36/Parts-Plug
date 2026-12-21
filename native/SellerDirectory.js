@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
 import { searchSellers, toggleFollowed } from './lib/sellers';
 import { summarizeStorefrontInventory } from './lib/storefront-inventory';
-import { indexSellerReviewSummaries } from './lib/seller-review-summary';
+import { sellerReviewSummaryResult } from './lib/seller-review-summary';
 import { sellerTrustLabel } from './lib/seller-trust-label';
 import { rankSellerDirectory } from './lib/seller-directory-ranking';
 import { indexSellerFollowerCounts, sellerFollowerCount, adjustSellerFollowerCount } from './lib/seller-follower-counts';
@@ -52,8 +52,9 @@ export default function SellerDirectory({ supabase, session }) {
         setFollowerCounts({});
       } else setFollowerCounts(indexSellerFollowerCounts(followerData));
       const { data: reviewData, error: reviewError } = await supabase.rpc('public_test_order_review_summaries');
-      if (reviewError) throw reviewError;
-      setReviewSummaries(indexSellerReviewSummaries(reviewData));
+      const reviewResult = sellerReviewSummaryResult(reviewData, reviewError);
+      if (reviewResult.unavailable) console.warn('Seller profiles loaded; review summaries are temporarily unavailable.', reviewError?.message);
+      setReviewSummaries(reviewResult.summaries);
       if (session?.user?.id) {
         const { data: follows, error: followError } = await supabase.from('seller_follows')
           .select('seller').eq('follower', session.user.id).limit(500);
