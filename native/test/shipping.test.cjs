@@ -37,3 +37,14 @@ test('normalizes presentation separators in tracking numbers', () => {
   });
   assert.equal(validateShipment(paidTestSale, 'USPS', '9400/1234').ok, false);
 });
+
+test('rejects missing, blank and non-string order identities before creating RPC arguments', () => {
+  for (const order of [null, {}, { ...paidTestSale, id: '' }, { ...paidTestSale, id: '   ' }, { ...paidTestSale, id: 42 }]) {
+    assert.equal(validateShipment(order, 'UPS', '12345678').ok, false);
+  }
+});
+test('trims a valid order identity in the shipment RPC payload', () => {
+  assert.deepEqual(validateShipment({ ...paidTestSale, id: ' order-2 ' }, 'UPS', '12345678'), {
+    ok: true, value: { p_order: 'order-2', p_carrier: 'UPS', p_tracking: '12345678' }
+  });
+});
