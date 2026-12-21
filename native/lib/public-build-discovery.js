@@ -5,10 +5,11 @@
 function rankPublicBuilds(builds, likes, options = {}) {
   const rows = Array.isArray(builds) ? builds.filter(row => row && typeof row.id === 'string' && row.id.trim()) : [];
   const cutoff = Number.isFinite(options.sinceMs) ? options.sinceMs : -Infinity;
+  const buildIds = new Set(rows.map(row => row.id));
   const activity = new Map();
   for (const like of Array.isArray(likes) ? likes : []) {
     if (!like || typeof like.build_id !== 'string' || typeof like.user_id !== 'string' || !like.user_id.trim()) continue;
-    if (!rows.some(row => row.id === like.build_id)) continue;
+    if (!buildIds.has(like.build_id)) continue;
     if (!activity.has(like.build_id)) activity.set(like.build_id, new Set());
     activity.get(like.build_id).add(like.user_id);
   }
