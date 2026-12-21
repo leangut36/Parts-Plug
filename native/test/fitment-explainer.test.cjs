@@ -40,25 +40,18 @@ test('accepts alternative engine codes but rejects a code outside the declared a
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i; engine: B48 / B58' }, vehicle).confidence, 'listed');
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i; engine: B48 / N20' }, vehicle).reason, 'engine_mismatch');
 });
-
 test('summarizes confirmed, partial and incompatible listings without losing explanations', () => {
   const summary = summarizeVehicleFitment([
     { id: 'confirmed', fitment: '2018 BMW X3; trim: M40i; engine: B58' },
     { id: 'partial', fitment: '2018 BMW X3' },
     { id: 'wrong', fitment: '2018 BMW X5' }
   ], vehicle);
-  assert.deepEqual({
-    total: summary.total,
-    compatible: summary.compatible,
-    confirmed: summary.confirmed,
-    partial: summary.partial,
-    incompatible: summary.incompatible
-  }, { total: 3, compatible: 2, confirmed: 1, partial: 1, incompatible: 1 });
+  assert.deepEqual({ total: summary.total, compatible: summary.compatible, confirmed: summary.confirmed, partial: summary.partial, incompatible: summary.incompatible },
+    { total: 3, compatible: 2, confirmed: 1, partial: 1, incompatible: 1 });
   assert.deepEqual(summary.results.map(result => result.listing.id), ['confirmed', 'partial', 'wrong']);
   assert.equal(summary.results[1].reason, 'variant_unconfirmed');
   assert.equal(summary.results[2].reason, 'model_mismatch');
 });
-
 test('fitment summary safely handles missing listing arrays and incomplete vehicles', () => {
   const empty = summarizeVehicleFitment(null, vehicle);
   assert.equal(empty.total, 0);
@@ -67,23 +60,21 @@ test('fitment summary safely handles missing listing arrays and incomplete vehic
   assert.equal(invalid.incompatible, 1);
   assert.equal(invalid.results[0].reason, 'vehicle_incomplete');
 });
-
 test('requires an exact seller-declared trim or engine alternative', () => {
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i Competition; engine: B58' }, vehicle).reason, 'trim_mismatch');
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: M40i; engine: B58TU' }, vehicle).reason, 'engine_mismatch');
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3; trim: xDrive30i / M40i; engine: B48 / B58' }, vehicle).confidence, 'listed');
 });
-
-
 test('rejects impossible garage model years before comparing seller fitment', () => {
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, { ...vehicle, year: 1899 }).reason, 'invalid_vehicle_year');
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, { ...vehicle, year: new Date().getFullYear() + 3 }).reason, 'invalid_vehicle_year');
 });
-
-test('explains reversed seller year ranges instead of reporting a generic mismatch', () => {
-  const result = vehicleFitmentExplanation({ fitment: '2020-2016 BMW X3' }, vehicle);
-  assert.deepEqual({ reason: result.reason, label: result.label }, {
-    reason: 'invalid_fitment_range',
-    label: 'Seller fitment year range runs backwards'
-  });
+test('explains reversed seller year ranges using every supported range separator', () => {
+  for (const fitment of ['2020-2016 BMW X3', '2020–2016 BMW X3', '2020 to 2016 BMW X3', '2020 through 2016 BMW X3']) {
+    const result = vehicleFitmentExplanation({ fitment }, vehicle);
+    assert.deepEqual({ reason: result.reason, label: result.label }, {
+      reason: 'invalid_fitment_range',
+      label: 'Seller fitment year range runs backwards'
+    });
+  }
 });
