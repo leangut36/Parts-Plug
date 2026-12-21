@@ -3,8 +3,9 @@
 const CARRIERS = Object.freeze(['UPS', 'USPS', 'FedEx', 'DHL']);
 
 function validateShipment(order, carrier, trackingNumber) {
-  if (!order || order.role !== 'seller' || order.status !== 'paid' || order.testMode !== true) {
-    return { ok: false, error: 'Only the seller can ship a paid test order.' };
+  const orderId = typeof order?.id === 'string' ? order.id.trim() : '';
+  if (!orderId || order.role !== 'seller' || order.status !== 'paid' || order.testMode !== true) {
+    return { ok: false, error: 'Only the seller can ship an identified paid test order.' };
   }
   const normalizedCarrier = CARRIERS.find(value => value.toLowerCase() === String(carrier || '').trim().toLowerCase());
   const rawTracking = String(trackingNumber || '').trim();
@@ -15,7 +16,7 @@ function validateShipment(order, carrier, trackingNumber) {
   if (!/^[A-Za-z0-9]{8,40}$/.test(tracking)) {
     return { ok: false, error: 'Tracking numbers must contain 8–40 letters or numbers.' };
   }
-  return { ok: true, value: { p_order: order.id, p_carrier: normalizedCarrier, p_tracking: tracking } };
+  return { ok: true, value: { p_order: orderId, p_carrier: normalizedCarrier, p_tracking: tracking } };
 }
 
 module.exports = { CARRIERS, validateShipment };
