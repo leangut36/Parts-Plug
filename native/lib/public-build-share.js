@@ -8,6 +8,11 @@ function publicBuildShareMessage(build) {
   const description = typeof build.description === 'string' ? build.description.trim() : '';
   const lines = ['PartsPlug community build', title, vehicle];
   if (description) lines.push(description.slice(0, 500));
+  if (typeof build.id === 'string') {
+    const { publicBuildDeepLink } = require('./public-build-deep-link');
+    const link = publicBuildDeepLink(build.id);
+    if (link) lines.push(link);
+  }
   lines.push('Discover automotive builds and parts on PartsPlug.');
   return lines.join('\n\n');
 }
