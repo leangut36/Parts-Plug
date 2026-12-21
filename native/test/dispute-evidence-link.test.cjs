@@ -39,3 +39,24 @@ test('returns storage failures without leaking a link', async () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /Storage denied/);
 });
+
+test('rejects path traversal, extra path segments and non-participant uploaders before signing', async () => {
+  const supabase = client();
+  for (const object_path of [
+    'order-1/buyer-1/../seller-1/secret.pdf',
+    'order-1/buyer-1/nested/photo.jpg',
+    'order-1/buyer-1/../../other',
+    'order-1/stranger/photo.jpg'
+  ]) {
+    const result = await createDisputeEvidenceLink(supabase, { ...file, object_path,
+      uploader_id: object_path.includes('/stranger/') ? 'stranger' : 'buyer-1' }, order, 'buyer-1');
+    assert.equal(result.ok, false, object_path);
+  }
+  assert.equal(supabase.calls.length, 0);
+});
+
+test('accepts only a simple filename in the exact order/uploader storage layout', async () => {
+  const supabase = client();
+  const result = await createDisputeEvidenceLink(supabase, file, order, 'buyer-1');
+  assert.equal(result.ok, true);
+});
