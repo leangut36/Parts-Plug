@@ -20,6 +20,7 @@ import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle } from './lib/builds';
 import { rankBuildsByEngagement } from './lib/public-build-discovery';
 import { publicBuildShareMessage } from './lib/public-build-share';
+import { parsePublicBuildDeepLink } from './lib/public-build-deep-link';
 import { DEFAULT_BUILD_PAGE_SIZE, buildPageCursor, buildPageFilter, mergeBuildPages } from './lib/build-pagination';
 import { normalizeBuildEngagement, reconcileBuildEngagement } from './lib/build-engagement';
 import { searchListings } from './lib/catalog';
@@ -311,6 +312,29 @@ export default function App() {
     if (session?.user?.id) refreshOrders();
     else { setOrders([]); setOrderEvents([]); }
   }, [session?.user?.id]);
+
+  useEffect(() => {
+    let alive = true;
+    async function openSharedBuild(incomingUrl) {
+      const buildId = parsePublicBuildDeepLink(incomingUrl);
+      if (!buildId || !supabase) return;
+      const { data, error } = await supabase.from('community_builds')
+        .select('id,owner,title,vehicle,description,photo_paths,created_at')
+        .eq('id', buildId).maybeSingle();
+      if (!alive) return;
+      if (error) { setBuildsError('Shared build could not be loaded.'); return; }
+      if (!data) { setBuildsError('This build is unavailable or is no longer public.'); return; }
+      setBuilds([data]);
+      setBuildCursor(null);
+      setBuildsHasMore(false);
+      setBuildQuery('');
+      setBuildsForGarageOnly(false);
+      setBuildsError('');
+    }
+    Linking.getInitialURL().then(value => { if (value) openSharedBuild(value); }).catch(() => {});
+    const subscription = Linking.addEventListener('url', event => openSharedBuild(event.url));
+    return () => { alive = false; subscription.remove(); };
+  }, []);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
