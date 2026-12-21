@@ -17,7 +17,7 @@ test('seller onboarding becomes ready only when every required field is valid', 
   assert.equal(result.percent, 100);
 });
 test('seller onboarding rejects invalid control characters and out-of-range handling time', () => {
-  const result = sellerOnboardingProgress({ ...valid, display_name: 'Bad\\u0000Shop', handling_days: '15' });
+  const result = sellerOnboardingProgress({ ...valid, display_name: 'Bad\u0000Shop', handling_days: '15' });
   assert.equal(result.ready, false);
   assert.equal(result.steps.find(step => step.key === 'shop_name').complete, false);
   assert.equal(result.steps.find(step => step.key === 'handling_time').complete, false);
