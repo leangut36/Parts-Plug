@@ -168,7 +168,7 @@ export default function SellerDirectory({ supabase, session }) {
       {!!trustFor(seller.userId) && <Text style={styles.meta}>{trustFor(seller.userId).sentiment} · {trustFor(seller.userId).confidence} · {trustFor(seller.userId).averageRating.toFixed(2)} / 5 · {trustFor(seller.userId).reviewCount} demo review(s)</Text>}
       {!!seller.bio && <Text style={styles.muted}>{seller.bio}</Text>}
       <Text style={styles.meta}>{seller.fulfillmentMethod === 'both' ? 'Shipping & pickup' : seller.fulfillmentMethod === 'pickup' ? 'Local pickup' : 'Ships orders'} · {seller.handlingDays} handling day(s)</Text>
-      {!!sellerDispatchEstimate(seller) && <Text style={styles.meta}>{sellerDispatchEstimate(seller).label} · dispatch by {sellerDispatchEstimate(seller).dispatchBy}</Text>}
+      {!!sellerDispatchEstimate(seller) && <Text style={styles.meta}>{sellerDispatchEstimate(seller).label} · UTC target {sellerDispatchEstimate(seller).dispatchBy}</Text>}
       <Pressable onPress={() => openStore(seller)} style={styles.button}><Text style={styles.buttonText}>View storefront</Text></Pressable>
       <Pressable onPress={() => follow(seller)} style={styles.secondary}><Text style={styles.buttonText}>{followed.includes(seller.userId) ? 'Unfollow seller' : 'Follow seller'}</Text></Pressable>
     </View>)}
@@ -177,7 +177,7 @@ export default function SellerDirectory({ supabase, session }) {
     {activeSeller && <View style={styles.card}>
       <Text style={styles.title}>{activeSeller.displayName} · STOREFRONT</Text>
       <Text style={styles.meta}>{sellerFollowerCount(followerCounts, activeSeller.userId)} follower(s)</Text>
-      {!!sellerDispatchEstimate(activeSeller) && <Text style={styles.meta}>{sellerDispatchEstimate(activeSeller).label} · dispatch by {sellerDispatchEstimate(activeSeller).dispatchBy}</Text>}
+      {!!sellerDispatchEstimate(activeSeller) && <Text style={styles.meta}>{sellerDispatchEstimate(activeSeller).label} · UTC target {sellerDispatchEstimate(activeSeller).dispatchBy}</Text>}
       {!!trustFor(activeSeller.userId) && <Text style={styles.meta}>{trustFor(activeSeller.userId).sentiment} · {trustFor(activeSeller.userId).confidence} · {trustFor(activeSeller.userId).averageRating.toFixed(2)} / 5 ({trustFor(activeSeller.userId).reviewCount} demo reviews)</Text>}
       <Pressable onPress={() => { setActiveSeller(null); setListings([]); }} style={styles.secondary}><Text style={styles.buttonText}>Close storefront</Text></Pressable>
       {storeLoading && <ActivityIndicator color="#d7ff55" />}
