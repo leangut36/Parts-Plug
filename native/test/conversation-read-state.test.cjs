@@ -24,3 +24,18 @@ test('conversation keys and read markers are normalized', () => {
     { listing_id: 'l', buyer: 'b', last_read_at: '2026-12-17T10:00:00Z' }
   ]);
 });
+
+test('keeps the newest read marker when refresh batches contain duplicates', () => {
+  const older = { listing_id: 'listing-a', buyer: 'buyer-a', last_read_at: '2026-12-17T10:00:00Z' };
+  const newer = { listing_id: 'listing-a', buyer: 'buyer-a', last_read_at: '2026-12-17T10:05:00Z' };
+  const other = { listing_id: 'listing-b', buyer: 'buyer-a', last_read_at: '2026-12-17T10:02:00Z' };
+  assert.deepEqual(normalizeConversationReads([older, other, newer]), [newer, other]);
+});
+
+test('rejects blank participant keys while preserving independent conversations', () => {
+  const valid = { listing_id: 'listing-a', buyer: 'buyer-a', last_read_at: '2026-12-17T10:00:00Z' };
+  assert.deepEqual(normalizeConversationReads([
+    { ...valid, listing_id: ' ' }, { ...valid, buyer: '' }, valid,
+    { ...valid, listing_id: 'listing-b' }
+  ]), [valid, { ...valid, listing_id: 'listing-b' }]);
+});

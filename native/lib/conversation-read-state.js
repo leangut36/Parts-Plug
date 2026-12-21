@@ -15,9 +15,17 @@ function unreadMessageCount(messages, userId, lastReadAt) {
 }
 
 function normalizeConversationReads(rows) {
-  return (Array.isArray(rows) ? rows : []).filter(row =>
-    row && row.listing_id && row.buyer && row.last_read_at && Number.isFinite(Date.parse(row.last_read_at))
-  );
+  const latestByConversation = new Map();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || typeof row.listing_id !== 'string' || !row.listing_id.trim() ||
+        typeof row.buyer !== 'string' || !row.buyer.trim()) continue;
+    const timestamp = Date.parse(row.last_read_at);
+    if (!Number.isFinite(timestamp)) continue;
+    const key = JSON.stringify([row.listing_id, row.buyer]);
+    const previous = latestByConversation.get(key);
+    if (!previous || timestamp > previous.timestamp) latestByConversation.set(key, { row, timestamp });
+  }
+  return [...latestByConversation.values()].map(item => item.row);
 }
 
 module.exports = { conversationReadKey, unreadMessageCount, normalizeConversationReads };
