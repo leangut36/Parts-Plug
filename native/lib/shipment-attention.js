@@ -10,6 +10,13 @@ function shipmentAttention(order, events = [], now = Date.now()) {
   if (['delivered', 'cancelled', 'refunded'].includes(status)) {
     return { state: 'complete', ageHours: null };
   }
+  // Treat a persisted delivery event as terminal while the order row catches up.
+  const delivered = (Array.isArray(events) ? events : []).some(event =>
+    event && event.order_id === order.id &&
+    ['delivered', 'delivery_confirmed'].includes(String(event.event_type || '').toLowerCase()) &&
+    Number.isFinite(Date.parse(event.created_at)) && Date.parse(event.created_at) <= now
+  );
+  if (delivered) return { state: 'complete', ageHours: null };
   // A corrected tracking number is shipment activity too. The newest valid event
   // resets the follow-up clock rather than leaving a corrected shipment marked stale.
   const shipments = (Array.isArray(events) ? events : [])

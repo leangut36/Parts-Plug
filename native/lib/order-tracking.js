@@ -113,6 +113,14 @@ function latestShipmentTracking(order, events = [], nowMs = Date.now()) {
   // Historical shipment events remain available in the timeline for audit purposes.
   const orderStatus = String(order.status || '').toLowerCase();
   if (orderStatus === 'cancelled' || orderStatus === 'refunded') return null;
+  // A recorded delivery is terminal even when the order row's status update lags.
+  // Keep historical tracking in the timeline, but never present it as an active parcel.
+  const delivered = (Array.isArray(events) ? events : []).some(event =>
+    event && event.order_id === order.id &&
+    ['delivered', 'delivery_confirmed'].includes(String(event.event_type || '').toLowerCase()) &&
+    Number.isFinite(Date.parse(event.created_at)) && Date.parse(event.created_at) <= nowMs
+  );
+  if (delivered) return null;
   const shipmentEvents = (Array.isArray(events) ? events : [])
     .filter(event => event && event.order_id === order.id && event.created_at &&
       (event.event_type === 'shipped' || event.event_type === 'tracking_added' || event.event_type === 'tracking_updated'))

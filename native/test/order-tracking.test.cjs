@@ -234,3 +234,24 @@ test('falls back to order creation when all supplied events are invalid', () => 
   assert.equal(rows[0].type, 'order_created');
   assert.equal(rows[0].createdAt, '2026-12-20T12:00:00Z');
 });
+
+
+test('delivery events stop active tracking even while order status is stale', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const order = { id: 'o-delivered', status: 'shipped', carrier: 'UPS', trackingNumber: '1Z999AA123' };
+  const events = [
+    { id: 'ship', order_id: order.id, event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-18T10:00:00Z' },
+    { id: 'delivered', order_id: order.id, event_type: 'delivered', created_at: '2026-12-19T10:00:00Z' }
+  ];
+  assert.equal(latestShipmentTracking(order, events, Date.parse('2026-12-20T10:00:00Z')), null);
+});
+
+test('future delivery events do not prematurely stop active tracking', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const order = { id: 'o-future-delivery', status: 'shipped' };
+  const events = [
+    { id: 'ship', order_id: order.id, event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-18T10:00:00Z' },
+    { id: 'future-delivery', order_id: order.id, event_type: 'delivered', created_at: '2026-12-21T10:00:00Z' }
+  ];
+  assert.equal(latestShipmentTracking(order, events, Date.parse('2026-12-20T10:00:00Z')).sourceEventId, 'ship');
+});

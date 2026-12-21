@@ -26,3 +26,14 @@ test('a recent tracking correction resets the carrier follow-up clock', () => {
 });
 test('an overdue tracking correction is eligible for follow-up', () => assert.deepEqual(shipmentAttention({id:'o1',status:'shipped'},[{order_id:'o1',event_type:'tracking_updated',created_at:'2026-12-13T12:00:00Z'}],now),{state:'follow_up',ageHours:96}));
 test('invalid clock input fails closed', () => assert.deepEqual(shipmentAttention({id:'o1',status:'paid'},[],NaN),{state:'unavailable',ageHours:null}));
+
+
+test('delivery event completes shipment attention before order status catches up', () => {
+  const events = [{ order_id: 'o1', event_type: 'delivered', created_at: '2026-12-17T11:00:00Z' }];
+  assert.deepEqual(shipmentAttention({ id: 'o1', status: 'shipped' }, events, now), { state: 'complete', ageHours: null });
+});
+
+test('future delivery event does not complete shipment attention early', () => {
+  const events = [{ order_id: 'o1', event_type: 'delivery_confirmed', created_at: '2026-12-18T11:00:00Z' }];
+  assert.deepEqual(shipmentAttention({ id: 'o1', status: 'shipped' }, events, now), { state: 'tracking_unavailable', ageHours: null });
+});
