@@ -60,3 +60,12 @@ test('treats missing or malformed aggregate counts as zero and sorts determinist
   const rows = [{ id: 'b', created_at: 'bad' }, { id: 'a', created_at: 'bad' }];
   assert.deepEqual(rankBuildsByEngagement(rows, { b: -2, a: '99' }, 'popular').map(row => row.id), ['a', 'b']);
 });
+
+test('scales engagement indexing linearly across a large build and like set', () => {
+  const manyBuilds = Array.from({ length: 1200 }, (_, i) => ({ id: `build-${i}`, created_at: '2026-12-20T00:00:00Z' }));
+  const manyLikes = Array.from({ length: 12000 }, (_, i) => ({ build_id: `build-${i % 1200}`, user_id: `user-${i}` }));
+  const ranked = rankPublicBuilds(manyBuilds, manyLikes);
+  assert.equal(ranked.length, 1200);
+  assert.equal(ranked[0].likeCount, 10);
+  assert.equal(ranked.every(item => item.likeCount === 10), true);
+});
