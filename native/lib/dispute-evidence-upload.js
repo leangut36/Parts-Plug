@@ -1,6 +1,6 @@
 'use strict';
 
-const { validateDisputeEvidence, MAX_EVIDENCE_FILES } = require('./dispute-evidence');
+const { validateDisputeEvidence, MAX_EVIDENCE_FILES, MAX_TOTAL_EVIDENCE_BYTES } = require('./dispute-evidence');
 
 const EXTENSIONS = {
   'image/jpeg': 'jpg',
@@ -40,6 +40,7 @@ async function uploadDisputeEvidence(supabase, assets, orderId, uploaderId, fetc
   const uploaded = [];
   try {
     const rows = [];
+    let totalBytes = 0;
     for (let index = 0; index < assets.length; index++) {
       const asset = assets[index];
       if (typeof asset.uri !== 'string' || !asset.uri) throw new Error('An evidence file has no readable URI.');
@@ -47,6 +48,8 @@ async function uploadDisputeEvidence(supabase, assets, orderId, uploaderId, fetc
       if (!response.ok) throw new Error('Could not read evidence file ' + (index + 1) + '.');
       const bytes = await response.arrayBuffer();
       if (bytes.byteLength < 1 || bytes.byteLength > 10 * 1024 * 1024) throw new Error('Each evidence file must be between 1 byte and 10 MB.');
+      totalBytes += bytes.byteLength;
+      if (totalBytes > MAX_TOTAL_EVIDENCE_BYTES) throw new Error('Combined evidence must not exceed 25 MB.');
       if (Number.isSafeInteger(asset.fileSize) && asset.fileSize > 0 && bytes.byteLength !== asset.fileSize) throw new Error('Evidence file size changed. Please select it again.');
       if (!hasEvidenceSignature(bytes, asset.mimeType)) throw new Error('Evidence file contents do not match the selected file type.');
       const item = checked.value[index];
