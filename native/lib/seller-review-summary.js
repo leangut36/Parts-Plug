@@ -10,4 +10,11 @@ function indexSellerReviewSummaries(rows) {
   return result;
 }
 
-module.exports = { indexSellerReviewSummaries };
+// Review aggregates are optional enrichment: a failed summary query must not
+// make otherwise-public seller storefronts disappear from the directory.
+function sellerReviewSummaryResult(rows, error) {
+  if (error) return { summaries: {}, unavailable: true };
+  return { summaries: indexSellerReviewSummaries(rows), unavailable: false };
+}
+
+module.exports = { indexSellerReviewSummaries, sellerReviewSummaryResult };
