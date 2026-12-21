@@ -69,7 +69,7 @@ function buildOrderTimeline(order, events = []) {
     if (!previous || Date.parse(row.createdAt) > Date.parse(previous.createdAt)) byId.set(row.id, row);
   }
   const uniqueRows = [...byId.values()];
-  if (!uniqueRows.length && order.createdAt && Number.isFinite(Date.parse(order.createdAt))) rows.push({
+  if (!uniqueRows.length && order.createdAt && Number.isFinite(Date.parse(order.createdAt))) uniqueRows.push({
     id: 'created-' + order.id, type: 'order_created', status: 'created',
     carrier: null, trackingNumber: null, createdAt: order.createdAt,
     _timestamp: Date.parse(order.createdAt), _index: 0
