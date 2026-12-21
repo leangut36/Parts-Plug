@@ -27,6 +27,10 @@ function vehicleFitmentExplanation(listing, vehicle) {
   }
   const raw = String(listing?.fitment || '').trim();
   if (!raw) return { compatible: false, reason: 'fitment_missing', label: 'Seller has not specified fitment' };
+  const reversedRange = raw.match(/\\b(19\\d{2}|20\\d{2})\\s*(?:-|–|to|through)\\s*(19\\d{2}|20\\d{2})\\b/i);
+  if (reversedRange && Number(reversedRange[1]) > Number(reversedRange[2])) {
+    return { compatible: false, reason: 'invalid_fitment_range', label: 'Seller fitment year range runs backwards' };
+  }
   if (!fitmentIncludesYear(raw, year)) return { compatible: false, reason: 'year_mismatch', label: 'Model year not listed' };
   const text = normalizeFitmentText(raw);
   const make = normalizeFitmentText(vehicle.make);
