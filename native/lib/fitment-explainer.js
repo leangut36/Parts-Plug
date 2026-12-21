@@ -27,7 +27,7 @@ function vehicleFitmentExplanation(listing, vehicle) {
   }
   const raw = String(listing?.fitment || '').trim();
   if (!raw) return { compatible: false, reason: 'fitment_missing', label: 'Seller has not specified fitment' };
-  const reversedRange = raw.match(/\\b(19\\d{2}|20\\d{2})\\s*(?:-|–|to|through)\\s*(19\\d{2}|20\\d{2})\\b/i);
+  const reversedRange = raw.match(/\b(19\d{2}|20\d{2})\s*(?:-|–|to|through)\s*(19\d{2}|20\d{2})\b/i);
   if (reversedRange && Number(reversedRange[1]) > Number(reversedRange[2])) {
     return { compatible: false, reason: 'invalid_fitment_range', label: 'Seller fitment year range runs backwards' };
   }
@@ -57,7 +57,6 @@ function vehicleFitmentExplanation(listing, vehicle) {
   return { compatible: true, confidence: 'listed', reason: 'listed_match', label: 'Matches the seller-listed vehicle details' };
 }
 
-
 function summarizeVehicleFitment(listings, vehicle) {
   const rows = Array.isArray(listings) ? listings : [];
   const results = rows.map(listing => ({
@@ -77,12 +76,6 @@ function summarizeVehicleFitment(listings, vehicle) {
   };
 }
 
-
-/**
- * Return listings that meet the buyer's requested fitment confidence.
- * By default only seller-declared year/make/model/known variants are shown.
- * Buyers may opt into partial matches, which are explicitly unconfirmed.
- */
 function filterListingsByFitmentConfidence(listings, vehicle, options = {}) {
   const includePartial = options.includePartial === true;
   const summary = summarizeVehicleFitment(listings, vehicle);
