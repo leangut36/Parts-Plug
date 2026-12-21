@@ -35,7 +35,7 @@ function sellerOnboardingProgress(input = {}) {
     { key: 'shop_description', label: 'Shop description', complete: bio !== null && bio.length >= 20 && bio.length <= 500 },
     { key: 'specialty', label: 'Parts specialty', complete: specialty !== null && specialty.length >= 2 && specialty.length <= 80 },
     { key: 'fulfillment', label: 'Fulfillment method', complete: ALLOWED_FULFILLMENT.has(method) },
-    { key: 'handling_time', label: 'Handling time', complete: /^\\d+$/.test(days) && Number(days) >= 1 && Number(days) <= 14 }
+    { key: 'handling_time', label: 'Handling time', complete: /^\d+$/.test(days) && Number(days) >= 1 && Number(days) <= 14 }
   ];
   const completed = steps.filter(step => step.complete).length;
   return { steps, completed, total: steps.length, percent: Math.round(completed / steps.length * 100), ready: completed === steps.length };
