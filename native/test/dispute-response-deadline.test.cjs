@@ -29,7 +29,7 @@ test('missing or invalid persisted deadlines are not replaced with an invented S
 });
 test('supports camel-case deadline fields and validates the clock', () => {
   assert.equal(disputeResponseDeadline({ status: 'open', responseDueAt: '2026-12-21T12:00:00Z' }, NOW).kind, 'due_soon');
-  assert.throws(() => disputeResponseDeadline({ response_due_at: '2026-12-21T12:00:00Z' }, 'bad'), /valid timestamp/);
+  assert.throws(() => disputeResponseDeadline({ status: 'open', response_due_at: '2026-12-21T12:00:00Z' }, 'bad'), /valid timestamp/);
 });
 test('summary prioritizes overdue disputes and counts every state', () => {
   const summary = summarizeDisputeResponseDeadlines([
@@ -43,4 +43,17 @@ test('summary prioritizes overdue disputes and counts every state', () => {
   assert.equal(summary.counts.due_soon, 1);
   assert.equal(summary.counts.closed, 1);
   assert.deepEqual(summary.results.map(row => row.dispute.id), ['late', 'soon', 'missing', 'closed']);
+});
+test('unknown dispute states never receive an active response deadline', () => {
+  const result = disputeResponseDeadline({ status: 'escalating', response_due_at: '2026-12-22T12:00:00Z' }, NOW);
+  assert.equal(result.kind, 'unsupported_status');
+  assert.equal(result.deadline, null);
+});
+test('deadline summaries count and deprioritize unsupported dispute states', () => {
+  const summary = summarizeDisputeResponseDeadlines([
+    { id: 'unknown', status: 'escalating', response_due_at: '2026-12-21T00:00:00Z' },
+    { id: 'active', status: 'open', response_due_at: '2026-12-21T00:00:00Z' }
+  ], NOW);
+  assert.equal(summary.counts.unsupported_status, 1);
+  assert.deepEqual(summary.results.map(row => row.dispute.id), ['active', 'unknown']);
 });
