@@ -26,12 +26,14 @@ function containsFitmentPhrase(text, phrase) {
 }
 function fitmentIncludesYear(fitment, year) {
   const source = String(fitment || '').toLocaleLowerCase();
+  const ranges = [...source.matchAll(/\b(19\d{2}|20\d{2})\s*(?:-|–|to|through)\s*(19\d{2}|20\d{2})\b/g)];
+  // A reversed range is malformed listing data; never treat either endpoint as a valid exact year.
+  if (ranges.some(range => Number(range[1]) > Number(range[2]))) return false;
   const exact = new RegExp('(^|[^0-9])' + year + '([^0-9]|$)');
   if (exact.test(source)) return true;
-  const ranges = source.matchAll(/\b(19\d{2}|20\d{2})\s*(?:-|–|to|through)\s*(19\d{2}|20\d{2})\b/g);
   for (const range of ranges) {
     const start = Number(range[1]), end = Number(range[2]);
-    if (start <= end && year >= start && year <= end) return true;
+    if (year >= start && year <= end) return true;
   }
   return false;
 }
