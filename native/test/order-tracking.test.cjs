@@ -48,6 +48,7 @@ test('ignores malformed and duplicate timeline events and keeps stable ties', ()
     {id:3,order_id:'o1',event_type:'tracking_added',created_at:'2026-12-02T00:00:00Z'}
   ]);
   assert.deepEqual(rows.map(row=>row.id),['1','3']);
+  assert.equal(rows[0].type, 'duplicate', 'newest version of a repeated event must win');
   assert.deepEqual(buildOrderTimeline(order,[{id:4,order_id:'o1',created_at:'invalid'}]),[]);
 });
 
