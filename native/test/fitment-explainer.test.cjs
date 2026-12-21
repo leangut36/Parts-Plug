@@ -79,3 +79,11 @@ test('rejects impossible garage model years before comparing seller fitment', ()
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, { ...vehicle, year: 1899 }).reason, 'invalid_vehicle_year');
   assert.equal(vehicleFitmentExplanation({ fitment: '2018 BMW X3' }, { ...vehicle, year: new Date().getFullYear() + 3 }).reason, 'invalid_vehicle_year');
 });
+
+test('explains reversed seller year ranges instead of reporting a generic mismatch', () => {
+  const result = vehicleFitmentExplanation({ fitment: '2020-2016 BMW X3' }, vehicle);
+  assert.deepEqual({ reason: result.reason, label: result.label }, {
+    reason: 'invalid_fitment_range',
+    label: 'Seller fitment year range runs backwards'
+  });
+});
