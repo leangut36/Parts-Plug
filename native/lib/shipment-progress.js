@@ -19,7 +19,7 @@ function summarizeShipmentProgress(order, events = [], nowMs = Date.now()) {
   const placed = validEvents.find(e => e.event_type === 'order_created' || e.to_status === 'paid') || null;
   // Tracking can be corrected after dispatch; the latest recorded event is authoritative.
   const shipped = validEvents.filter(e => ['shipped', 'tracking_added', 'tracking_updated'].includes(String(e.event_type || '').toLowerCase())).at(-1) || null;
-  const delivered = validEvents.filter(e => e.to_status === 'delivered' || e.event_type === 'delivery_confirmed').at(-1) || null;
+  const delivered = validEvents.filter(e => String(e.to_status || '').toLowerCase() === 'delivered' || ['delivered', 'delivery_confirmed'].includes(String(e.event_type || '').toLowerCase())).at(-1) || null;
   const stage = terminal ? -1 : (status === 'delivered' || delivered ? 2 : (status === 'shipped' || shipped ? 1 : 0));
   const date = e => e ? new Date(e.time).toISOString() : null;
   return {
