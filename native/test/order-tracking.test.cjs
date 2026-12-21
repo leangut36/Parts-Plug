@@ -219,3 +219,18 @@ test('a newer shipped event supersedes older tracking-added event', () => {
   assert.equal(result.sourceEventId, 'shipped');
   assert.equal(result.carrier, 'FedEx');
 });
+
+
+test('falls back to order creation when all supplied events are invalid', () => {
+  const rows = buildOrderTimeline(
+    { id: 'o-fallback', createdAt: '2026-12-20T12:00:00Z' },
+    [
+      { id: 'bad-date', order_id: 'o-fallback', event_type: 'paid', created_at: 'not-a-date' },
+      { id: 'other-order', order_id: 'elsewhere', event_type: 'shipped', created_at: '2026-12-20T11:00:00Z' }
+    ]
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, 'created-o-fallback');
+  assert.equal(rows[0].type, 'order_created');
+  assert.equal(rows[0].createdAt, '2026-12-20T12:00:00Z');
+});
