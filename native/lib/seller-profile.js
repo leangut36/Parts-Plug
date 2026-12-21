@@ -23,4 +23,22 @@ function validateSellerProfile(input) {
   if (!Number.isInteger(handling_days) || handling_days < 1 || handling_days > 14) return { ok: false, error: 'Handling time must be between 1 and 14 days.' };
   return { ok: true, value: { display_name, bio, specialty, fulfillment_method, handling_days } };
 }
-module.exports = { normalizeProfileText, validateSellerProfile };
+
+function sellerOnboardingProgress(input = {}) {
+  const name = normalizeProfileText(input.display_name);
+  const bio = normalizeProfileText(input.bio, { multiline: true });
+  const specialty = normalizeProfileText(input.specialty);
+  const method = String(input.fulfillment_method ?? '');
+  const days = String(input.handling_days ?? '').trim();
+  const steps = [
+    { key: 'shop_name', label: 'Shop name', complete: name !== null && name.length >= 2 && name.length <= 40 },
+    { key: 'shop_description', label: 'Shop description', complete: bio !== null && bio.length >= 20 && bio.length <= 500 },
+    { key: 'specialty', label: 'Parts specialty', complete: specialty !== null && specialty.length >= 2 && specialty.length <= 80 },
+    { key: 'fulfillment', label: 'Fulfillment method', complete: ALLOWED_FULFILLMENT.has(method) },
+    { key: 'handling_time', label: 'Handling time', complete: /^\\d+$/.test(days) && Number(days) >= 1 && Number(days) <= 14 }
+  ];
+  const completed = steps.filter(step => step.complete).length;
+  return { steps, completed, total: steps.length, percent: Math.round(completed / steps.length * 100), ready: completed === steps.length };
+}
+
+module.exports = { normalizeProfileText, validateSellerProfile, sellerOnboardingProgress };
