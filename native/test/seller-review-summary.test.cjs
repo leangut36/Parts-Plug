@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { indexSellerReviewSummaries } = require('../lib/seller-review-summary');
+const { indexSellerReviewSummaries, mergeSellerReviewSummaries } = require('../lib/seller-review-summary');
 
 test('indexes aggregate-only feedback by seller without exposing review text', () => {
   assert.deepEqual(indexSellerReviewSummaries([
@@ -40,4 +40,21 @@ test('successful summary data remains available for directory ranking', () => {
     summaries: { 'seller-a': { reviewCount: 8, averageRating: 4.88 } },
     unavailable: false
   });
+});
+
+test('later seller pages merge review aggregates without erasing earlier pages', () => {
+  assert.deepEqual(mergeSellerReviewSummaries(
+    { 'seller-a': { reviewCount: 8, averageRating: 4.5 } },
+    { 'seller-b': { reviewCount: 3, averageRating: 5 } }
+  ), {
+    'seller-a': { reviewCount: 8, averageRating: 4.5 },
+    'seller-b': { reviewCount: 3, averageRating: 5 }
+  });
+});
+
+test('new page summary refreshes an existing seller aggregate', () => {
+  assert.deepEqual(mergeSellerReviewSummaries(
+    { 'seller-a': { reviewCount: 2, averageRating: 3 } },
+    { 'seller-a': { reviewCount: 4, averageRating: 4.5 } }
+  ), { 'seller-a': { reviewCount: 4, averageRating: 4.5 } });
 });
