@@ -14,7 +14,7 @@ export default function SellerShippingPreferences({supabase,session}) {
     Promise.all([
       supabase.from('seller_shipping_preferences').select('carrier,handling_days,domestic_shipping,local_pickup,freight').eq('user_id',session.user.id).maybeSingle(),
       supabase.from('seller_profiles').select('display_name,bio,specialty,fulfillment_method,handling_days').eq('user_id',session.user.id).maybeSingle(),
-      supabase.from('listings').select(SELLER_ONBOARDING_LISTING_SELECT).eq('user_id',session.user.id).eq('sold',false).limit(20)
+      supabase.from('listings').select(SELLER_ONBOARDING_LISTING_SELECT).eq('user_id',session.user.id).eq('sold',false).order('created_at',{ascending:false}).limit(100)
     ]).then(([shipping,profile,listings])=>{
       if(!alive)return;
       if(shipping.error)Alert.alert('Shipping preferences unavailable',shipping.error.message);
