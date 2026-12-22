@@ -33,10 +33,16 @@ test('rejects carrier mismatch and links without a tracking parameter', () => {
   assert.equal(parseShipmentReference('USPS', 'https://www.ups.com/track?tracknum=1Z999AA123').ok, false);
   assert.equal(parseShipmentReference('', 'https://www.ups.com/track').ok, false);
 });
-test('keeps plain tracking numbers for the existing shipment validator', () => {
+test('keeps valid plain tracking numbers and preserves display spacing', () => {
   assert.deepEqual(parseShipmentReference('fedex', ' 1234 5678 90 '), {
     ok: true, value: { carrier: 'fedex', trackingNumber: '1234 5678 90' }
   });
+});
+test('rejects malformed manual tracking values', () => {
+  for (const value of ['1234567', '12345678901234567890123456789012345678901', 'AB12/3456', '12\n345678', '1234?678']) {
+    assert.equal(parseShipmentReference('UPS', value).ok, false, value);
+  }
+  assert.equal(parseShipmentReference('UPS', '1Z999AA10123456784').ok, true);
 });
 test('rejects empty and malformed URL input', () => {
   assert.equal(parseShipmentReference('', '').ok, false);
