@@ -28,7 +28,7 @@ function parseShipmentReference(carrierInput, trackingInput) {
     if (!source) return { ok: false, error: 'That link is not from a supported carrier.' };
     const value = source.params.map(key => url.searchParams.get(key)).find(Boolean);
     if (!value) return { ok: false, error: 'The carrier link does not contain a tracking number.' };
-    if (value.length > 128 || /[\\u0000-\\u001f\\u007f]/.test(value)) {
+    if (value.length > 128 || /[\x00-\x1f\x7f]/.test(value)) {
       return { ok: false, error: 'The carrier link contains an invalid tracking number.' };
     }
     if (carrier && carrier.toLowerCase() !== source.carrier.toLowerCase()) {
