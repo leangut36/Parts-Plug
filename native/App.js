@@ -33,6 +33,7 @@ import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normaliz
 import { disputeResponseState } from './lib/dispute-response';
 import { disputeNextAction } from './lib/dispute-next-action';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
+import { verifiedOrderReviewLabel } from './lib/verified-order-review';
 import { validateShipment } from './lib/shipping';
 import { parseShipmentReference } from './lib/shipment-reference';
 import { orderEventRequest, orderNotificationTarget } from './lib/order-notification';
@@ -992,7 +993,7 @@ export default function App() {
               </>; })()}
               <Text style={styles.label}>PURCHASE REVIEW · TEST MODE</Text>
               {(() => { const review = orderReviews.find(r => r.orderId === order.id); return review ? <>
-                <Text style={styles.inventoryPrice}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} · Test purchase review</Text>
+                <Text style={styles.inventoryPrice}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} · {verifiedOrderReviewLabel(review, order)}</Text>
                 <Text style={styles.muted}>{review.body}</Text>
               </> : order.role === 'buyer' && order.status === 'delivered' ? <>
                 <Text style={styles.muted}>Leave feedback after delivery. The database permits one review from the buyer for this test order.</Text>
