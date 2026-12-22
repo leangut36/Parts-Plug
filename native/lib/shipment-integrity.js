@@ -1,5 +1,9 @@
 'use strict';
 
+function normalizeIdentity(value) {
+  return typeof value === 'string' ? value.replace(/[\\s-]/g, '').toUpperCase() : '';
+}
+
 // Advisory consistency checks for the order timeline. These checks never mutate
 // orders or override the server's authoritative status.
 function inspectShipmentIntegrity(order, events = [], nowMs = Date.now()) {
@@ -18,9 +22,18 @@ function inspectShipmentIntegrity(order, events = [], nowMs = Date.now()) {
     item.time > nowMs && (item.event.event_type === 'tracking_added' || item.event.event_type === 'tracking_updated')).length;
   const status = String(order.status || '').toLowerCase();
   const issues = [];
-  const hasOrderTracking = Boolean(String(order.trackingNumber || order.tracking_number || '').trim());
-  if (status === 'shipped' && shipments.length === 0 && !hasOrderTracking) {
+  const orderTracking = normalizeIdentity(order.trackingNumber || order.tracking_number);
+  const orderCarrier = normalizeIdentity(order.carrier);
+  if (status === 'shipped' && shipments.length === 0 && !orderTracking) {
     issues.push({ code: 'shipped_without_tracking', severity: 'warning', label: 'Shipped order has no tracking details' });
+  }
+  if (shipments.length && orderTracking && orderCarrier) {
+    const latestShipment = shipments.reduce((latest, item) => item.time > latest.time ? item : latest);
+    const eventTracking = normalizeIdentity(latestShipment.event.tracking_number);
+    const eventCarrier = normalizeIdentity(latestShipment.event.carrier);
+    if (eventTracking && eventCarrier && (eventTracking !== orderTracking || eventCarrier !== orderCarrier)) {
+      issues.push({ code: 'tracking_details_out_of_sync', severity: 'warning', label: 'Order tracking details do not match the latest shipment update' });
+    }
   }
   if (deliveries.length > 1) {
     issues.push({ code: 'duplicate_delivery_confirmation', severity: 'info', label: 'Multiple delivery confirmations recorded' });
@@ -35,12 +48,7 @@ function inspectShipmentIntegrity(order, events = [], nowMs = Date.now()) {
       issues.push({ code: 'tracking_after_delivery', severity: 'warning', label: 'Tracking was updated after delivery was confirmed' });
     }
   }
-  return {
-    ok: issues.every(issue => issue.severity !== 'warning'),
-    issues,
-    checkedEventCount: past.length,
-    futureTrackingCount
-  };
+  return { ok: issues.every(issue => issue.severity !== 'warning'), issues, checkedEventCount: past.length, futureTrackingCount };
 }
 
 module.exports = { inspectShipmentIntegrity };
