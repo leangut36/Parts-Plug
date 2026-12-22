@@ -21,6 +21,6 @@ test('engine text without explicit label remains advisory',()=>assert.equal(asse
 
 test('server fitment API requires an exact model match instead of substring matching',()=>{
  const server=readFileSync('server.js','utf8');
- assert.match(server,/lower\\(trim\\(@model\\)\\)=lower\\(trim\\(f\\.model\\)\\)/);
- assert.doesNotMatch(server,/instr\\(lower\\(@model\\),\\s*lower\\(f\\.model\\)\\)/);
+ assert.match(server,/lower\(trim\(@model\)\)=lower\(trim\(f\.model\)\)/);
+ assert.doesNotMatch(server,/instr\(lower\(@model\),\s*lower\(f\.model\)\)/);
 });
