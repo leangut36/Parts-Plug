@@ -43,6 +43,7 @@ import { orderDispatchPromise } from './lib/order-dispatch-promise';
 import { shipmentAttention } from './lib/shipment-attention';
 import { inspectShipmentIntegrity } from './lib/shipment-integrity';
 import { inspectSellerFitment } from './lib/fitment-listing-guidance';
+import { buildOrderActivityShareText } from './lib/order-activity-share';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -194,6 +195,16 @@ export default function App() {
       await refreshOrders();
     } catch (error) { Alert.alert('Response not sent', error.message); }
     finally { setDisputeBusy(false); }
+  }
+
+  async function shareOrderActivity(order) {
+    const message = buildOrderActivityShareText(order, buildOrderTimeline(order, orderEvents));
+    if (!message) return Alert.alert('Activity unavailable', 'This order activity could not be prepared for sharing.');
+    try {
+      await Share.share({ title: 'PartsPlug order activity', message });
+    } catch (error) {
+      Alert.alert('Could not share activity', error.message || 'Please try again.');
+    }
   }
 
   async function submitShipment(order) {
@@ -894,6 +905,7 @@ export default function App() {
             return <View key={order.id} style={styles.inventoryCard}>
               <Text style={styles.inventoryTitle}>{order.role === 'buyer' ? 'Purchase' : 'Sale'} · {order.status.toUpperCase()}</Text>
               <Text style={styles.inventoryPrice}>{formatOrderAmount(order)}</Text>
+              <Action title="Share order activity" secondary onPress={() => shareOrderActivity(order)} />
               {order.role === 'buyer' && order.status === 'paid' && order.testMode && order.dispatchPromise?.state !== 'unavailable' && <View style={styles.messageBubble}>
                 <Text style={styles.messageBody}>{order.dispatchPromise.state === 'dispatch_overdue' ? 'Seller dispatch deadline passed' : 'Seller dispatch promise'}</Text>
                 <Text style={order.dispatchPromise.state === 'dispatch_overdue' ? styles.error : styles.messageTime}>
