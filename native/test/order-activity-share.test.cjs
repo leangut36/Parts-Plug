@@ -8,7 +8,7 @@ const event = (id, type, date, extra = {}) => ({ id, order_id: 'order-1', event_
 test('creates a buyer-facing order activity receipt without internal identifiers', () => {
   const text = buildOrderActivityShareText(order, [event('e1', 'tracking_added', '2026-12-20T12:00:00Z', { carrier: 'UPS', tracking_number: '1Z999AA123' })], Date.parse('2026-12-21T00:00:00Z'));
   assert.match(text, /PartsPlug Purchase activity/);
-  assert.match(text, /Amount: \\$12\\.99/);
+  assert.match(text, /Amount: \$12\.99/);
   assert.match(text, /UPS: 1Z999AA123/);
   assert.doesNotMatch(text, /order-1|buyer_id|seller_id|@/);
 });
@@ -24,11 +24,11 @@ test('limits history to the newest twelve events and keeps chronological order',
   const events = Array.from({ length: 20 }, (_, i) => event(`e${i}`, 'status_changed', `2026-12-20T${String(i).padStart(2, '0')}:00:00Z`));
   const text = buildOrderActivityShareText(order, events, Date.parse('2026-12-22T00:00:00Z'));
   assert.equal((text.match(/Order status changed/g) || []).length, MAX_SHARED_EVENTS);
-  assert.match(text, /2026-12-20T08:00:00\\.000Z/);
+  assert.match(text, /2026-12-20T08:00:00\.000Z/);
   assert.doesNotMatch(text, /2026-12-20T07:00:00/);
 });
 test('sanitizes untrusted carrier values and rejects invalid orders', () => {
-  const text = buildOrderActivityShareText(order, [event('e1', 'tracking_added', '2026-12-20T12:00:00Z', { carrier: 'UPS\\nInjected', tracking_number: '12345678\\nsecret' })], Date.parse('2026-12-21T00:00:00Z'));
+  const text = buildOrderActivityShareText(order, [event('e1', 'tracking_added', '2026-12-20T12:00:00Z', { carrier: 'UPS\nInjected', tracking_number: '12345678\nsecret' })], Date.parse('2026-12-21T00:00:00Z'));
   assert.doesNotMatch(text, /Injected|secret/);
   assert.equal(buildOrderActivityShareText(null, []), null);
   assert.equal(buildOrderActivityShareText({ ...order, role: 'admin' }, []), null);
