@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, Text, TextInput, View, StyleSheet } from 'react-native';
 import { searchSellers, toggleFollowed } from './lib/sellers';
 import { summarizeStorefrontInventory } from './lib/storefront-inventory';
 import { sellerReviewSummaryResult, mergeSellerReviewSummaries } from './lib/seller-review-summary';
 import { sellerTrustLabel } from './lib/seller-trust-label';
 import { sellerDispatchEstimate } from './lib/seller-dispatch-estimate';
 import { sellerProfileCompleteness } from './lib/seller-profile-completeness';
+import { storefrontListingPhotoUrl, storefrontListingPhotoLabel } from './lib/storefront-listing-photo';
 import { rankSellerDirectory } from './lib/seller-directory-ranking';
 import { indexSellerFollowerCounts, sellerFollowerCount, adjustSellerFollowerCount } from './lib/seller-follower-counts';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
@@ -205,11 +206,41 @@ export default function SellerDirectory({ supabase, session }) {
           {[{value:'newest',label:'Newest'},{value:'price_low',label:'Price: low'},{value:'price_high',label:'Price: high'}].map(option => <Pressable key={option.value} onPress={() => setStoreSort(option.value)} style={[styles.filter, storeSort === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
         </View>
       </>}
-      {visibleStoreListings.map(item => <View key={item.id} style={styles.listing}>
-        <Text style={styles.title}>{item.title}</Text>
-        <Text style={styles.accent}>{'$' + Number(item.price || 0).toFixed(2)}</Text>
-        {!!item.fitment && <Text style={styles.meta}>{item.fitment}</Text>}
-      </View>)}
+      {visibleStoreListings.map(item => {
+        const photoUrl = storefrontListingPhotoUrl(supabase, item.photo_path);
+        return <View key={item.id} style={styles.listing}>
+          {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={storefrontListingPhotoLabel(item.title)} resizeMode="cover" style={styles.listingPhoto} />}
+          <Text style={styles.title}>{item.title}</Text>
+          <Text style={styles.accent}>{'
+      {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
+      {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts in this category.</Text>}
+      {!storeLoading && storeHasMore && <Pressable onPress={loadMoreStoreListings} disabled={storeLoadingMore} style={styles.button}><Text style={styles.buttonText}>{storeLoadingMore ? 'Loading more parts…' : 'Load more parts'}</Text></Pressable>}
+    </View>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  heading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},
+  muted:{color:'#aaa',fontSize:13,lineHeight:20,marginTop:8,marginBottom:12},
+  input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:14,color:'#fff',fontSize:15,borderRadius:8,marginBottom:8},
+  button:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  secondary:{backgroundColor:'#30391f',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  buttonText:{color:'#fff',fontWeight:'800'},
+  card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},
+  title:{color:'#fff',fontSize:15,fontWeight:'800'},
+  accent:{color:'#d7ff55',fontWeight:'800',marginTop:6},
+  meta:{color:'#888',fontSize:11,marginTop:8},
+  error:{color:'#ff8b8b',marginTop:10},
+  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10},
+  listingPhoto:{width:'100%',height:150,borderRadius:8,backgroundColor:'#242424',marginBottom:9},
+  filters:{flexDirection:'row',gap:8,marginBottom:8},
+  filter:{flex:1,backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:10,borderRadius:8,alignItems:'center'},
+  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'}
+});
+ + Number(item.price || 0).toFixed(2)}</Text>
+          {!!item.fitment && <Text style={styles.meta}>{item.fitment}</Text>}
+        </View>;
+      })}
       {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
       {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts in this category.</Text>}
       {!storeLoading && storeHasMore && <Pressable onPress={loadMoreStoreListings} disabled={storeLoadingMore} style={styles.button}><Text style={styles.buttonText}>{storeLoadingMore ? 'Loading more parts…' : 'Load more parts'}</Text></Pressable>}
