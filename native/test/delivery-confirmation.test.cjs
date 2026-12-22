@@ -17,3 +17,27 @@ test('events belonging to another order cannot authorize confirmation', () => as
 test('future-dated shipment events cannot authorize confirmation', () => assert.equal(deliveryConfirmationRequest(order, [{...shipment[0],created_at:'2026-12-22T12:00:00Z'}], now).ok,false));
 test('malformed shipment timestamps cannot authorize confirmation', () => assert.equal(deliveryConfirmationRequest(order, [{...shipment[0],created_at:'not-a-date'}], now).ok,false));
 test('non-array event input fails closed', () => assert.equal(deliveryConfirmationRequest(order, null, now).ok,false));
+
+test('delivery cannot be confirmed twice when a delivered event is already persisted', () => {
+  const events = [...shipment, { id:'delivered-1', order_id:'order-1', event_type:'delivered', created_at:'2026-12-21T11:00:00Z' }];
+  assert.equal(deliveryConfirmationRequest(order, events, now).ok, false);
+});
+
+test('delivery confirmation is blocked by a delivery_confirmed event', () => {
+  const events = [...shipment, { id:'confirmed-1', order_id:'order-1', event_type:'delivery_confirmed', created_at:'2026-12-21T11:00:00Z' }];
+  assert.equal(deliveryConfirmationRequest(order, events, now).ok, false);
+});
+
+test('future delivery events do not block a valid current buyer confirmation', () => {
+  const events = [...shipment, { id:'future-delivered', order_id:'order-1', event_type:'delivered', created_at:'2026-12-22T11:00:00Z' }];
+  assert.equal(deliveryConfirmationRequest(order, events, now).ok, true);
+});
+
+test('delivery events from another order do not block confirmation', () => {
+  const events = [...shipment, { id:'other-delivered', order_id:'other-order', event_type:'delivered', created_at:'2026-12-21T11:00:00Z' }];
+  assert.equal(deliveryConfirmationRequest(order, events, now).ok, true);
+});
+
+test('role and status matching is case-insensitive after normalization', () => {
+  assert.equal(deliveryConfirmationRequest({...order, role:' BUYER ', status:' SHIPPED '}, shipment, now).ok, true);
+});
