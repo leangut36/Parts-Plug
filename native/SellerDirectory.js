@@ -10,6 +10,7 @@ import { storefrontListingPhotoUrl, storefrontListingPhotoLabel } from './lib/st
 import { rankSellerDirectory } from './lib/seller-directory-ranking';
 import { indexSellerFollowerCounts, sellerFollowerCount, adjustSellerFollowerCount } from './lib/seller-follower-counts';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
+import { searchStorefrontListings } from './lib/storefront-search';
 import { STOREFRONT_PAGE_SIZE, storefrontPageRange, mergeStorefrontPages } from './lib/storefront-pagination';
 import { SELLER_DIRECTORY_PAGE_SIZE, sellerDirectoryPageRange, mergeSellerDirectoryPages } from './lib/seller-directory-pagination';
 
@@ -32,6 +33,7 @@ export default function SellerDirectory({ supabase, session }) {
   const [reviewSummaries, setReviewSummaries] = useState({});
   const [storeCategory, setStoreCategory] = useState('all');
   const [storeSort, setStoreSort] = useState('newest');
+  const [storeQuery, setStoreQuery] = useState('');
   const [storePage, setStorePage] = useState(0);
   const [storeHasMore, setStoreHasMore] = useState(false);
   const [storeLoadingMore, setStoreLoadingMore] = useState(false);
@@ -125,7 +127,7 @@ export default function SellerDirectory({ supabase, session }) {
   }
 
   async function openStore(seller) {
-    setActiveSeller(seller); setListings([]); setStoreCategory('all'); setStoreSort('newest'); setStorePage(0); setStoreHasMore(false); setStoreLoading(true);
+    setActiveSeller(seller); setListings([]); setStoreCategory('all'); setStoreSort('newest'); setStoreQuery(''); setStorePage(0); setStoreHasMore(false); setStoreLoading(true);
     const range = storefrontPageRange(0);
     const { data, error: queryError } = await supabase.from('listings')
       .select('id,user_id,title,price,brand,category,fitment,condition,photo_path,created_at')
@@ -153,7 +155,7 @@ export default function SellerDirectory({ supabase, session }) {
   const visible = rankSellerDirectory(searchSellers(rows, query, fulfillment).filter(s => s.userId !== session?.user?.id), reviewSummaries, { sort: sellerSort, minReviews: minimumReviews });
   const storefrontSummary = summarizeStorefrontInventory(listings);
   const availableStoreCategories = storefrontCategories(listings);
-  const visibleStoreListings = discoverStorefrontListings(listings, { category: storeCategory, sort: storeSort });
+  const visibleStoreListings = searchStorefrontListings(discoverStorefrontListings(listings, { category: storeCategory, sort: storeSort }), storeQuery);
   const trustFor = sellerId => sellerTrustLabel(reviewSummaries[sellerId]);
   return <View>
     <Text style={styles.heading}>SELLER STOREFRONTS</Text>
@@ -201,6 +203,16 @@ export default function SellerDirectory({ supabase, session }) {
         <View style={styles.filters}>
           {[{value:'all',label:'All parts'}, ...availableStoreCategories.map(value => ({value,label:value}))].map(option => <Pressable key={option.value} onPress={() => setStoreCategory(option.value)} style={[styles.filter, storeCategory === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
         </View>
+        <Text style={styles.meta}>SEARCH THIS STOREFRONT</Text>
+        <TextInput
+          value={storeQuery}
+          onChangeText={setStoreQuery}
+          placeholder="Search parts, brand or vehicle fitment…"
+          placeholderTextColor="#777"
+          accessibilityLabel="Search this seller's available inventory"
+          returnKeyType="search"
+          style={styles.input}
+        />
         <Text style={styles.meta}>SORT INVENTORY</Text>
         <View style={styles.filters}>
           {[{value:'newest',label:'Newest'},{value:'price_low',label:'Price: low'},{value:'price_high',label:'Price: high'}].map(option => <Pressable key={option.value} onPress={() => setStoreSort(option.value)} style={[styles.filter, storeSort === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
