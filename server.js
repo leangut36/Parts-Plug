@@ -177,7 +177,7 @@ app.post("/api/listings", auth, wrap(async (req, res) => {
 app.get("/api/parts", auth, wrap(async (req, res) => {
   const g = req.query.garage_id ? db.prepare("SELECT * FROM garage WHERE id=? AND user_id=?").get(req.query.garage_id, req.userId) : null;
   const fitSql = `(l.universal=1 OR EXISTS(SELECT 1 FROM fitment f WHERE f.listing_id=l.id AND lower(f.make)=lower(@make)
-    AND instr(lower(@model), lower(f.model))>0 AND @year BETWEEN f.year_from AND f.year_to))`;
+    AND lower(trim(@model))=lower(trim(f.model)) AND @year BETWEEN f.year_from AND f.year_to))`;
   const p = { make: g ? g.make : "", model: g ? g.model : "", year: g ? g.year : 0, q: `%${req.query.q || ""}%` };
   const rows = db.prepare(`SELECT l.*, ${g ? fitSql : "NULL"} AS fits FROM listings l WHERE l.title LIKE @q
     ${req.query.fits_only && g ? "AND " + fitSql : ""} ORDER BY l.id DESC LIMIT 100`).all(p);
