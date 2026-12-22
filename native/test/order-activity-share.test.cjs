@@ -27,6 +27,11 @@ test('limits history to the newest twelve events and keeps chronological order',
   assert.match(text, /2026-12-20T08:00:00\.000Z/);
   assert.doesNotMatch(text, /2026-12-20T07:00:00/);
 });
+test('accepts numeric database event IDs', () => {
+  const numericEvent = { id: 42, order_id: 'order-1', event_type: 'tracking_added', created_at: '2026-12-20T12:00:00Z', carrier: 'USPS', tracking_number: '123456789' };
+  const text = buildOrderActivityShareText(order, [numericEvent], Date.parse('2026-12-21T00:00:00Z'));
+  assert.match(text, /USPS: 123456789/);
+});
 test('sanitizes untrusted carrier values and rejects invalid orders', () => {
   const text = buildOrderActivityShareText(order, [event('e1', 'tracking_added', '2026-12-20T12:00:00Z', { carrier: 'UPS\nInjected', tracking_number: '12345678\nsecret' })], Date.parse('2026-12-21T00:00:00Z'));
   assert.doesNotMatch(text, /Injected|secret/);
