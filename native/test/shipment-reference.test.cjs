@@ -17,6 +17,14 @@ test('rejects arbitrary hosts and lookalike domains', () => {
   assert.equal(parseShipmentReference('', 'https://evil.example/?tracknum=12345678').ok, false);
   assert.equal(parseShipmentReference('', 'https://www.ups.com.evil.example/?tracknum=12345678').ok, false);
 });
+test('rejects non-standard ports on otherwise supported carrier hosts', () => {
+  assert.equal(parseShipmentReference('', 'https://www.ups.com:8443/track?tracknum=12345678').ok, false);
+  assert.equal(parseShipmentReference('', 'https://www.ups.com:443/track?tracknum=12345678').ok, true);
+});
+test('rejects control characters and oversized tracking values from carrier links', () => {
+  assert.equal(parseShipmentReference('', 'https://www.ups.com/track?tracknum=%0A12345678').ok, false);
+  assert.equal(parseShipmentReference('', 'https://www.ups.com/track?tracknum=' + '1'.repeat(129)).ok, false);
+});
 test('rejects insecure URLs and embedded credentials', () => {
   assert.equal(parseShipmentReference('', 'http://www.ups.com/track?tracknum=12345678').ok, false);
   assert.equal(parseShipmentReference('', 'https://user:pass@www.ups.com/track?tracknum=12345678').ok, false);
