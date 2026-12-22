@@ -56,4 +56,4 @@ begin
     raise exception 'public like-count RPC still scans the likes table';
   end if;
 end;
-$;
+$$;
