@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DEFAULT_BUILD_PAGE_SIZE, isBuildCursorId, buildPageCursor, buildPageFilter, mergeBuildPages } = require('../lib/build-pagination');
+const { DEFAULT_BUILD_PAGE_SIZE, isBuildCursorId, buildPageCursor, buildPageFilter, buildPageState, mergeBuildPages } = require('../lib/build-pagination');
 
 const ID_A = '00000000-0000-4000-8000-00000000000a';
 const ID_B = '00000000-0000-4000-8000-00000000000b';
@@ -61,4 +61,31 @@ test('rejects malformed build IDs while merging pages', () => {
     { id: ID_A, created_at: '2026-12-18T09:00:00Z' }
   ]);
   assert.deepEqual(merged.map(row => row.id), [ID_A]);
+});
+
+test('uses the extra database row only as a has-more sentinel', () => {
+  const page = buildPageState([
+    {id:ID_C,created_at:'2026-12-18T12:00:00Z'},
+    {id:ID_B,created_at:'2026-12-18T11:00:00Z'},
+    {id:ID_A,created_at:'2026-12-18T10:00:00Z'}
+  ], 2);
+  assert.deepEqual(page.items.map(row => row.id), [ID_C, ID_B]);
+  assert.equal(page.hasMore, true);
+  assert.deepEqual(page.nextCursor, {createdAt:'2026-12-18T11:00:00.000Z',id:ID_B});
+});
+
+test('returns no cursor for the final page and safely defaults invalid page sizes', () => {
+  const rows = [{id:ID_A,created_at:'2026-12-18T10:00:00Z'}];
+  assert.deepEqual(buildPageState(rows, 2), {items:rows,hasMore:false,nextCursor:null});
+  const invalidSize = buildPageState(rows, 0);
+  assert.deepEqual(invalidSize, {items:rows,hasMore:false,nextCursor:null});
+});
+
+test('never renders the sentinel even when the page size is one', () => {
+  const page = buildPageState([
+    {id:ID_C,created_at:'2026-12-18T12:00:00Z'},
+    {id:ID_B,created_at:'2026-12-18T11:00:00Z'}
+  ], 1);
+  assert.deepEqual(page.items.map(row => row.id), [ID_C]);
+  assert.equal(page.nextCursor.id, ID_C);
 });
