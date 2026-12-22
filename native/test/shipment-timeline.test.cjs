@@ -69,7 +69,7 @@ test('sanitizes carrier control characters and limits the returned timeline', ()
   const { getShipmentTrackingSummary } = require('../lib/shipment-timeline');
   const summary = getShipmentTrackingSummary(Array.from({length:5}, (_, i) => ({
     id:String(i),status:'in_transit',occurred_at:new Date(Date.UTC(2026,0,1,i)).toISOString(),
-    description:'Hub\\nscan\\u0000 update',location:'Fairfax\\nVA'
+    description:'Hub\nscan\u0000 update',location:'Fairfax\nVA'
   })), {limit:2});
   assert.equal(summary.timeline.length, 2);
   assert.equal(summary.timeline[0].id, '3');
