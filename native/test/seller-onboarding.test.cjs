@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   getSellerOnboardingProgress,
-  SELLER_ONBOARDING_LISTING_SELECT
+  SELLER_ONBOARDING_LISTING_SELECT,
+  isUsablePhotoReference
 } = require('../lib/seller-onboarding');
 
 const completeProfile = {
@@ -153,4 +154,26 @@ test('accepts a non-empty legacy string photo reference', () => {
     { title: 'B58 charge pipe', price: 149.99, sold: false, photos: ['listings/b58.jpg'] }
   ]);
   assert.equal(result.items[5].complete, true);
+});
+
+test('seller launch photo validation accepts safe storage keys and HTTPS URLs', () => {
+  assert.equal(isUsablePhotoReference('listings/part-1.jpg'), true);
+  assert.equal(isUsablePhotoReference('https://cdn.example.com/parts/part-1.jpg?token=abc'), true);
+});
+
+test('seller launch photo validation rejects unsafe schemes and path traversal', () => {
+  for (const value of ['javascript:alert(1)', 'http://cdn.example.com/part.jpg', '../private/part.jpg', 'listings/../../private.jpg', '/absolute/part.jpg', 'https://user:pass@cdn.example.com/part.jpg', '']) {
+    assert.equal(isUsablePhotoReference(value), false, value);
+  }
+});
+
+test('malformed photo references do not unlock storefront readiness', () => {
+  for (const photo of ['javascript:alert(1)', '../private.jpg', 'http://example.com/part.jpg']) {
+    const result = getSellerOnboardingProgress(completeProfile, [
+      { title: 'B58 charge pipe', price: 149.99, sold: false, photo_path: photo }
+    ]);
+    assert.equal(result.items[5].complete, false);
+    assert.equal(result.ready, false);
+    assert.equal(result.nextStep.key, 'listingPhoto');
+  }
 });
