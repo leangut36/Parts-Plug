@@ -12,7 +12,7 @@ const CLOSED_STATUSES = new Set(['resolved', 'declined']);
 /** Classify only known dispute states using a persisted deadline; never invent an SLA. */
 function disputeResponseDeadline(dispute, now = Date.now()) {
   if (!dispute || typeof dispute !== 'object' || Array.isArray(dispute)) return null;
-  const status = String(dispute.status || '').toLowerCase();
+  const status = String(dispute.status || '').trim().toLowerCase();
   if (CLOSED_STATUSES.has(status)) {
     return { kind: 'closed', deadline: null, remainingHours: null, label: 'Dispute closed' };
   }
