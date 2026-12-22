@@ -18,8 +18,9 @@ test('ignores rows without a usable id or public name', () => {
 });
 
 test('strips control characters and bounds public names', () => {
-  const name = 'A'.repeat(70) + '\\n';
+  const name = 'A'.repeat(70) + '\n';
   assert.equal(indexPublicBuildCreators([{ user_id: 'seller-1', display_name: name }])['seller-1'].length, 60);
+  assert.equal(indexPublicBuildCreators([{ user_id: 'seller-1', display_name: 'Shop\u0000Name' }])['seller-1'], 'ShopName');
 });
 
 test('shows the public name when available', () => {
