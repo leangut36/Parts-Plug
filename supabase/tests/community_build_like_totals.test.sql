@@ -6,6 +6,7 @@ declare
   v_trigger boolean;
   v_function boolean;
   v_secure boolean;
+  v_rpc_definition text;
 begin
   select exists (
     select 1 from information_schema.columns
@@ -46,5 +47,13 @@ begin
      or has_function_privilege('authenticated', 'private.sync_community_build_likes_count()', 'EXECUTE') then
     raise exception 'client roles must not execute the trigger function';
   end if;
+  select pg_get_functiondef('public.community_build_like_counts(uuid[])'::regprocedure)
+    into v_rpc_definition;
+  if position('b.likes_count' in v_rpc_definition) = 0 then
+    raise exception 'public like-count RPC does not use the cached counter';
+  end if;
+  if position('community_build_likes' in v_rpc_definition) > 0 then
+    raise exception 'public like-count RPC still scans the likes table';
+  end if;
 end;
-$$;
+$;
