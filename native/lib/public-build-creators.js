@@ -1,4 +1,6 @@
-export function indexPublicBuildCreators(rows) {
+'use strict';
+
+function indexPublicBuildCreators(rows) {
   const indexed = {};
   for (const row of Array.isArray(rows) ? rows : []) {
     const userId = typeof row?.user_id === 'string' ? row.user_id.trim() : '';
@@ -11,8 +13,10 @@ export function indexPublicBuildCreators(rows) {
   return indexed;
 }
 
-export function publicBuildCreatorLabel(ownerId, creators) {
+function publicBuildCreatorLabel(ownerId, creators) {
   if (typeof ownerId !== 'string' || !ownerId.trim()) return 'PartsPlug member';
   const label = creators && typeof creators[ownerId] === 'string' ? creators[ownerId].trim() : '';
   return label || 'PartsPlug member';
 }
+
+module.exports = { indexPublicBuildCreators, publicBuildCreatorLabel };
