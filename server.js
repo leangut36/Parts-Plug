@@ -5,6 +5,7 @@
 // Do not expose this API publicly until real authentication is implemented.
 const express = require("express");
 const Database = require("better-sqlite3");
+const { garageEngineCode } = require("./native/lib/fitment-engine");
 
 const NHTSA = "https://vpic.nhtsa.dot.gov/api/vehicles";
 const DAY = 86400000;
@@ -177,8 +178,8 @@ app.post("/api/listings", auth, wrap(async (req, res) => {
 app.get("/api/parts", auth, wrap(async (req, res) => {
   const g = req.query.garage_id ? db.prepare("SELECT * FROM garage WHERE id=? AND user_id=?").get(req.query.garage_id, req.userId) : null;
   const fitSql = `(l.universal=1 OR EXISTS(SELECT 1 FROM fitment f WHERE f.listing_id=l.id AND lower(f.make)=lower(@make)
-    AND lower(trim(@model))=lower(trim(f.model)) AND @year BETWEEN f.year_from AND f.year_to))`;
-  const p = { make: g ? g.make : "", model: g ? g.model : "", year: g ? g.year : 0, q: `%${req.query.q || ""}%` };
+    AND lower(trim(@model))=lower(trim(f.model)) AND @year BETWEEN f.year_from AND f.year_to AND (f.engine IS NULL OR trim(f.engine)='' OR upper(replace(trim(f.engine),' ',''))=upper(replace(trim(@engine),' ',''))))`;
+  const p = { make: g ? g.make : "", model: g ? g.model : "", year: g ? g.year : 0, engine: g ? garageEngineCode(g) : "", q: `%${req.query.q || ""}%` };
   const rows = db.prepare(`SELECT l.*, ${g ? fitSql : "NULL"} AS fits FROM listings l WHERE l.title LIKE @q
     ${req.query.fits_only && g ? "AND " + fitSql : ""} ORDER BY l.id DESC LIMIT 100`).all(p);
   res.json(rows);
