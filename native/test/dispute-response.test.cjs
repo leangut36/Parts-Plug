@@ -32,3 +32,8 @@ test('timestamp parser rejects empty and malformed values', () => {
   assert.equal(validTimestamp('not-a-date'),null);
   assert.equal(validTimestamp('2026-12-17T18:00:00Z'),'2026-12-17T18:00:00.000Z');
 });
+
+test('status matching ignores casing and surrounding whitespace', () => {
+  assert.equal(disputeResponseState({status:' RESOLVED '}).kind, 'closed');
+  assert.equal(disputeResponseState({status:' REVIEWING '}).kind, 'waiting');
+});
