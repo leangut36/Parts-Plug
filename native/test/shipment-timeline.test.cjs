@@ -41,3 +41,38 @@ test('bounds untrusted carrier descriptions and locations', () => {
 test('returns an empty timeline for non-array input', () => {
   assert.deepEqual(normalizeShipmentTimeline(null), []);
 });
+
+test('summarizes the latest carrier scan for the buyer order screen', () => {
+  const { getShipmentTrackingSummary } = require('../lib/shipment-timeline');
+  const summary = getShipmentTrackingSummary([
+    {id:'a',status:'shipped',occurred_at:'2026-12-19T12:00:00Z',location:'Origin'},
+    {id:'b',status:'out_for_delivery',occurred_at:'2026-12-20T12:00:00Z',location:'Fairfax'}
+  ]);
+  assert.equal(summary.currentStatus, 'out_for_delivery');
+  assert.equal(summary.currentStatusLabel, 'Out for delivery');
+  assert.equal(summary.latestLocation, 'Fairfax');
+  assert.equal(summary.delivered, false);
+});
+
+test('only an explicit latest delivered scan marks tracking complete', () => {
+  const { getShipmentTrackingSummary } = require('../lib/shipment-timeline');
+  const summary = getShipmentTrackingSummary([
+    {id:'a',status:'delivered',occurred_at:'2026-12-20T12:00:00Z'},
+    {id:'b',status:'exception',occurred_at:'2026-12-21T12:00:00Z'}
+  ]);
+  assert.equal(summary.delivered, false);
+  assert.equal(summary.currentStatus, 'exception');
+  assert.equal(summary.hasException, true);
+});
+
+test('sanitizes carrier control characters and limits the returned timeline', () => {
+  const { getShipmentTrackingSummary } = require('../lib/shipment-timeline');
+  const summary = getShipmentTrackingSummary(Array.from({length:5}, (_, i) => ({
+    id:String(i),status:'in_transit',occurred_at:new Date(Date.UTC(2026,0,1,i)).toISOString(),
+    description:'Hub\\nscan\\u0000 update',location:'Fairfax\\nVA'
+  })), {limit:2});
+  assert.equal(summary.timeline.length, 2);
+  assert.equal(summary.timeline[0].id, '3');
+  assert.equal(summary.timeline[0].description, 'Hub scan update');
+  assert.equal(summary.timeline[0].location, 'Fairfax VA');
+});
