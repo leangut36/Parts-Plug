@@ -27,7 +27,7 @@ function buildOrderActivityShareText(order, events = [], nowMs = Date.now()) {
   if (Number.isFinite(created) && created <= nowMs) lines.push(`Order date: ${new Date(created).toISOString()}`);
 
   const rows = (Array.isArray(events) ? events : [])
-    .filter(event => event && event.order_id === order.id && typeof event.id === 'string')
+    .filter(event => event && event.order_id === order.id && (typeof event.id === 'string' || typeof event.id === 'number') && String(event.id).length > 0)
     .map((event, index) => ({ event, index, time: Date.parse(event.created_at || '') }))
     .filter(item => Number.isFinite(item.time) && item.time <= nowMs)
     .sort((a, b) => a.time - b.time || a.index - b.index)
