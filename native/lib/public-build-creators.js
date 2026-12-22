@@ -4,7 +4,7 @@ export function indexPublicBuildCreators(rows) {
     const userId = typeof row?.user_id === 'string' ? row.user_id.trim() : '';
     if (!userId) continue;
     const displayName = typeof row.display_name === 'string'
-      ? row.display_name.replace(/[\\u0000-\\u001f\\u007f]/g, '').trim().slice(0, 60)
+      ? row.display_name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60)
       : '';
     if (displayName) indexed[userId] = displayName;
   }
