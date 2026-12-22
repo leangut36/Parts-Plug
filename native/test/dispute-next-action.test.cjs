@@ -38,3 +38,21 @@ test('unknown states and malformed inputs fail closed', () => {
   assert.equal(disputeNextAction(null, 'buyer-1'), null);
   assert.equal(disputeNextAction(base, ''), null);
 });
+
+test('seller gets an urgent response action after the persisted deadline', () => {
+  const result = disputeNextAction({ ...base, response_due_at: '2026-12-20T10:00:00Z' }, 'seller-1', Date.parse('2026-12-21T10:00:00Z'));
+  assert.equal(result.state, 'response_overdue');
+  assert.equal(result.action, 'respond_urgently');
+});
+test('buyer sees overdue guidance without inventing a resolution', () => {
+  const result = disputeNextAction({ ...base, response_due_at: '2026-12-20T10:00:00Z' }, 'buyer-1', Date.parse('2026-12-21T10:00:00Z'));
+  assert.equal(result.state, 'response_overdue');
+  assert.equal(result.action, 'review_overdue');
+});
+test('future response deadline retains the normal seller response action', () => {
+  const result = disputeNextAction({ ...base, response_due_at: '2026-12-23T10:00:00Z' }, 'seller-1', Date.parse('2026-12-21T10:00:00Z'));
+  assert.equal(result.action, 'respond');
+});
+test('case status matching is normalized', () => {
+  assert.equal(disputeNextAction({ ...base, status: 'RESOLVED' }, 'buyer-1').action, 'none');
+});
