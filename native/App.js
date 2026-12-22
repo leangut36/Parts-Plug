@@ -45,6 +45,7 @@ import { shipmentAttention } from './lib/shipment-attention';
 import { inspectShipmentIntegrity } from './lib/shipment-integrity';
 import { inspectSellerFitment } from './lib/fitment-listing-guidance';
 import { buildOrderActivityShareText } from './lib/order-activity-share';
+import { indexPublicBuildCreators, publicBuildCreatorLabel } from './lib/public-build-creators';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -83,6 +84,7 @@ export default function App() {
   const [buildLikeCounts, setBuildLikeCounts] = useState({});
   const [likedBuildIds, setLikedBuildIds] = useState([]);
   const [buildLikeBusy, setBuildLikeBusy] = useState([]);
+  const [buildCreators, setBuildCreators] = useState({});
   const [catalog, setCatalog] = useState([]);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -668,6 +670,21 @@ export default function App() {
     return () => { alive = false; };
   }, []);
 
+  useEffect(() => {
+    const ownerIds = Array.from(new Set(builds.map(build => build.owner).filter(Boolean)));
+    if (!ownerIds.length) { setBuildCreators({}); return undefined; }
+    let active = true;
+    supabase.from('seller_profiles').select('user_id,display_name').in('user_id', ownerIds)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.warn('Public builds loaded; creator names are temporarily unavailable.', error.message);
+          setBuildCreators({});
+        } else setBuildCreators(indexPublicBuildCreators(data));
+      });
+    return () => { active = false; };
+  }, [builds, supabase]);
+
   async function toggleBuildLike(build) {
     if (!session?.user?.id) return Alert.alert('Sign in required', 'Sign in to like community builds.');
     if (build.owner === session.user.id) return Alert.alert('Your build', 'You cannot like your own build.');
@@ -1116,6 +1133,7 @@ const styles = StyleSheet.create({
               {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={build.title + ' build photo'} style={styles.buildPhoto} />}
               <Text style={styles.inventoryTitle}>{build.title}</Text>
               <Text style={styles.inventoryPrice}>{build.vehicle}</Text>
+              <Text style={styles.footer}>Build by {publicBuildCreatorLabel(build.owner, buildCreators)}</Text>
               {!!build.description && <Text style={styles.muted}>{build.description}</Text>}
               <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
             </View>;
