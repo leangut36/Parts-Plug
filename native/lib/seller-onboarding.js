@@ -16,11 +16,35 @@ function isLaunchReadyListing(item) {
   return title.length >= 3 && Number.isFinite(price) && price > 0;
 }
 
+// A non-empty string is not enough to prove that a listing has a usable image.
+// Accept Storage object keys and HTTPS image URLs, but reject unsafe schemes,
+// traversal segments, credentials, control characters, and malformed URLs.
+function isUsablePhotoReference(value) {
+  if (typeof value !== 'string') return false;
+  const reference = value.trim();
+  if (!reference || reference.length > 2048 || /[\u0000-\u001f\u007f]/.test(reference)) return false;
+
+  if (/^https:\/\//i.test(reference)) {
+    try {
+      const url = new URL(reference);
+      return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  }
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(reference) || reference.startsWith('/') ||
+      reference.includes('\\') || /[?#%]/.test(reference)) return false;
+  const segments = reference.split('/');
+  return segments.every(segment => segment && segment !== '.' && segment !== '..' &&
+    /^[A-Za-z0-9._ -]+$/.test(segment));
+}
+
 function hasListingPhoto(item) {
-  const hasReference = value => typeof value === 'string' && value.trim().length > 0;
-  const hasPhoto = photo => hasReference(photo) ||
-    (photo && typeof photo === 'object' && hasReference(photo.path));
-  return hasReference(item?.photo_path) ||
+  const hasPhoto = photo => typeof photo === 'string'
+    ? isUsablePhotoReference(photo)
+    : Boolean(photo && typeof photo === 'object' && isUsablePhotoReference(photo.path));
+  return isUsablePhotoReference(item?.photo_path) ||
     (Array.isArray(item?.photos) && item.photos.some(hasPhoto));
 }
 
@@ -57,4 +81,4 @@ function getSellerOnboardingProgress(profile, listings) {
   };
 }
 
-module.exports = { getSellerOnboardingProgress, isLaunchReadyListing, hasListingPhoto, SELLER_ONBOARDING_LISTING_SELECT };
+module.exports = { getSellerOnboardingProgress, isLaunchReadyListing, hasListingPhoto, isUsablePhotoReference, SELLER_ONBOARDING_LISTING_SELECT };
