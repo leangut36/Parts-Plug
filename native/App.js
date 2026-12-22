@@ -26,6 +26,7 @@ import { normalizeBuildEngagement, reconcileBuildEngagement } from './lib/build-
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { summarizeVehicleFitment, filterListingsByFitmentConfidence } from './lib/fitment-explainer';
+import { buyerFitmentBadge } from './lib/buyer-fitment-badge';
 import { normalizeOrder, buildOrderTimeline, orderEventLabel, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { summarizeShipmentProgress } from './lib/shipment-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
@@ -871,6 +872,7 @@ export default function App() {
           {!inventoryLoading && inventory.length === 0 && !inventoryError && <Text style={styles.muted}>No listings found yet.</Text>}
           {inventory.map(item => <View key={item.id} style={styles.inventoryCard}>
             <Text style={styles.inventoryTitle}>{item.title}</Text>
+              {!!item.buyerFitment && <Text style={styles.footer}>{item.buyerFitment.label} · {item.buyerFitment.detail}</Text>}
             <Text style={styles.muted}>{[item.brand, item.category, item.condition].filter(Boolean).join(' · ')}</Text>
             <Text style={styles.inventoryPrice}>${Number(item.price || 0).toFixed(2)} · {item.sold ? 'SOLD' : 'AVAILABLE'}</Text>
             {!!item.fitment && <Text style={styles.muted}>Fitment: {item.fitment}</Text>}
@@ -1012,7 +1014,7 @@ export default function App() {
           <Action title={catalogLoading ? 'Loading marketplace…' : 'Refresh marketplace'} secondary onPress={refreshCatalog} disabled={catalogLoading} />
           {!!catalogError && <Text style={styles.error}>{catalogError}</Text>}
           {(selectedVehicleId
-            ? filterListingsByFitmentConfidence(searchListings(catalog, catalogQuery), garage.find(v => v.id === selectedVehicleId), { includePartial: includePartialFitment }).map(result => result.listing)
+            ? filterListingsByFitmentConfidence(searchListings(catalog, catalogQuery), garage.find(v => v.id === selectedVehicleId), { includePartial: includePartialFitment }).map(result => ({ ...result.listing, buyerFitment: buyerFitmentBadge(result) }))
             : searchListings(catalog, catalogQuery)).map(item => {
             const photoUrl = item.photoPath ? supabase.storage.from('listing-photos').getPublicUrl(item.photoPath).data.publicUrl : null;
             const isSaved = favoriteIds.includes(item.id);
