@@ -11,7 +11,7 @@ function validTimestamp(value) {
 
 function disputeResponseState(dispute) {
   if (!dispute || typeof dispute !== 'object') return null;
-  const status = String(dispute.status || '');
+  const status = String(dispute.status || '').trim().toLowerCase();
   if (CLOSED_STATUSES.has(status)) {
     return { kind: 'closed', timestamp: null, label: 'Dispute closed' };
   }
