@@ -57,3 +57,8 @@ test('deadline summaries count and deprioritize unsupported dispute states', () 
   assert.equal(summary.counts.unsupported_status, 1);
   assert.deepEqual(summary.results.map(row => row.dispute.id), ['active', 'unknown']);
 });
+
+test('deadline classification normalizes status casing and whitespace', () => {
+  assert.equal(disputeResponseDeadline({ status: ' OPEN ', response_due_at: '2026-12-22T12:00:00Z' }, NOW).kind, 'on_time');
+  assert.equal(disputeResponseDeadline({ status: ' RESOLVED ', response_due_at: '2026-12-19T00:00:00Z' }, NOW).kind, 'closed');
+});
