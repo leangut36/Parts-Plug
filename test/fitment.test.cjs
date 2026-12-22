@@ -18,3 +18,9 @@ test('explicit engine match remains possible',()=>assert.equal(assess('2016-2020
 test('explicit engine mismatch is rejected',()=>assert.equal(assess('2016-2020 Honda Civic; Engine: K20C1', {...civic,engine:'L15B7'}),'engine-mismatch'));
 test('multiple explicitly listed engines are supported',()=>assert.equal(assess('2016-2020 Honda Civic; Engines: K20C1 / L15B7', {...civic,engine:'L15B7'}),'possible'));
 test('engine text without explicit label remains advisory',()=>assert.equal(assess('2016-2020 Honda Civic K20C1', {...civic,engine:'L15B7'}),'possible'));
+
+test('server fitment API requires an exact model match instead of substring matching',()=>{
+ const server=readFileSync('server.js','utf8');
+ assert.match(server,/lower\\(trim\\(@model\\)\\)=lower\\(trim\\(f\\.model\\)\\)/);
+ assert.doesNotMatch(server,/instr\\(lower\\(@model\\),\\s*lower\\(f\\.model\\)\\)/);
+});
