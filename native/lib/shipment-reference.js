@@ -36,6 +36,14 @@ function parseShipmentReference(carrierInput, trackingInput) {
     }
     carrier = source.carrier;
     trackingNumber = value;
+  } else {
+    // Apply the same conservative shape checks to manually entered values as
+    // to values extracted from carrier URLs. Keep the seller's original
+    // spacing for display; downstream URL construction normalizes it.
+    const compact = raw.replace(/[ -]/g, '');
+    if (raw.length > 128 || /[\x00-\x1f\x7f]/.test(raw) || !/^[A-Z0-9]{8,40}$/i.test(compact)) {
+      return { ok: false, error: 'Enter a valid tracking number (8–40 letters or numbers).' };
+    }
   }
   return { ok: true, value: { carrier, trackingNumber } };
 }
