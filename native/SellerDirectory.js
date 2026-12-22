@@ -5,6 +5,7 @@ import { summarizeStorefrontInventory } from './lib/storefront-inventory';
 import { sellerReviewSummaryResult, mergeSellerReviewSummaries } from './lib/seller-review-summary';
 import { sellerTrustLabel } from './lib/seller-trust-label';
 import { sellerDispatchEstimate } from './lib/seller-dispatch-estimate';
+import { sellerProfileCompleteness } from './lib/seller-profile-completeness';
 import { rankSellerDirectory } from './lib/seller-directory-ranking';
 import { indexSellerFollowerCounts, sellerFollowerCount, adjustSellerFollowerCount } from './lib/seller-follower-counts';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
@@ -172,6 +173,8 @@ export default function SellerDirectory({ supabase, session }) {
     {!!error && <Text style={styles.error}>{error}</Text>}
     {visible.map(seller => <View key={seller.userId} style={styles.card}>
       <Text style={styles.title}>{seller.displayName}</Text>
+      <Text style={styles.meta}>{sellerProfileCompleteness(seller).label} · {sellerProfileCompleteness(seller).percent}% complete</Text>
+      {!sellerProfileCompleteness(seller).complete && <Text style={styles.meta}>Profile detail to add: {sellerProfileCompleteness(seller).nextStep.label}</Text>}
       {!!seller.specialty && <Text style={styles.accent}>{seller.specialty}</Text>}
       <Text style={styles.meta}>{sellerFollowerCount(followerCounts, seller.userId)} follower(s)</Text>
       {!!trustFor(seller.userId) && <Text style={styles.meta}>{trustFor(seller.userId).sentiment} · {trustFor(seller.userId).confidence} · {trustFor(seller.userId).averageRating.toFixed(2)} / 5 · {trustFor(seller.userId).reviewCount} demo review(s)</Text>}
@@ -185,6 +188,7 @@ export default function SellerDirectory({ supabase, session }) {
     {!loading && !error && sellerHasMore && <Pressable onPress={loadMoreSellers} disabled={sellerLoadingMore} style={styles.button}><Text style={styles.buttonText}>{sellerLoadingMore ? 'Loading more sellers…' : 'Load more sellers'}</Text></Pressable>}
     {activeSeller && <View style={styles.card}>
       <Text style={styles.title}>{activeSeller.displayName} · STOREFRONT</Text>
+      <Text style={styles.meta}>{sellerProfileCompleteness(activeSeller).label} · {sellerProfileCompleteness(activeSeller).percent}% complete</Text>
       <Text style={styles.meta}>{sellerFollowerCount(followerCounts, activeSeller.userId)} follower(s)</Text>
       {!!sellerDispatchEstimate(activeSeller) && <Text style={styles.meta}>{sellerDispatchEstimate(activeSeller).label} · UTC target {sellerDispatchEstimate(activeSeller).dispatchBy}</Text>}
       {!!trustFor(activeSeller.userId) && <Text style={styles.meta}>{trustFor(activeSeller.userId).sentiment} · {trustFor(activeSeller.userId).confidence} · {trustFor(activeSeller.userId).averageRating.toFixed(2)} / 5 ({trustFor(activeSeller.userId).reviewCount} demo reviews)</Text>}
