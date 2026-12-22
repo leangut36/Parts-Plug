@@ -21,13 +21,16 @@ function parseShipmentReference(carrierInput, trackingInput) {
     try { url = new URL(raw); } catch (_) {
       return { ok: false, error: 'That tracking link is not a valid URL.' };
     }
-    if (url.protocol !== 'https:' || url.username || url.password) {
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) {
       return { ok: false, error: 'Use a secure HTTPS tracking link from UPS, USPS, FedEx or DHL.' };
     }
     const source = HOSTS[url.hostname.toLowerCase()];
     if (!source) return { ok: false, error: 'That link is not from a supported carrier.' };
     const value = source.params.map(key => url.searchParams.get(key)).find(Boolean);
     if (!value) return { ok: false, error: 'The carrier link does not contain a tracking number.' };
+    if (value.length > 128 || /[\\u0000-\\u001f\\u007f]/.test(value)) {
+      return { ok: false, error: 'The carrier link contains an invalid tracking number.' };
+    }
     if (carrier && carrier.toLowerCase() !== source.carrier.toLowerCase()) {
       return { ok: false, error: 'The selected carrier does not match the pasted tracking link.' };
     }
