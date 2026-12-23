@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { saveSellerProfileDraft, loadSellerProfileDraft, clearSellerProfileDraft, DRAFT_PREFIX } = require('../lib/seller-profile-draft');
+const { saveSellerProfileDraft, loadSellerProfileDraft, clearSellerProfileDraft, DRAFT_PREFIX, MAX_AGE_MS } = require('../lib/seller-profile-draft');
 
 function storage() {
   const values = new Map();
