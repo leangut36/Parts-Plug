@@ -73,3 +73,11 @@ test('multi-term seller ranking rewards strong matches across profile fields', (
   ];
   assert.deepEqual(searchSellers(rows,'BMW turbo').map(x=>x.userId),['strong','weak']);
 });
+
+test('normalizes only seller-owned avatar object paths', () => {
+  const valid='123e4567-e89b-12d3-a456-426614174000/123.jpg';
+  const seller=normalizeSeller({user_id:'123e4567-e89b-12d3-a456-426614174000',display_name:'North Shop',avatar_path:valid});
+  assert.equal(seller.avatarPath,valid);
+  assert.equal(normalizeSeller({user_id:'123e4567-e89b-12d3-a456-426614174000',display_name:'North Shop',avatar_path:'other/123.jpg'}).avatarPath,'');
+  assert.equal(normalizeSeller({user_id:'123e4567-e89b-12d3-a456-426614174000',display_name:'North Shop',avatar_path:'javascript:alert(1)'}).avatarPath,'');
+});
