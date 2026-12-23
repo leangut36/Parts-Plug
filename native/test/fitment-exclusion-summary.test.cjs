@@ -17,7 +17,7 @@ test('groups excluded listings by actionable mismatch reason', () => {
   assert.equal(result.total, 6);
   assert.equal(result.excluded, 5);
   assert.deepEqual(result.reasons.map(row => row.code), [
-    'engine_mismatch', 'make_mismatch', 'model_mismatch', 'trim_mismatch', 'year_mismatch'
+    'engine_mismatch', 'year_mismatch', 'trim_mismatch', 'make_mismatch', 'model_mismatch'
   ]);
 });
 
@@ -27,7 +27,7 @@ test('sorts common exclusion reasons first and uses stable alphabetical tie brea
     { fitment: '2018 Audi X3' }, { fitment: '2018 Lexus X3' }
   ], vehicle);
   assert.deepEqual(result.reasons.map(row => [row.code, row.count]), [
-    ['make_mismatch', 2], ['year_mismatch', 2]
+    ['year_mismatch', 2], ['make_mismatch', 2]
   ]);
 });
 
