@@ -8,6 +8,7 @@ import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
 import { saveSellerProfileDraft, loadSellerProfileDraft, clearSellerProfileDraft } from './lib/seller-profile-draft';
 import { getSellerOnboardingProgress } from './lib/seller-onboarding';
+import { sellerListingQuality } from './lib/seller-listing-quality';
 import SellerDirectory from './SellerDirectory';
 import SellerShippingPreferences from './SellerShippingPreferences';
 import PushNotifications from './PushNotifications';
@@ -872,6 +873,7 @@ export default function App() {
   const update = (field, value) => { setSaved(false); setProfile(current => ({ ...current, [field]: value })); };
   const discoveryBuilds = rankBuildsByEngagement(filterBuildsByCreator(builds, selectedBuildCreator), buildLikeCounts, buildSort);
   const sellerOnboarding = getSellerOnboardingProgress(profile, inventory);
+  const listingQuality = sellerListingQuality(inventory);
   const inventorySummary = summarizeInventory(inventory);
   if (loading) return <SafeAreaView style={styles.center}><ActivityIndicator color="#d7ff55" /></SafeAreaView>;
 
@@ -897,6 +899,9 @@ export default function App() {
             <Text style={styles.muted}>{sellerOnboarding.readiness.headline + " " + sellerOnboarding.readiness.detail}</Text>
             {!!sellerOnboarding.nextStep && <Text style={styles.success}>NEXT ACTION: {sellerOnboarding.nextStep.label}</Text>}
             <Text style={styles.muted}>Active listings: {sellerOnboarding.activeListings}</Text>
+            <Text style={styles.sectionHeading}>LISTING QUALITY OPPORTUNITIES</Text>
+            <Text style={styles.muted}>{listingQuality.headline}</Text>
+            {listingQuality.recommendations.map(item => <Text key={item.key} style={styles.muted}>• {item.label}: {item.affected} listing(s)</Text>)}
           </View>
           <Field label="SHOP NAME" value={profile.display_name} onChangeText={v => update('display_name', v)} placeholder="e.g. Northern VA Performance" />
           <Field label="ABOUT YOUR SHOP" value={profile.bio} onChangeText={v => update('bio', v)} placeholder="What should buyers know?" multiline />
