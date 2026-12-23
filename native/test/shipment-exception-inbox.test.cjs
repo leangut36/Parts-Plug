@@ -56,3 +56,39 @@ test('orders with current tracking activity are not escalated', () => {
   const result = summarizeShipmentExceptions([order('fresh')], [event('fresh', 'tracking_added', '2026-12-23T10:00:00Z')], 'u1', now);
   assert.equal(result.total, 0);
 });
+
+test('flags a tracking number reused across two active seller orders', () => {
+  const orders = [
+    order('parcel-a', { trackingNumber: '1Z999AA10123456784', carrier: 'UPS' }),
+    order('parcel-b', { trackingNumber: '1Z999AA10123456784', carrier: 'UPS' })
+  ];
+  const result = summarizeShipmentExceptions(orders, [], 'u1', now);
+  assert.equal(result.trackingReused, 2);
+  assert.deepEqual(result.items.map(item => item.kind), ['tracking_reused', 'tracking_reused']);
+  assert.ok(result.items.every(item => item.severity === 'warning'));
+});
+
+test('uses the latest corrected tracking event and ignores old or future values', () => {
+  const orders = [order('parcel-a'), order('parcel-b')];
+  const events = [
+    event('parcel-a', 'tracking_added', '2026-12-22T00:00:00Z', { carrier: 'UPS', tracking_number: '1Z999AA10123456784' }),
+    event('parcel-a', 'tracking_updated', '2026-12-23T11:00:00Z', { carrier: 'FedEx', tracking_number: '123456789012345' }),
+    event('parcel-b', 'tracking_added', '2026-12-23T11:00:00Z', { carrier: 'FedEx', tracking_number: '123456789012345' }),
+    event('parcel-b', 'tracking_updated', '2026-12-24T11:00:00Z', { carrier: 'UPS', tracking_number: '1Z999AA10123456784' })
+  ];
+  const result = summarizeShipmentExceptions(orders, events, 'u1', now);
+  assert.equal(result.trackingReused, 2);
+  assert.ok(result.items.every(item => item.detail.includes('same carrier')));
+});
+
+test('does not flag reuse across buyers, other sellers, terminal orders or malformed numbers', () => {
+  const orders = [
+    order('seller-a', { trackingNumber: '1Z999AA10123456784', carrier: 'UPS' }),
+    order('seller-b', { trackingNumber: '1Z999AA10123456784', carrier: 'UPS', sellerId: 'other' }),
+    order('buyer', { role: 'buyer', buyerId: 'u1', sellerId: 'shop', trackingNumber: '1Z999AA10123456784', carrier: 'UPS' }),
+    order('done', { status: 'delivered', trackingNumber: '1Z999AA10123456784', carrier: 'UPS' }),
+    order('bad', { trackingNumber: 'short', carrier: 'UPS' })
+  ];
+  const result = summarizeShipmentExceptions(orders, [], 'u1', now);
+  assert.equal(result.trackingReused, 0);
+});
