@@ -9,6 +9,7 @@ import { sellerProfileCompleteness } from './lib/seller-profile-completeness';
 import { storefrontListingPhotoUrl, storefrontListingPhotoLabel } from './lib/storefront-listing-photo';
 import { rankSellerDirectory } from './lib/seller-directory-ranking';
 import { indexSellerFollowerCounts, sellerFollowerCount, adjustSellerFollowerCount } from './lib/seller-follower-counts';
+import { filterFollowedSellers } from './lib/followed-seller-filter';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
 import { searchStorefrontListings } from './lib/storefront-search';
 import { STOREFRONT_PAGE_SIZE, storefrontPageRange, mergeStorefrontPages } from './lib/storefront-pagination';
@@ -24,6 +25,7 @@ export default function SellerDirectory({ supabase, session }) {
   const [sellerSort, setSellerSort] = useState('name');
   const [minimumReviews, setMinimumReviews] = useState(0);
   const [followed, setFollowed] = useState([]);
+  const [followingOnly, setFollowingOnly] = useState(false);
   const [followerCounts, setFollowerCounts] = useState({});
   const [activeSeller, setActiveSeller] = useState(null);
   const [listings, setListings] = useState([]);
@@ -152,7 +154,7 @@ export default function SellerDirectory({ supabase, session }) {
     setStoreLoadingMore(false);
   }
 
-  const visible = rankSellerDirectory(searchSellers(rows, query, fulfillment).filter(s => s.userId !== session?.user?.id), reviewSummaries, { sort: sellerSort, minReviews: minimumReviews });
+  const visible = filterFollowedSellers(rankSellerDirectory(searchSellers(rows, query, fulfillment).filter(s => s.userId !== session?.user?.id), reviewSummaries, { sort: sellerSort, minReviews: minimumReviews }), followed, followingOnly);
   const storefrontSummary = summarizeStorefrontInventory(listings);
   const availableStoreCategories = storefrontCategories(listings);
   const visibleStoreListings = searchStorefrontListings(discoverStorefrontListings(listings, { category: storeCategory, sort: storeSort }), storeQuery);
@@ -164,6 +166,9 @@ export default function SellerDirectory({ supabase, session }) {
     <View style={styles.filters}>
       {[{value:"all",label:"All shops"},{value:"shipping",label:"Ships"},{value:"pickup",label:"Pickup"}].map(option => <Pressable key={option.value} onPress={() => setFulfillment(option.value)} style={[styles.filter, fulfillment === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
     </View>
+    <Pressable onPress={() => setFollowingOnly(value => !value)} style={[styles.secondary, followingOnly && styles.filterActive]} accessibilityRole="button" accessibilityState={{ selected: followingOnly }}>
+      <Text style={styles.buttonText}>{followingOnly ? 'Showing followed sellers · Show all' : 'Show followed sellers only'}</Text>
+    </Pressable>
     <Text style={styles.meta}>SORT SELLERS</Text>
     <View style={styles.filters}>
       {[{value:'name',label:'Shop name'},{value:'top_rated',label:'Top rated'}].map(option => <Pressable key={option.value} onPress={() => setSellerSort(option.value)} style={[styles.filter, sellerSort === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
