@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Image, Pressable, Text, TextInput, View, Styl
 import { searchSellers, toggleFollowed } from './lib/sellers';
 import { summarizeStorefrontInventory } from './lib/storefront-inventory';
 import { sellerReviewSummaryResult, mergeSellerReviewSummaries } from './lib/seller-review-summary';
+import { indexSellerRatingDistribution } from './lib/seller-rating-distribution';
 import { sellerTrustLabel } from './lib/seller-trust-label';
 import { sellerDispatchEstimate } from './lib/seller-dispatch-estimate';
 import { sellerProfileCompleteness } from './lib/seller-profile-completeness';
@@ -33,6 +34,7 @@ export default function SellerDirectory({ supabase, session }) {
   const [error, setError] = useState('');
   const [storeLoading, setStoreLoading] = useState(false);
   const [reviewSummaries, setReviewSummaries] = useState({});
+  const [ratingDistributions, setRatingDistributions] = useState({});
   const [storeCategory, setStoreCategory] = useState('all');
   const [storeSort, setStoreSort] = useState('newest');
   const [storeQuery, setStoreQuery] = useState('');
@@ -62,6 +64,9 @@ export default function SellerDirectory({ supabase, session }) {
       const reviewResult = sellerReviewSummaryResult(reviewData, reviewError);
       if (reviewResult.unavailable) console.warn('Seller profiles loaded; review summaries are temporarily unavailable.', reviewError?.message);
       setReviewSummaries(reviewResult.summaries);
+      const { data: distributionData, error: distributionError } = await supabase.rpc('public_test_order_review_rating_distribution');
+      if (distributionError) console.warn('Seller rating breakdown is temporarily unavailable.', distributionError.message);
+      setRatingDistributions(indexSellerRatingDistribution(distributionError ? [] : distributionData));
       if (session?.user?.id) {
         const { data: follows, error: followError } = await supabase.from('seller_follows')
           .select('seller').eq('follower', session.user.id).limit(500);
@@ -186,6 +191,7 @@ export default function SellerDirectory({ supabase, session }) {
       {!!seller.specialty && <Text style={styles.accent}>{seller.specialty}</Text>}
       <Text style={styles.meta}>{sellerFollowerCount(followerCounts, seller.userId)} follower(s)</Text>
       {!!trustFor(seller.userId) && <Text style={styles.meta}>{trustFor(seller.userId).sentiment} · {trustFor(seller.userId).confidence} · {trustFor(seller.userId).averageRating.toFixed(2)} / 5 · {trustFor(seller.userId).reviewCount} demo review(s)</Text>}
+      {!!ratingDistributions[seller.userId] && <View style={styles.ratingBreakdown} accessibilityLabel="Verified purchase rating distribution">{[5,4,3,2,1].map(stars => { const count = ratingDistributions[seller.userId][stars] || 0; const total = trustFor(seller.userId)?.reviewCount || 0; return <View key={stars} style={styles.ratingRow}><Text style={styles.ratingLabel}>{stars}★</Text><View style={styles.ratingTrack}><View style={[styles.ratingFill,{width:(total ? count / total * 100 : 0) + '%'}]} /></View><Text style={styles.ratingCount}>{count}</Text></View>; })}</View>}
       {!!seller.bio && <Text style={styles.muted}>{seller.bio}</Text>}
       <Text style={styles.meta}>{seller.fulfillmentMethod === 'both' ? 'Shipping & pickup' : seller.fulfillmentMethod === 'pickup' ? 'Local pickup' : 'Ships orders'} · {seller.handlingDays} handling day(s)</Text>
       {!!sellerDispatchEstimate(seller) && <Text style={styles.meta}>{sellerDispatchEstimate(seller).label} · UTC target {sellerDispatchEstimate(seller).dispatchBy}</Text>}
@@ -252,7 +258,8 @@ const styles = StyleSheet.create({
   listingPhoto:{width:'100%',height:150,borderRadius:8,backgroundColor:'#242424',marginBottom:9},
   filters:{flexDirection:'row',gap:8,marginBottom:8},
   filter:{flex:1,backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:10,borderRadius:8,alignItems:'center'},
-  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'}
+  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'},
+  ratingBreakdown:{marginTop:9,gap:4},ratingRow:{flexDirection:'row',alignItems:'center',gap:7},ratingLabel:{color:'#aaa',width:22,fontSize:11},ratingTrack:{height:6,flex:1,backgroundColor:'#303030',borderRadius:5,overflow:'hidden'},ratingFill:{height:6,backgroundColor:'#d7ff55',borderRadius:5},ratingCount:{color:'#aaa',width:20,textAlign:'right',fontSize:10}
 });
  + Number(item.price || 0).toFixed(2)}</Text>
           {!!item.fitment && <Text style={styles.meta}>{item.fitment}</Text>}
