@@ -1116,7 +1116,7 @@ export default function App() {
               </>; })()}
               <Text style={styles.label}>PURCHASE REVIEW · TEST MODE</Text>
               {(() => { const review = orderReviews.find(r => r.orderId === order.id); return review ? <>
-                <Text style={styles.inventoryPrice}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} · {verifiedOrderReviewLabel(review, order)}</Text>
+                <Text style={styles.inventoryPrice}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} · {verifiedOrderReviewLabel(review, order, orderEvents)}</Text>
                 <Text style={styles.muted}>{review.body}</Text>
               </> : order.role === 'buyer' && order.status === 'delivered' ? <>
                 <Text style={styles.muted}>Leave feedback after delivery. The database permits one review from the buyer for this test order.</Text>
