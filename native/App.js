@@ -376,6 +376,7 @@ export default function App() {
       setProfileHydrated(false);
       setProfileDraftSaved(false);
       setProfile(initial);
+      setAvatarPath('');
       return;
     }
     let alive = true;
