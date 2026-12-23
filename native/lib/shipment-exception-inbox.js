@@ -7,7 +7,7 @@ const TERMINAL = new Set(['delivered', 'cancelled', 'refunded']);
 const PRIORITY = { dispatch_overdue: 0, tracking_integrity: 1, tracking_reused: 2, carrier_follow_up: 3, tracking_missing: 4 };
 
 function normalizeTracking(value) {
-  return typeof value === 'string' ? value.replace(/[\\s-]/g, '').toUpperCase() : '';
+  return typeof value === 'string' ? value.replace(/[\s-]/g, '').toUpperCase() : '';
 }
 
 function currentTracking(order, events, now) {
