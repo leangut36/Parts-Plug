@@ -8,7 +8,7 @@ function pluginEntry(plugins, name) {
   return plugins.find(entry => entry === name || (Array.isArray(entry) && entry[0] === name)) || null;
 }
 
-function inspectProject({ appConfig, packageJson, nodeMajor = Number(process.versions.node.split('.')[0]), env = {} }) {
+function inspectProject({ appConfig, packageJson, easConfig, nodeMajor = Number(process.versions.node.split('.')[0]), env = {} }) {
   const errors = [];
   const warnings = [];
   if (nodeMajor < 20) errors.push('Node.js 20 or newer is required.');
@@ -25,17 +25,24 @@ function inspectProject({ appConfig, packageJson, nodeMajor = Number(process.ver
       errors.push('expo-image-picker must declare a non-empty photosPermission for native builds.');
     }
   }
+  const projectId = expo?.extra?.eas?.projectId;
+  if (typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
+    warnings.push('EAS project ID is missing or invalid; native push token registration will remain unavailable until the app is linked with EAS.');
+  }
   const deps = packageJson?.dependencies || {};
   for (const name of ['expo', 'react', 'react-native', '@supabase/supabase-js', 'expo-notifications', 'expo-image-picker', 'expo-image-manipulator']) {
     if (!deps[name]) errors.push('Required dependency is missing: ' + name);
   }
-  // Expo SDK 54 is pinned to React 19.1 and React Native 0.81. Reject
-  // obvious package drift before native compilation rather than failing in EAS/Xcode.
   const expected = { expo: /^~54\.0\.0$/, react: /^19\.1\.0$/, 'react-native': /^0\.81\.4$/ };
   for (const [name, pattern] of Object.entries(expected)) {
     if (typeof deps[name] !== 'string' || !pattern.test(deps[name])) {
       errors.push(name + ' must match the PartsPlug Expo SDK 54 baseline (' + pattern.source + ').');
     }
+  }
+  if (easConfig) {
+    const profiles = easConfig.build || {};
+    if (!profiles.preview || profiles.preview.distribution !== 'internal') errors.push('EAS preview profile must use internal distribution for demo builds.');
+    if (!profiles['development-simulator'] || profiles['development-simulator'].ios?.simulator !== true) errors.push('EAS development-simulator profile must target the iOS simulator.');
   }
   if (packageJson?.main !== 'node_modules/expo/AppEntry.js') warnings.push('Unexpected Expo entry point; verify it before building.');
   if (!env.EXPO_PUBLIC_SUPABASE_URL) errors.push('EXPO_PUBLIC_SUPABASE_URL is not configured.');
@@ -47,11 +54,12 @@ function run() {
   const root = process.cwd();
   const appConfig = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const result = inspectProject({ appConfig, packageJson, env: process.env });
+  const easConfig = JSON.parse(fs.readFileSync(path.join(root, 'eas.json'), 'utf8'));
+  const result = inspectProject({ appConfig, packageJson, easConfig, env: process.env });
   for (const warning of result.warnings) console.warn('WARN: ' + warning);
   for (const error of result.errors) console.error('ERROR: ' + error);
   if (!result.ok) process.exitCode = 1;
-  else console.log('PartsPlug Expo preflight passed. Native plugins, permissions, identifiers, dependencies, and public Supabase runtime variables are present.');
+  else console.log('PartsPlug Expo preflight passed. Native plugins, permissions, identifiers, EAS profiles, dependencies, and public Supabase runtime variables are present.');
 }
 
 if (require.main === module) run();
