@@ -38,6 +38,7 @@ import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normaliz
 import { disputeResponseState } from './lib/dispute-response';
 import { disputeNextAction } from './lib/dispute-next-action';
 import { summarizeDisputeInbox } from './lib/dispute-inbox-summary';
+import { summarizeShipmentExceptions } from './lib/shipment-exception-inbox';
 import { disputeEvidenceChecklist } from './lib/dispute-evidence-checklist';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { verifiedOrderReviewLabel } from './lib/verified-order-review';
@@ -1018,6 +1019,15 @@ export default function App() {
           {!!ordersError && <Text style={styles.error}>{ordersError}</Text>}
           {!ordersLoading && !ordersError && orders.length === 0 && <Text style={styles.muted}>No orders are associated with this account yet.</Text>}
           {disputes.length > 0 && (() => { const inbox = summarizeDisputeInbox(disputes.map(dispute => { const order = orders.find(item => item.id === dispute.orderId); return order ? { ...dispute, buyer_id: order.buyerId, seller_id: order.sellerId } : null; }).filter(Boolean), session.user.id); return inbox.total || inbox.closed ? <View style={styles.onboardingCard}><Text style={styles.inventoryTitle}>Dispute inbox · {inbox.total} active</Text><Text style={styles.messageTime}>{inbox.needsMyResponse} need your response · {inbox.overdue} overdue · {inbox.waitingOnOtherParty} waiting on the other party · {inbox.closed} closed</Text></View> : null; })()}
+          {(() => { const exceptions = summarizeShipmentExceptions(orders, orderEvents, session?.user?.id, Date.now()); return exceptions.total ? <View style={styles.inventoryCard}>
+            <Text style={styles.inventoryTitle}>SHIPMENT EXCEPTIONS · {exceptions.total}</Text>
+            <Text style={styles.messageTime}>{exceptions.dispatchOverdue} dispatch overdue · {exceptions.trackingIntegrity} record conflicts · {exceptions.carrierFollowUp} carrier follow-ups · {exceptions.trackingMissing} missing tracking</Text>
+            {exceptions.items.slice(0, 4).map(item => <View key={item.orderId} style={styles.messageBubble}>
+              <Text style={item.severity === 'urgent' ? styles.error : styles.messageBody}>{item.label} · {item.role === 'buyer' ? 'Purchase' : 'Sale'}</Text>
+              <Text style={styles.messageTime}>Order {item.orderId} · {item.detail}</Text>
+            </View>)}
+            <Text style={styles.footer}>Prioritized from recorded test-order events and advertised handling windows. Carrier scans are not independently verified.</Text>
+          </View> : null; })()}
           {orders.map(order => {
             const timeline = buildOrderTimeline(order, orderEvents);
             const shipmentTracking = latestShipmentTracking(order, orderEvents);
