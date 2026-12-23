@@ -25,9 +25,27 @@ test('counts each missing field across multiple active listings', () => {
 test('returns a complete state when active listings include all recommended details', () => {
   const result = sellerListingQuality([{ sold: false, fitment: 'BMW X3', brand: 'OEM', condition: 'New', photo_path: 'part.jpg' }]);
   assert.equal(result.totalOpportunities, 0);
+  assert.equal(result.completionPercent, 100);
   assert.match(result.headline, /recommended details/);
 });
 test('handles empty and malformed inventory safely', () => {
   assert.equal(sellerListingQuality(null).activeListings, 0);
   assert.equal(sellerListingQuality([null, {}, { sold: true }]).activeListings, 1);
+});
+test('calculates per-listing completeness and the next best action', () => {
+  const result = sellerListingQuality([
+    { id: 'a', title: 'Charge pipe', fitment: 'BMW X3', brand: 'OEM', condition: 'Used', photo_path: 'a.jpg' },
+    { id: 'b', title: 'Intake', brand: 'FTP' }
+  ]);
+  assert.equal(result.completionPercent, 63);
+  assert.equal(result.completeListings, 1);
+  assert.equal(result.needsWorkListings, 1);
+  assert.deepEqual(result.listingScores[1].missing, ['fitment', 'condition', 'photo']);
+  assert.equal(result.listingScores[1].nextAction, 'Add vehicle fitment');
+});
+test('does not mutate the seller inventory', () => {
+  const inventory = [{ id: 'x', sold: false, title: 'Part' }];
+  const before = JSON.stringify(inventory);
+  sellerListingQuality(inventory);
+  assert.equal(JSON.stringify(inventory), before);
 });
