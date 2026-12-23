@@ -943,9 +943,11 @@ export default function App() {
             <Text style={styles.muted}>{sellerOnboarding.readiness.headline + " " + sellerOnboarding.readiness.detail}</Text>
             {!!sellerOnboarding.nextStep && <Text style={styles.success}>NEXT ACTION: {sellerOnboarding.nextStep.label}</Text>}
             <Text style={styles.muted}>Active listings: {sellerOnboarding.activeListings}</Text>
+            <Text style={styles.muted}>Listing completeness: {listingQuality.completionPercent}% · {listingQuality.completeListings} ready · {listingQuality.needsWorkListings} need attention</Text>
             <Text style={styles.sectionHeading}>LISTING QUALITY OPPORTUNITIES</Text>
             <Text style={styles.muted}>{listingQuality.headline}</Text>
             {listingQuality.recommendations.map(item => <Text key={item.key} style={styles.muted}>• {item.label}: {item.affected} listing(s)</Text>)}
+            {listingQuality.listingScores.filter(item => item.score < 100).slice(0, 3).map(item => <Text key={item.id} style={styles.muted}>{item.title} · {item.score}% complete · NEXT: {item.nextAction}</Text>)}
           </View>
           {avatarPath ? <Image source={{ uri: supabase.storage.from('seller-avatars').getPublicUrl(avatarPath).data.publicUrl }} accessibilityLabel="Seller profile photo" style={{ width: 88, height: 88, borderRadius: 44, marginBottom: 12 }} /> : <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: '#252525', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Text style={styles.muted}>SHOP</Text></View>}
           <Action title={avatarBusy ? 'Uploading photo…' : (avatarPath ? 'Change shop photo' : 'Add shop photo')} secondary disabled={avatarBusy} onPress={chooseSellerAvatar} />
