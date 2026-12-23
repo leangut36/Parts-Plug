@@ -54,6 +54,7 @@ import { shipmentActionGuidance } from './lib/shipment-action-guidance';
 import { inspectSellerFitment } from './lib/fitment-listing-guidance';
 import { buildOrderActivityShareText } from './lib/order-activity-share';
 import { indexPublicBuildCreators, publicBuildCreatorDetails } from './lib/public-build-creators';
+import { publicBuildPortfolioSummary } from './lib/public-build-portfolio';
 import { filterBuildsByCreator } from './lib/build-creator-filter';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -1241,7 +1242,7 @@ const styles = StyleSheet.create({
               {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={build.title + ' build photo'} style={styles.buildPhoto} />}
               <Text style={styles.inventoryTitle}>{build.title}</Text>
               <Text style={styles.inventoryPrice}>{build.vehicle}</Text>
-              <>{(() => { const creator = publicBuildCreatorDetails(build.owner, buildCreators); return <View style={styles.creatorProfile}><Text style={styles.footer}>Build by {creator.displayName}</Text>{!!creator.specialty && <Text style={styles.creatorSpecialty}>{creator.specialty}</Text>}{!!creator.bio && <Text style={styles.creatorBio}>{creator.bio}</Text>}
+              <>{(() => { const creator = publicBuildCreatorDetails(build.owner, buildCreators); const portfolio = publicBuildPortfolioSummary(build.owner, builds); return <View style={styles.creatorProfile}><Text style={styles.footer}>Build by {creator.displayName}</Text><Text style={styles.creatorSpecialty}>{portfolio.projectCount} projects · {portfolio.vehicleCount} vehicles · {portfolio.photoCount} photos</Text>{!!creator.specialty && <Text style={styles.creatorSpecialty}>{creator.specialty}</Text>}{!!creator.bio && <Text style={styles.creatorBio}>{creator.bio}</Text>}
                 {!!build.owner && <Action title="View this creator’s builds" secondary onPress={() => setSelectedBuildCreator(build.owner)} /> }</View>; })()}</>
               {!!build.description && <Text style={styles.muted}>{build.description}</Text>}
               <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
