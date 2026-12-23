@@ -29,6 +29,8 @@ test('recognizes only a receipt event authored by the buyer', () => {
   assert.equal(result.buyerConfirmed, true);
 });
 
+test('recognizes the database buyer status-transition audit event', () => { const result = deliveryVerification(order, [event('6', 'status_changed', 'buyer-1', '2026-12-23T12:00:00Z', 'delivered')]); assert.equal(result.state, 'buyer_confirmed'); });
+
 test('ignores other orders, malformed dates and terminal orders', () => {
   const result = deliveryVerification({ ...order, status: 'refunded' }, [
     { ...event('4', 'delivery_confirmed', 'buyer-1'), order_id: 'other' },
