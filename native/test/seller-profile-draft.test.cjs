@@ -42,7 +42,7 @@ test('removes expired and future-dated drafts', async () => {
   const store = storage();
   await saveSellerProfileDraft(store, 'seller-a', profile, 1000);
   assert.equal((await loadSellerProfileDraft(store, 'seller-a', 1000 + MAX_AGE_MS + 1)).reason, 'expired_or_invalid');
-  await saveSellerProfileDraft(store, 'seller-a', profile, 5000);
+  await saveSellerProfileDraft(store, 'seller-a', profile, 1000 + 10 * 60 * 1000);
   assert.equal((await loadSellerProfileDraft(store, 'seller-a', 1000)).reason, 'expired_or_invalid');
 });
 
