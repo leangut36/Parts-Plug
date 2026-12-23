@@ -4,17 +4,17 @@ const FIELDS = ['display_name', 'bio', 'specialty', 'fulfillment_method', 'handl
 
 function draftKey(userId) {
   const id = String(userId ?? '').trim();
-  return id && id.length <= 200 && !/[\\u0000-\\u001f\\u007f]/.test(id) ? DRAFT_PREFIX + id : null;
+  return id && id.length <= 200 && !/[\u0000-\u001f\u007f]/.test(id) ? DRAFT_PREFIX + id : null;
 }
 
 function sanitizeSellerProfileDraft(input = {}) {
   const value = {};
   for (const field of FIELDS) {
     const raw = input?.[field];
-    value[field] = String(raw ?? '').replace(/\\u0000/g, '').slice(0, field === 'bio' ? 500 : field === 'specialty' ? 80 : field === 'display_name' ? 40 : 14);
+    value[field] = String(raw ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').slice(0, field === 'bio' ? 500 : field === 'specialty' ? 80 : field === 'display_name' ? 40 : 14);
   }
   if (!['shipping', 'pickup', 'both'].includes(value.fulfillment_method)) value.fulfillment_method = 'shipping';
-  if (!/^\\d{0,2}$/.test(value.handling_days)) value.handling_days = '3';
+  if (!/^\d{0,2}$/.test(value.handling_days)) value.handling_days = '3';
   return value;
 }
 
