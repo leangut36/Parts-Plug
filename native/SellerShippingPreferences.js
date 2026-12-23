@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Pressable, Text, View, StyleSheet } from 'rea
 import { CARRIERS, normalizeShippingPreferences, validateShippingPreferences } from './lib/shipping-preferences';
 import { getSellerOnboardingProgress, SELLER_ONBOARDING_LISTING_SELECT } from './lib/seller-onboarding';
 import { sellerShippingReadiness } from './lib/seller-shipping-readiness';
+import SellerDispatchDashboard from './SellerDispatchDashboard';
 const initial = {carrier:'USPS',handlingDays:3,domesticShipping:true,localPickup:false,freight:false};
 export default function SellerShippingPreferences({supabase,session}) {
   const [value,setValue]=useState(initial);
@@ -58,6 +59,7 @@ export default function SellerShippingPreferences({supabase,session}) {
         {shippingReadiness.ready&&<Text style={styles.muted}>Your storefront fulfillment promise matches your saved shipping preferences.</Text>}
       </View>
     </>}
+    <SellerDispatchDashboard supabase={supabase} session={session}/>
     <View style={styles.divider}/>
     <Text style={styles.heading}>SHIPPING PREFERENCES</Text>
     <Text style={styles.muted}>Set your default carrier, handling time and fulfillment methods.</Text>
