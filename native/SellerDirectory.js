@@ -46,7 +46,7 @@ export default function SellerDirectory({ supabase, session }) {
     setLoading(true); setError('');
     try {
       const { data, error: profileError } = await supabase.from('seller_profiles')
-        .select('user_id,display_name,bio,specialty,fulfillment_method,handling_days')
+        .select('user_id,display_name,bio,specialty,avatar_path,fulfillment_method,handling_days')
         .order('display_name', { ascending: true }).order('user_id', { ascending: true }).range(0, SELLER_DIRECTORY_PAGE_SIZE - 1);
       if (profileError) throw profileError;
       setRows(data || []);
@@ -86,7 +86,7 @@ export default function SellerDirectory({ supabase, session }) {
     setSellerLoadingMore(true);
     try {
       const { data, error: pageError } = await supabase.from('seller_profiles')
-        .select('user_id,display_name,bio,specialty,fulfillment_method,handling_days')
+        .select('user_id,display_name,bio,specialty,avatar_path,fulfillment_method,handling_days')
         .order('display_name', { ascending: true })
         .order('user_id', { ascending: true })
         .range(range.from, range.to);
@@ -185,6 +185,7 @@ export default function SellerDirectory({ supabase, session }) {
     <Pressable onPress={refresh} disabled={loading} style={styles.button}><Text style={styles.buttonText}>{loading ? 'Refreshing sellers…' : 'Refresh seller directory'}</Text></Pressable>
     {!!error && <Text style={styles.error}>{error}</Text>}
     {visible.map(seller => <View key={seller.userId} style={styles.card}>
+      {!!seller.avatarPath && <Image source={{ uri: supabase.storage.from('seller-avatars').getPublicUrl(seller.avatarPath).data.publicUrl }} accessibilityLabel={seller.displayName + ' shop photo'} style={{ width: 64, height: 64, borderRadius: 32, marginBottom: 10 }} />}
       <Text style={styles.title}>{seller.displayName}</Text>
       <Text style={styles.meta}>{sellerProfileCompleteness(seller).label} · {sellerProfileCompleteness(seller).percent}% complete</Text>
       {!sellerProfileCompleteness(seller).complete && <Text style={styles.meta}>Profile detail to add: {sellerProfileCompleteness(seller).nextStep.label}</Text>}
