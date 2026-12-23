@@ -37,6 +37,7 @@ import { summarizeShipmentDurations } from './lib/shipment-duration-summary';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { disputeResponseState } from './lib/dispute-response';
 import { disputeNextAction } from './lib/dispute-next-action';
+import { summarizeDisputeInbox } from './lib/dispute-inbox-summary';
 import { disputeEvidenceChecklist } from './lib/dispute-evidence-checklist';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { verifiedOrderReviewLabel } from './lib/verified-order-review';
@@ -1016,6 +1017,7 @@ export default function App() {
           <Action title={ordersLoading ? 'Refreshing orders…' : 'Refresh orders'} secondary onPress={refreshOrders} disabled={ordersLoading} />
           {!!ordersError && <Text style={styles.error}>{ordersError}</Text>}
           {!ordersLoading && !ordersError && orders.length === 0 && <Text style={styles.muted}>No orders are associated with this account yet.</Text>}
+          {disputes.length > 0 && (() => { const inbox = summarizeDisputeInbox(disputes.map(dispute => { const order = orders.find(item => item.id === dispute.orderId); return order ? { ...dispute, buyer_id: order.buyerId, seller_id: order.sellerId } : null; }).filter(Boolean), session.user.id); return inbox.total || inbox.closed ? <View style={styles.onboardingCard}><Text style={styles.inventoryTitle}>Dispute inbox · {inbox.total} active</Text><Text style={styles.messageTime}>{inbox.needsMyResponse} need your response · {inbox.overdue} overdue · {inbox.waitingOnOtherParty} waiting on the other party · {inbox.closed} closed</Text></View> : null; })()}
           {orders.map(order => {
             const timeline = buildOrderTimeline(order, orderEvents);
             const shipmentTracking = latestShipmentTracking(order, orderEvents);
