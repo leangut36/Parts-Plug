@@ -45,6 +45,7 @@ import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
 import { uploadDisputeEvidence } from './lib/dispute-evidence-upload';
 import { createDisputeEvidenceLink } from './lib/dispute-evidence-link';
 import { summarizeSellerDispatchQueue } from './lib/seller-dispatch-queue';
+import { summarizeSellerDispatchPerformance } from './lib/seller-dispatch-performance';
 import { orderDispatchPromise } from './lib/order-dispatch-promise';
 import { shipmentAttention } from './lib/shipment-attention';
 import { inspectShipmentIntegrity } from './lib/shipment-integrity';
@@ -949,14 +950,23 @@ export default function App() {
               id: order.id, seller_id: order.sellerId, status: order.status,
               test_mode: order.testMode, created_at: order.createdAt
             })), session?.user?.id, Date.now(), Number(profile.handling_days));
-            return queue.count > 0 ? <View style={styles.inventoryCard}>
+            const performance = summarizeSellerDispatchPerformance(orders.map(order => ({
+              id: order.id, seller_id: order.sellerId, status: order.status,
+              test_mode: order.testMode, created_at: order.createdAt
+            })), orderEvents, session?.user?.id, Date.now(), Number(profile.handling_days));
+            return <>{performance.sampleSize > 0 ? <View style={styles.inventoryCard}>
+              <Text style={styles.inventoryTitle}>DISPATCH PERFORMANCE · {performance.sampleSize} SHIPPED TEST ORDER(S)</Text>
+              <Text style={styles.footer}>{performance.onTimeRate}% dispatched within your {Number(profile.handling_days) || 3}-day handling window · {performance.onTimeCount} on time · {performance.lateCount} late.</Text>
+              <Text style={styles.muted}>Average recorded dispatch time: {performance.averageDispatchHours} hour(s). Based on recorded order and shipment events only.</Text>
+            </View> : null}
+            {queue.count > 0 ? <View style={styles.inventoryCard}>
               <Text style={styles.inventoryTitle}>SELLER DISPATCH QUEUE · {queue.count}</Text>
               <Text style={styles.muted}>Paid test order(s) awaiting your tracking details.</Text>
               <Text style={styles.footer}>Oldest waiting: {queue.oldestAgeHours} hour(s) · Order {queue.oldestOrderId}</Text>
               {queue.attentionCount > 0 && <Text style={styles.error}>{queue.attentionCount} overdue order(s) · {queue.overdueOrderIds.join(', ')}. Dispatch these first.</Text>}
               {queue.dueSoonOrderIds.length > 0 && <Text style={styles.footer}>{queue.dueSoonOrderIds.length} order(s) due within 24 hours: {queue.dueSoonOrderIds.join(', ')}.</Text>}
               <Text style={styles.footer}>{queue.onTrackCount} order(s) remain within the handling window. Queue order prioritizes overdue, then due-soon, then on-track orders.</Text>
-            </View> : null;
+            </View> : null}</>;
           })()}
           <Text style={styles.sectionHeading}>ORDERS & TRACKING</Text>
           <Text style={styles.muted}>Your purchases and sales, with the shipment activity recorded by PartsPlug. Carrier links open the carrier website; PartsPlug does not verify carrier scans.</Text>
