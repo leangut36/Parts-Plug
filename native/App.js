@@ -48,7 +48,7 @@ import { inspectShipmentIntegrity } from './lib/shipment-integrity';
 import { shipmentActionGuidance } from './lib/shipment-action-guidance';
 import { inspectSellerFitment } from './lib/fitment-listing-guidance';
 import { buildOrderActivityShareText } from './lib/order-activity-share';
-import { indexPublicBuildCreators, publicBuildCreatorLabel, publicBuildCreatorDetails } from './lib/public-build-creators';
+import { indexPublicBuildCreators, publicBuildCreatorDetails } from './lib/public-build-creators';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
