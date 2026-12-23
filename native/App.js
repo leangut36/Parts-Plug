@@ -31,6 +31,7 @@ import { summarizeVehicleFitment, filterListingsByFitmentConfidence } from './li
 import { buyerFitmentBadge } from './lib/buyer-fitment-badge';
 import { normalizeOrder, buildOrderTimeline, orderEventLabel, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { summarizeShipmentProgress } from './lib/shipment-progress';
+import { summarizeShipmentDurations } from './lib/shipment-duration-summary';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { disputeResponseState } from './lib/dispute-response';
 import { disputeNextAction } from './lib/dispute-next-action';
@@ -982,9 +983,15 @@ export default function App() {
                 </Text>
                 <Text style={styles.messageTime}>Based on the seller's public handling-time setting; this is not a carrier delivery estimate.</Text>
               </View>}
-              {(() => { const progress = summarizeShipmentProgress(order, orderEvents); return <>
+              {(() => { const progress = summarizeShipmentProgress(order, orderEvents); const durations = summarizeShipmentDurations(order, orderEvents); return <>
                 <Text style={styles.label}>SHIPMENT MILESTONES</Text>
                 {progress.terminalStatus && <Text style={styles.muted}>Order {progress.terminalStatus}; shipment progress is inactive.</Text>}
+                {(durations?.dispatchLabel || durations?.transitLabel) && <View style={styles.messageBubble}>
+                  <Text style={styles.messageBody}>RECORDED SHIPPING TIMES</Text>
+                  {!!durations.dispatchLabel && <Text style={styles.messageTime}>Order to dispatch · {durations.dispatchLabel}</Text>}
+                  {!!durations.transitLabel && <Text style={styles.messageTime}>Dispatch to delivery · {durations.transitLabel}</Text>}
+                  <Text style={styles.footer}>Calculated from PartsPlug order events, not carrier scan verification.</Text>
+                </View>}
                 {progress.stages.map((step, index) => <View key={step.key} style={styles.messageBubble}>
                   <Text style={styles.messageBody}>{step.complete ? '✓ ' : '○ '}{index + 1}. {step.label}</Text>
                   <Text style={styles.messageTime}>{step.timestamp ? new Date(step.timestamp).toLocaleString() : 'Not recorded yet'}</Text>
