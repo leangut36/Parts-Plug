@@ -56,7 +56,7 @@ function summarizeShipmentExceptions(orders, events, userId, now = Date.now()) {
       item = { kind: 'tracking_integrity', severity: 'urgent', label: 'Review shipment record', detail: issue.label, ageHours: null };
     } else if (attention.state === 'follow_up') {
       item = { kind: 'carrier_follow_up', severity: 'warning', label: 'Check carrier progress', detail: 'No newer shipment event has been recorded for at least 72 hours. Carrier scans are not verified by PartsPlug.', ageHours: attention.ageHours };
-    } else if (attention.state === 'tracking_unavailable' && String(order.status).toLowerCase() === 'shipped') {
+    } else if (attention.state === 'tracking_unavailable' && String(order.status).toLowerCase() === 'shipped' && !currentTracking(order, events, now)) {
       item = { kind: 'tracking_missing', severity: 'warning', label: 'Tracking details missing', detail: 'The order is marked shipped but has no usable tracking event.', ageHours: null };
     }
     if (item) rows.push({ orderId: order.id, role: order.role, status: order.status, ...item });
