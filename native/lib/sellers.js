@@ -1,3 +1,4 @@
+const { isSellerAvatarPath } = require('./seller-avatar');
 function normalizeSeller(row) {
   if (!row || typeof row.user_id !== 'string' || !row.user_id) return null;
   const displayName = String(row.display_name || '').trim();
@@ -9,6 +10,7 @@ function normalizeSeller(row) {
     displayName,
     bio: String(row.bio || '').trim(),
     specialty: String(row.specialty || '').trim(),
+    avatarPath: isSellerAvatarPath(row.avatar_path, row.user_id) ? row.avatar_path : '',
     fulfillmentMethod: method,
     handlingDays: Number.isInteger(days) && days >= 1 && days <= 14 ? days : 3
   };
