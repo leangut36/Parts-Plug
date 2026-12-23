@@ -1,33 +1,32 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { indexPublicBuildCreators, publicBuildCreatorLabel } = require('../lib/public-build-creators');
+const { indexPublicBuildCreators, publicBuildCreatorLabel, publicBuildCreatorDetails } = require('../lib/public-build-creators');
 
-test('indexes public creator display names by user id', () => {
-  assert.deepEqual(indexPublicBuildCreators([
-    { user_id: 'seller-1', display_name: 'Northside Parts' },
-    { user_id: 'seller-2', display_name: 'Track Shop' }
-  ]), { 'seller-1': 'Northside Parts', 'seller-2': 'Track Shop' });
+test('indexes public creator profiles by user id without private fields', () => {
+  assert.deepEqual(indexPublicBuildCreators([{ user_id: 'seller-1', display_name: 'Northside Parts', specialty: 'BMW performance', bio: 'Building reliable street cars', email: 'private@example.com' }, { user_id: 'seller-2', display_name: 'Track Shop' }]), {
+    'seller-1': { displayName: 'Northside Parts', specialty: 'BMW performance', bio: 'Building reliable street cars' },
+    'seller-2': { displayName: 'Track Shop', specialty: '', bio: '' }
+  });
 });
 
-test('ignores rows without a usable id or public name', () => {
-  assert.deepEqual(indexPublicBuildCreators([
-    { user_id: '', display_name: 'Hidden' },
-    { user_id: 'seller-1', display_name: '  ' },
-    null
-  ]), {});
+test('ignores rows without a usable id or any public profile details', () => {
+  assert.deepEqual(indexPublicBuildCreators([{ user_id: '', display_name: 'Hidden' }, { user_id: 'seller-1', display_name: '  ' }, null]), {});
 });
 
-test('strips control characters and bounds public names', () => {
-  const name = 'A'.repeat(70) + '\n';
-  assert.equal(indexPublicBuildCreators([{ user_id: 'seller-1', display_name: name }])['seller-1'].length, 60);
-  assert.equal(indexPublicBuildCreators([{ user_id: 'seller-1', display_name: 'Shop\u0000Name' }])['seller-1'], 'ShopName');
+test('strips control characters, collapses whitespace and bounds public fields', () => {
+  const profile = indexPublicBuildCreators([{ user_id: 'seller-1', display_name: 'Shop\\u0000 Name', specialty: 'A'.repeat(70), bio: 'B'.repeat(220) }])['seller-1'];
+  assert.equal(profile.displayName, 'Shop Name');
+  assert.equal(profile.specialty.length, 60);
+  assert.equal(profile.bio.length, 180);
 });
 
-test('shows the public name when available', () => {
-  assert.equal(publicBuildCreatorLabel('seller-1', { 'seller-1': 'Northside Parts' }), 'Northside Parts');
+test('returns public profile details with a privacy-safe fallback', () => {
+  const creators = indexPublicBuildCreators([{ user_id: 'seller-1', display_name: 'Northside Parts', specialty: 'BMW', bio: 'Local builder' }]);
+  assert.deepEqual(publicBuildCreatorDetails('seller-1', creators), { displayName: 'Northside Parts', specialty: 'BMW', bio: 'Local builder' });
+  assert.equal(publicBuildCreatorLabel('seller-2', creators), 'PartsPlug member');
+  assert.deepEqual(publicBuildCreatorDetails(null, creators), { displayName: 'PartsPlug member', specialty: '', bio: '' });
 });
 
-test('uses a privacy-safe fallback for missing creator profiles', () => {
-  assert.equal(publicBuildCreatorLabel('seller-2', {}), 'PartsPlug member');
-  assert.equal(publicBuildCreatorLabel(null, {}), 'PartsPlug member');
+test('does not expose arbitrary objects as profile text', () => {
+  assert.deepEqual(publicBuildCreatorDetails('seller', { seller: { displayName: { secret: 'x' }, specialty: ['private'], bio: 42 } }), { displayName: 'PartsPlug member', specialty: '', bio: '' });
 });
