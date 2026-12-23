@@ -15,7 +15,7 @@ function deliveryVerification(order, events = []) {
     .sort((a, b) => a.time - b.time || String(a.event.id || '').localeCompare(String(b.event.id || '')));
   const buyerId = typeof order.buyerId === 'string' ? order.buyerId : (typeof order.buyer_id === 'string' ? order.buyer_id : '');
   const buyerReceipt = rows.find(({ event }) =>
-    ['delivery_confirmed', 'delivered'].includes(String(event.event_type || '').toLowerCase()) &&
+    (['delivery_confirmed', 'delivered'].includes(String(event.event_type || '').toLowerCase()) || String(event.to_status || '').toLowerCase() === 'delivered') &&
     buyerId && event.actor_id === buyerId
   );
   if (buyerReceipt) return {
