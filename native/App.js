@@ -29,6 +29,7 @@ import { normalizeBuildEngagement, reconcileBuildEngagement } from './lib/build-
 import { searchListings } from './lib/catalog';
 import { validateVehicle, normalizeVehicle, vehicleLabel, filterListingsForVehicle } from './lib/garage';
 import { summarizeVehicleFitment, filterListingsByFitmentConfidence } from './lib/fitment-explainer';
+import { summarizeFitmentExclusions } from './lib/fitment-exclusion-summary';
 import { buyerFitmentBadge } from './lib/buyer-fitment-badge';
 import { normalizeOrder, buildOrderTimeline, orderEventLabel, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking } from './lib/order-tracking';
 import { summarizeShipmentProgress } from './lib/shipment-progress';
@@ -1131,6 +1132,10 @@ export default function App() {
             const summary = summarizeVehicleFitment(searchListings(catalog, catalogQuery), garage.find(v => v.id === selectedVehicleId));
             return <>
               <Text style={styles.muted}>{summary.confirmed} confirmed fitment · {summary.partial} partial (trim/engine unconfirmed) · {summary.incompatible} not matched</Text>
+              {(() => {
+                const exclusions = summarizeFitmentExclusions(searchListings(catalog, catalogQuery), garage.find(v => v.id === selectedVehicleId));
+                return exclusions.excluded > 0 ? <Text style={styles.footer}>Why other parts are hidden: {exclusions.reasons.slice(0, 3).map(reason => reason.label + ' (' + reason.count + ')').join(' · ')}</Text> : null;
+              })()}
               <Action title={includePartialFitment ? 'Showing partial matches · Hide partial' : 'Show partial fitment matches'} secondary onPress={() => setIncludePartialFitment(value => !value)} />
               <Text style={styles.footer}>Confirmed matches are shown by default. Partial matches have unconfirmed trim or engine details; verify with the seller before ordering.</Text>
             </>;
