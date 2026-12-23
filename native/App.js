@@ -49,6 +49,7 @@ import { shipmentActionGuidance } from './lib/shipment-action-guidance';
 import { inspectSellerFitment } from './lib/fitment-listing-guidance';
 import { buildOrderActivityShareText } from './lib/order-activity-share';
 import { indexPublicBuildCreators, publicBuildCreatorDetails } from './lib/public-build-creators';
+import { filterBuildsByCreator } from './lib/build-creator-filter';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -90,6 +91,7 @@ export default function App() {
   const [likedBuildIds, setLikedBuildIds] = useState([]);
   const [buildLikeBusy, setBuildLikeBusy] = useState([]);
   const [buildCreators, setBuildCreators] = useState({});
+  const [selectedBuildCreator, setSelectedBuildCreator] = useState('');
   const [catalog, setCatalog] = useState([]);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -867,7 +869,7 @@ export default function App() {
   }
 
   const update = (field, value) => { setSaved(false); setProfile(current => ({ ...current, [field]: value })); };
-  const discoveryBuilds = rankBuildsByEngagement(builds, buildLikeCounts, buildSort);
+  const discoveryBuilds = rankBuildsByEngagement(filterBuildsByCreator(builds, selectedBuildCreator), buildLikeCounts, buildSort);
   const sellerOnboarding = getSellerOnboardingProgress(profile, inventory);
   const inventorySummary = summarizeInventory(inventory);
   if (loading) return <SafeAreaView style={styles.center}><ActivityIndicator color="#d7ff55" /></SafeAreaView>;
@@ -1082,6 +1084,7 @@ export default function App() {
               <Text style={styles.inventoryPrice}>{item.price === null ? 'Contact seller' : '
           <Text style={styles.muted}>Explore public vehicle projects shared by the PartsPlug community.</Text>
           <Field label="SEARCH BUILDS" value={buildQuery} onChangeText={setBuildQuery} placeholder="Search cars, titles or modifications…" />
+          {!!selectedBuildCreator && <Action title="Clear creator filter · Show all creators" secondary onPress={() => setSelectedBuildCreator('')} /> }
           <Text style={styles.label}>DISCOVERY SORT</Text>
           <View style={styles.choices}>
             <Pressable accessibilityRole="button" onPress={() => setBuildSort('newest')} style={[styles.choice, buildSort === 'newest' && styles.selected]}><Text style={styles.choiceText}>Newest</Text></Pressable>
@@ -1113,7 +1116,7 @@ export default function App() {
               </View>;
             })}
           </View>)}
-          {!buildsLoading && !buildsError && filterBuilds(buildsForGarageOnly ? filterBuildsForVehicle(builds, garage.find(vehicle => vehicle.id === selectedVehicleId)) : builds, buildQuery).length === 0 && <Text style={styles.muted}>No public builds match that search.</Text>}
+          {!buildsLoading && !buildsError && filterBuilds(buildsForGarageOnly ? filterBuildsForVehicle(filterBuildsByCreator(builds, selectedBuildCreator), garage.find(vehicle => vehicle.id === selectedVehicleId)) : filterBuildsByCreator(builds, selectedBuildCreator), buildQuery).length === 0 && <Text style={styles.muted}>No public builds match that search.</Text>}
           <Text style={styles.sectionHeading}>MESSAGES</Text>
           <Text style={styles.muted}>Conversations are grouped by listing and buyer. Access is controlled by your Supabase participant policies.</Text>
           <Action title={messagesLoading ? 'Refreshing messages…' : 'Refresh messages'} secondary onPress={refreshMessages} disabled={messagesLoading} />
@@ -1174,7 +1177,8 @@ const styles = StyleSheet.create({
               {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={build.title + ' build photo'} style={styles.buildPhoto} />}
               <Text style={styles.inventoryTitle}>{build.title}</Text>
               <Text style={styles.inventoryPrice}>{build.vehicle}</Text>
-              <>{(() => { const creator = publicBuildCreatorDetails(build.owner, buildCreators); return <View style={styles.creatorProfile}><Text style={styles.footer}>Build by {creator.displayName}</Text>{!!creator.specialty && <Text style={styles.creatorSpecialty}>{creator.specialty}</Text>}{!!creator.bio && <Text style={styles.creatorBio}>{creator.bio}</Text>}</View>; })()}</>
+              <>{(() => { const creator = publicBuildCreatorDetails(build.owner, buildCreators); return <View style={styles.creatorProfile}><Text style={styles.footer}>Build by {creator.displayName}</Text>{!!creator.specialty && <Text style={styles.creatorSpecialty}>{creator.specialty}</Text>}{!!creator.bio && <Text style={styles.creatorBio}>{creator.bio}</Text>}
+                {!!build.owner && <Action title="View this creator’s builds" secondary onPress={() => setSelectedBuildCreator(build.owner)} /> }</View>; })()}</>
               {!!build.description && <Text style={styles.muted}>{build.description}</Text>}
               <Text style={styles.footer}>{build.photoPaths.length} photo(s) · {build.createdAt ? new Date(build.createdAt).toLocaleDateString() : 'Community build'}</Text>
             </View>;
