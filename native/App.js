@@ -33,6 +33,7 @@ import { summarizeShipmentProgress } from './lib/shipment-progress';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { disputeResponseState } from './lib/dispute-response';
 import { disputeNextAction } from './lib/dispute-next-action';
+import { disputeEvidenceChecklist } from './lib/dispute-evidence-checklist';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { verifiedOrderReviewLabel } from './lib/verified-order-review';
 import { validateShipment } from './lib/shipping';
@@ -1013,6 +1014,7 @@ export default function App() {
                 {dispute ? <>
                   <Text style={styles.inventoryPrice}>Dispute: {dispute.status.toUpperCase()} · {dispute.reason.replace(/_/g,' ')}</Text>
                   {(() => { const guidance = disputeNextAction({ ...dispute, buyer_id: order.buyerId, seller_id: order.sellerId }, session.user.id); return guidance ? <View style={styles.messageBubble}><Text style={styles.messageBody}>{guidance.label}</Text><Text style={styles.messageTime}>{guidance.detail}</Text></View> : null; })()}
+                  {(() => { const checklist = disputeEvidenceChecklist(dispute, order, disputeEvidence, notes); return checklist ? <View style={styles.onboardingCard}><Text style={styles.inventoryTitle}>Evidence checklist · {checklist.summary}</Text>{checklist.items.map(item => <Text key={item.key} style={styles.messageTime}>{item.complete ? '✓' : '○'} {item.label} · {item.complete ? 'Recorded' : item.detail}</Text>)}{checklist.nextAction && <Text style={styles.creatorSpecialty}>Next: {checklist.nextAction.label}</Text>}</View> : null; })()}
                   <Text style={styles.messageTime}>{disputeResponseState(dispute)?.label}{disputeResponseState(dispute)?.timestamp ? ' · ' + new Date(disputeResponseState(dispute).timestamp).toLocaleString() : ''}</Text>
                   <Text style={styles.muted}>{dispute.details}</Text>
                   {notes.map(note => <View key={note.id} style={styles.messageBubble}><Text style={styles.messageTime}>{disputeNoteAuthorLabel(note, order)} · {new Date(note.created_at).toLocaleString()}</Text><Text style={styles.messageBody}>{note.body}</Text></View>)}
