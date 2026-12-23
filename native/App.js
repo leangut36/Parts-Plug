@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platfor
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
+import { saveSellerProfileDraft, loadSellerProfileDraft, clearSellerProfileDraft } from './lib/seller-profile-draft';
 import { getSellerOnboardingProgress } from './lib/seller-onboarding';
 import SellerDirectory from './SellerDirectory';
 import SellerShippingPreferences from './SellerShippingPreferences';
@@ -62,6 +63,8 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [profile, setProfile] = useState(initial);
+  const [profileHydrated, setProfileHydrated] = useState(false);
+  const [profileDraftSaved, setProfileDraftSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -360,17 +363,48 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!session?.user) return;
+    if (!session?.user?.id) {
+      setProfileHydrated(false);
+      setProfileDraftSaved(false);
+      setProfile(initial);
+      return;
+    }
     let alive = true;
-    supabase.from('seller_profiles').select('display_name,bio,specialty,fulfillment_method,handling_days')
-      .eq('user_id', session.user.id).maybeSingle()
-      .then(({ data, error }) => {
-        if (!alive) return;
-        if (error) Alert.alert('Profile unavailable', error.message);
-        if (data) setProfile({ ...initial, ...data, handling_days: String(data.handling_days) });
-      });
+    (async () => {
+      const { data, error } = await supabase.from('seller_profiles')
+        .select('display_name,bio,specialty,fulfillment_method,handling_days')
+        .eq('user_id', session.user.id).maybeSingle();
+      if (!alive) return;
+      if (error) Alert.alert('Profile unavailable', error.message);
+      const serverProfile = data ? { ...initial, ...data, handling_days: String(data.handling_days) } : initial;
+      const draft = await loadSellerProfileDraft(AsyncStorage, session.user.id);
+      if (!alive) return;
+      if (draft.ok && draft.value) {
+        setProfile({ ...serverProfile, ...draft.value.profile });
+        setProfileDraftSaved(true);
+      } else {
+        setProfile(serverProfile);
+        setProfileDraftSaved(false);
+      }
+      setProfileHydrated(true);
+    })().catch(error => {
+      if (alive) {
+        Alert.alert('Profile unavailable', error.message || 'Could not restore your seller profile.');
+        setProfileHydrated(true);
+      }
+    });
     return () => { alive = false; };
   }, [session?.user?.id]);
+
+  useEffect(() => {
+    if (!session?.user?.id || !profileHydrated) return;
+    const userId = session.user.id;
+    const timer = setTimeout(async () => {
+      const result = await saveSellerProfileDraft(AsyncStorage, userId, profile);
+      if (result.ok) setProfileDraftSaved(true);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [session?.user?.id, profileHydrated, profile]);
 
   useEffect(() => {
     if (!session?.user?.id) { setInventory([]); return; }
@@ -824,6 +858,8 @@ export default function App() {
         ...checked.value
       }, { onConflict: 'user_id' });
       if (error) throw error;
+      await clearSellerProfileDraft(AsyncStorage, session.user.id);
+      setProfileDraftSaved(false);
       setSaved(true);
       Alert.alert('Shop profile saved', 'Your seller profile is now available to the PartsPlug marketplace.');
     } catch (error) { Alert.alert('Could not save profile', error.message); }
@@ -868,6 +904,7 @@ export default function App() {
           </View>
           <Field label="HANDLING TIME (DAYS)" value={profile.handling_days} onChangeText={v => update('handling_days', v)} keyboardType="number-pad" />
           <Action title={saving ? 'Saving…' : 'Save seller profile'} onPress={saveProfile} disabled={saving} />
+          {profileDraftSaved && !saved && <Text style={styles.footer}>Draft saved privately on this device · restores when you return to this account.</Text>}
           {saved && <Text style={styles.success}>✓ Profile saved</Text>}
           <Text style={styles.sectionHeading}>CREATE A LISTING</Text>
           <Text style={styles.muted}>Publish a part with up to five JPEG photos. Each photo must be 2 MB or smaller.</Text>
