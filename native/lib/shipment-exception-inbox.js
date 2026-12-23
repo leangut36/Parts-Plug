@@ -18,8 +18,8 @@ function currentTracking(order, events, now) {
     .filter(item => Number.isFinite(item.time) && item.time <= now)
     .sort((a, b) => b.time - a.time);
   const latest = history[0]?.event;
-  const carrier = normalizeTracking(latest?.carrier || order.carrier);
-  const number = normalizeTracking(latest?.tracking_number || order.trackingNumber || order.tracking_number);
+  const carrier = normalizeTracking(latest ? latest.carrier : order.carrier);
+  const number = normalizeTracking(latest ? latest.tracking_number : (order.trackingNumber || order.tracking_number));
   if (!carrier || !/^[A-Z0-9]{8,40}$/.test(number)) return null;
   return { carrier, number };
 }
