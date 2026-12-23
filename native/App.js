@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Platfor
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { validateSellerProfile } from './lib/seller-profile';
+import { validateSellerAvatar } from './lib/seller-avatar';
 import { saveSellerProfileDraft, loadSellerProfileDraft, clearSellerProfileDraft } from './lib/seller-profile-draft';
 import { getSellerOnboardingProgress } from './lib/seller-onboarding';
 import { sellerListingQuality } from './lib/seller-listing-quality';
@@ -68,6 +69,8 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [profile, setProfile] = useState(initial);
+  const [avatarPath, setAvatarPath] = useState('');
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [profileHydrated, setProfileHydrated] = useState(false);
   const [profileDraftSaved, setProfileDraftSaved] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -378,11 +381,12 @@ export default function App() {
     let alive = true;
     (async () => {
       const { data, error } = await supabase.from('seller_profiles')
-        .select('display_name,bio,specialty,fulfillment_method,handling_days')
+        .select('display_name,bio,specialty,avatar_path,fulfillment_method,handling_days')
         .eq('user_id', session.user.id).maybeSingle();
       if (!alive) return;
       if (error) Alert.alert('Profile unavailable', error.message);
       const serverProfile = data ? { ...initial, ...data, handling_days: String(data.handling_days) } : initial;
+      setAvatarPath(typeof data?.avatar_path === 'string' ? data.avatar_path : '');
       const draft = await loadSellerProfileDraft(AsyncStorage, session.user.id);
       if (!alive) return;
       if (draft.ok && draft.value) {
@@ -861,7 +865,8 @@ export default function App() {
     try {
       const { error } = await supabase.from('seller_profiles').upsert({
         user_id: session.user.id,
-        ...checked.value
+        ...checked.value,
+        avatar_path: avatarPath || null
       }, { onConflict: 'user_id' });
       if (error) throw error;
       await clearSellerProfileDraft(AsyncStorage, session.user.id);
@@ -870,6 +875,37 @@ export default function App() {
       Alert.alert('Shop profile saved', 'Your seller profile is now available to the PartsPlug marketplace.');
     } catch (error) { Alert.alert('Could not save profile', error.message); }
     finally { setSaving(false); }
+  }
+
+
+  async function chooseSellerAvatar() {
+    if (!session?.user?.id || avatarBusy) return;
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.9
+    });
+    if (picked.canceled || !picked.assets?.[0]) return;
+    setAvatarBusy(true);
+    try {
+      const resized = await ImageManipulator.manipulateAsync(
+        picked.assets[0].uri,
+        [{ resize: { width: 640, height: 640 } }],
+        { compress: 0.82, format: ImageManipulator.SaveFormat.JPEG }
+      );
+      const response = await fetch(resized.uri);
+      if (!response.ok) throw new Error('The selected image could not be read.');
+      const blob = await response.blob();
+      const checked = validateSellerAvatar({ uri: resized.uri, mimeType: 'image/jpeg', fileSize: blob.size }, session.user.id);
+      if (!checked.ok) throw new Error(checked.error);
+      const { error } = await supabase.storage.from('seller-avatars').upload(
+        checked.value.path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '3600' }
+      );
+      if (error) throw error;
+      setAvatarPath(checked.value.path);
+      setSaved(false);
+      Alert.alert('Photo uploaded', 'Save your seller profile to publish this photo on your storefront.');
+    } catch (error) {
+      Alert.alert('Photo not uploaded', error.message || 'Please choose another image and try again.');
+    } finally { setAvatarBusy(false); }
   }
 
   const update = (field, value) => { setSaved(false); setProfile(current => ({ ...current, [field]: value })); };
@@ -905,6 +941,9 @@ export default function App() {
             <Text style={styles.muted}>{listingQuality.headline}</Text>
             {listingQuality.recommendations.map(item => <Text key={item.key} style={styles.muted}>• {item.label}: {item.affected} listing(s)</Text>)}
           </View>
+          {avatarPath ? <Image source={{ uri: supabase.storage.from('seller-avatars').getPublicUrl(avatarPath).data.publicUrl }} accessibilityLabel="Seller profile photo" style={{ width: 88, height: 88, borderRadius: 44, marginBottom: 12 }} /> : <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: '#252525', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Text style={styles.muted}>SHOP</Text></View>}
+          <Action title={avatarBusy ? 'Uploading photo…' : (avatarPath ? 'Change shop photo' : 'Add shop photo')} secondary disabled={avatarBusy} onPress={chooseSellerAvatar} />
+          <Text style={styles.footer}>JPEG, PNG or WebP · up to 2 MB · square crop recommended.</Text>
           <Field label="SHOP NAME" value={profile.display_name} onChangeText={v => update('display_name', v)} placeholder="e.g. Northern VA Performance" />
           <Field label="ABOUT YOUR SHOP" value={profile.bio} onChangeText={v => update('bio', v)} placeholder="What should buyers know?" multiline />
           <Field label="SPECIALTY" value={profile.specialty} onChangeText={v => update('specialty', v)} placeholder="BMW, Honda, wheels, OEM parts…" />
