@@ -14,7 +14,7 @@ test('ignores rows without a usable id or any public profile details', () => {
 });
 
 test('strips control characters, collapses whitespace and bounds public fields', () => {
-  const profile = indexPublicBuildCreators([{ user_id: 'seller-1', display_name: 'Shop\\u0000 Name', specialty: 'A'.repeat(70), bio: 'B'.repeat(220) }])['seller-1'];
+  const profile = indexPublicBuildCreators([{ user_id: 'seller-1', display_name: 'Shop' + String.fromCharCode(0) + ' Name', specialty: 'A'.repeat(70), bio: 'B'.repeat(220) }])['seller-1'];
   assert.equal(profile.displayName, 'Shop Name');
   assert.equal(profile.specialty.length, 60);
   assert.equal(profile.bio.length, 180);
