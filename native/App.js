@@ -51,6 +51,7 @@ import { summarizeSellerDispatchPerformance } from './lib/seller-dispatch-perfor
 import { orderDispatchPromise } from './lib/order-dispatch-promise';
 import { shipmentAttention } from './lib/shipment-attention';
 import { inspectShipmentIntegrity } from './lib/shipment-integrity';
+import { deliveryVerification } from './lib/delivery-verification';
 import { shipmentActionGuidance } from './lib/shipment-action-guidance';
 import { inspectSellerFitment } from './lib/fitment-listing-guidance';
 import { buildOrderActivityShareText } from './lib/order-activity-share';
@@ -1020,6 +1021,7 @@ export default function App() {
             const shipmentTracking = latestShipmentTracking(order, orderEvents);
             const trackingAttention = shipmentAttention(order, orderEvents);
             const shipmentIntegrity = inspectShipmentIntegrity(order, orderEvents);
+            const receiptVerification = deliveryVerification(order, orderEvents);
             const shipmentGuidance = shipmentActionGuidance(order, trackingAttention, shipmentIntegrity);
             const trackingUrl = shipmentTracking?.trackingUrl || null;
             return <View key={order.id} style={styles.inventoryCard}>
@@ -1050,6 +1052,7 @@ export default function App() {
                 </View>)}
                 <Text style={styles.footer}>Milestones use this order's recorded events. Carrier scans are not independently verified by PartsPlug.</Text>
               </>; })()}
+              {receiptVerification && <View style={styles.messageBubble}><Text style={styles.messageBody}>{receiptVerification.title}</Text><Text style={styles.messageTime}>{receiptVerification.detail}</Text>{!!receiptVerification.confirmedAt && <Text style={styles.footer}>Buyer confirmation recorded {new Date(receiptVerification.confirmedAt).toLocaleString()}.</Text>}</View>}
               {shipmentIntegrity?.issues.map(issue => <Text key={issue.code} style={issue.severity === 'warning' ? styles.error : styles.footer}>{issue.label}</Text>)}
               {shipmentGuidance.state !== 'unavailable' && <View style={styles.messageBubble}><Text style={styles.messageBody}>{shipmentGuidance.title}</Text><Text style={styles.messageTime}>{shipmentGuidance.detail}</Text></View>}
               {trackingAttention.state === 'awaiting_dispatch' && <Text style={styles.muted}>Awaiting seller dispatch · tracking has not been recorded.</Text>}
