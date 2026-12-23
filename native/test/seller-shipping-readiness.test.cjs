@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test'); const assert=require('node:assert/strict'); const {sellerShippingReadiness}=require('../lib/seller-shipping-readiness');
+const profile={fulfillment_method:'both',handling_days:3}; const preferences={carrier:'USPS',handling_days:3,domestic_shipping:true,local_pickup:true,freight:false};
+test('matching saved shipping preferences are buyer-ready',()=>{const r=sellerShippingReadiness(profile,preferences);assert.equal(r.ready,true);assert.equal(r.issues.length,0);});
+test('requires persisted preferences rather than unsaved defaults',()=>{const r=sellerShippingReadiness(profile,null);assert.equal(r.ready,false);assert.equal(r.nextAction.key,'preferences');});
+test('detects shipping profile mismatch',()=>{assert.ok(sellerShippingReadiness({fulfillment_method:'shipping',handling_days:3},{...preferences,domestic_shipping:false}).issues.some(x=>x.key==='profile-shipping'));});
+test('detects pickup and both-mode mismatches',()=>{assert.ok(sellerShippingReadiness({fulfillment_method:'pickup',handling_days:3},{...preferences,local_pickup:false}).issues.some(x=>x.key==='profile-pickup'));assert.ok(sellerShippingReadiness(profile,{...preferences,local_pickup:false}).issues.some(x=>x.key==='profile-both'));});
+test('detects invalid carrier, handling and empty fulfillment',()=>{const r=sellerShippingReadiness(profile,{carrier:'Drone',handling_days:30,domestic_shipping:false,local_pickup:false,freight:false});for(const k of ['carrier','handling','method'])assert.ok(r.issues.some(x=>x.key===k));});
+test('detects conflicting handling promises',()=>{assert.ok(sellerShippingReadiness({fulfillment_method:'shipping',handling_days:2},{...preferences,handling_days:5}).issues.some(x=>x.key==='handling-mismatch'));});
+test('does not invent a mismatch from malformed profile handling',()=>{const r=sellerShippingReadiness({fulfillment_method:'shipping',handling_days:'soon'},{...preferences,local_pickup:false});assert.equal(r.issues.some(x=>x.key==='handling-mismatch'),false);});
+test('supports normalized camelCase preferences',()=>{assert.equal(sellerShippingReadiness(profile,{carrier:'USPS',handlingDays:3,domesticShipping:true,localPickup:true,freight:false}).ready,true);});
