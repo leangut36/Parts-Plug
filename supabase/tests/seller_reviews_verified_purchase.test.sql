@@ -14,8 +14,11 @@ begin
   if policy_check is null
      or position('marketplace_orders' in policy_check) = 0
      or position('delivered' in policy_check) = 0
-     or position('buyer_id' in policy_check) = 0 then
-    raise exception 'seller_reviews inserts must require the authenticated buyer''s delivered order';
+     or position('buyer_id' in policy_check) = 0
+     or position('marketplace_order_events' in policy_check) = 0
+     or position('delivery_confirmed' in policy_check) = 0
+     or position('actor_id' in policy_check) = 0 then
+    raise exception 'seller_reviews inserts must require the authenticated buyer''s buyer-confirmed delivery event';
   end if;
 
   select exists (
