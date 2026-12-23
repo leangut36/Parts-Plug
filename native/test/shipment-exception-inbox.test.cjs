@@ -92,3 +92,15 @@ test('does not flag reuse across buyers, other sellers, terminal orders or malfo
   const result = summarizeShipmentExceptions(orders, [], 'u1', now);
   assert.equal(result.trackingReused, 0);
 });
+
+test('does not fall back to stale order tracking after an incomplete correction', () => {
+  const orders = [
+    order('parcel-a', { trackingNumber: '1Z999AA10123456784', carrier: 'UPS' }),
+    order('parcel-b', { trackingNumber: '1Z999AA10123456784', carrier: 'UPS' })
+  ];
+  const events = [
+    event('parcel-a', 'tracking_updated', '2026-12-23T11:00:00Z', { carrier: 'UPS', tracking_number: '' })
+  ];
+  const result = summarizeShipmentExceptions(orders, events, 'u1', now);
+  assert.equal(result.trackingReused, 0);
+});
