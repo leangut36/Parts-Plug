@@ -1013,7 +1013,7 @@ export default function App() {
 
   const update = (field, value) => { setSaved(false); setProfile(current => ({ ...current, [field]: value })); };
   const discoveryBuilds = rankBuildsByEngagement(filterBuildsByCreator(builds, selectedBuildCreator), buildLikeCounts, buildSort);
-  const sellerOnboarding = getSellerOnboardingProgress(profile, inventory);
+  const sellerOnboarding = getSellerOnboardingProgress(profile, inventory, avatarPath);
   const listingQuality = sellerListingQuality(inventory);
   const fitmentCoverage = summarizeSellerFitmentCoverage(inventory);
   const inventorySummary = summarizeInventory(inventory);
