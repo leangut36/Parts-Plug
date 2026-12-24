@@ -1,31 +1,11 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { summarizeStorefrontInventory } = require('../lib/storefront-inventory');
-
-test('summarizes only valid unsold storefront inventory', () => {
-  const result = summarizeStorefrontInventory([
-    { title: 'B58 charge pipe', price: '125', category: 'Engine' },
-    { title: 'M Sport wheels', price: 800, category: 'Wheels' },
-    { title: 'Sold turbo', price: 300, category: 'Engine', sold: true },
-    { title: '  ', price: 10, category: 'Other' }
-  ]);
-  assert.equal(result.activeCount, 2);
-  assert.equal(result.pricedCount, 2);
-  assert.equal(result.lowestPrice, 125);
-  assert.equal(result.highestPrice, 800);
-  assert.deepEqual(result.categories, ['Engine', 'Wheels']);
-});
-
-test('empty storefront has null price bounds and no categories', () => {
-  assert.deepEqual(summarizeStorefrontInventory([]), {
-    activeCount: 0, pricedCount: 0, lowestPrice: null, highestPrice: null, categories: []
-  });
-});
-
-test('ignores invalid prices without dropping active listings', () => {
-  const result = summarizeStorefrontInventory([{ title: 'Part listing', price: 'call for price', category: 'Parts' }]);
-  assert.equal(result.activeCount, 1);
-  assert.equal(result.pricedCount, 0);
-  assert.equal(result.lowestPrice, null);
-  assert.deepEqual(result.categories, ['Parts']);
-});
+'use strict';
+const test=require('node:test'); const assert=require('node:assert/strict');
+const {summarizeStorefrontInventory}=require('../lib/storefront-inventory');
+test('summarizes active inventory and price bounds',()=>{const r=summarizeStorefrontInventory([{title:'B58 charge pipe',price:'125',category:'Engine',fitment:'BMW F30',condition:'Used',photo_path:'parts/a.jpg'},{title:'M Sport wheels',price:800,category:'Wheels',fitment:'',condition:'New'},{title:'Sold turbo',price:300,category:'Engine',sold:true},{title:'  ',price:10,category:'Other'}]);assert.equal(r.activeCount,2);assert.equal(r.pricedCount,2);assert.equal(r.lowestPrice,125);assert.equal(r.highestPrice,800);assert.deepEqual(r.categories,['Engine','Wheels']);});
+test('reports fitment and photo coverage without inventing compatibility',()=>{const r=summarizeStorefrontInventory([{title:'Part one',fitment:' BMW G20 ',photo_path:'one.jpg'},{title:'Part two',fitment:'  ',photo_path:null},{title:'Part three',fitment:null,photo_path:'three.jpg'}]);assert.equal(r.fitmentCount,1);assert.equal(r.fitmentPercent,33);assert.equal(r.photoCount,2);assert.equal(r.photoPercent,67);});
+test('ranks condition breakdown by count then alphabetically',()=>{const r=summarizeStorefrontInventory([{title:'Part A',condition:'Used'},{title:'Part B',condition:'New'},{title:'Part C',condition:'Used'},{title:'Part D',condition:'New'}]);assert.deepEqual(r.conditionBreakdown,[{condition:'New',count:2},{condition:'Used',count:2}]);});
+test('empty storefront returns stable zero coverage and null price bounds',()=>{assert.deepEqual(summarizeStorefrontInventory([]),{activeCount:0,pricedCount:0,lowestPrice:null,highestPrice:null,categories:[],fitmentCount:0,fitmentPercent:0,photoCount:0,photoPercent:0,conditionBreakdown:[]});});
+test('invalid prices do not remove active inventory from quality coverage',()=>{const r=summarizeStorefrontInventory([{title:'Part listing',price:'call for price',fitment:'Honda Civic'}]);assert.equal(r.activeCount,1);assert.equal(r.pricedCount,0);assert.equal(r.fitmentPercent,100);assert.equal(r.lowestPrice,null);});
+test('excludes malformed rows and string-valued sold flags',()=>{const r=summarizeStorefrontInventory([null,{title:'Sold listing',sold:'true',fitment:'BMW'},{title:'Available listing',sold:'false',fitment:'Honda'}]);assert.equal(r.activeCount,1);assert.equal(r.fitmentCount,1);});
+test('does not mutate source inventory',()=>{const rows=[{title:'Part',condition:'Used',fitment:'BMW'}];const before=JSON.stringify(rows);summarizeStorefrontInventory(rows);assert.equal(JSON.stringify(rows),before);});
+test('ignores blank categories, conditions, fitment and photo paths',()=>{const r=summarizeStorefrontInventory([{title:'Part',category:' ',condition:' ',fitment:' ',photo_path:' '}]);assert.deepEqual(r.categories,[]);assert.deepEqual(r.conditionBreakdown,[]);assert.equal(r.fitmentPercent,0);assert.equal(r.photoPercent,0);});

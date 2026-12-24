@@ -209,7 +209,171 @@ export default function SellerDirectory({ supabase, session }) {
       {!!trustFor(activeSeller.userId) && <Text style={styles.meta}>{trustFor(activeSeller.userId).sentiment} · {trustFor(activeSeller.userId).confidence} · {trustFor(activeSeller.userId).averageRating.toFixed(2)} / 5 ({trustFor(activeSeller.userId).reviewCount} demo reviews)</Text>}
       <Pressable onPress={() => { setActiveSeller(null); setListings([]); }} style={styles.secondary}><Text style={styles.buttonText}>Close storefront</Text></Pressable>
       {storeLoading && <ActivityIndicator color="#d7ff55" />}
-      {!storeLoading && <Text style={styles.meta}>{storefrontSummary.activeCount} available part(s) · {storefrontSummary.categories.length ? storefrontSummary.categories.join(' · ') : 'No categories yet'}{storefrontSummary.lowestPrice !== null ? ' · $' + storefrontSummary.lowestPrice.toFixed(2) + '–$' + storefrontSummary.highestPrice.toFixed(2) : ''}</Text>}
+      {!storeLoading && <Text style={styles.meta}>{storefrontSummary.activeCount} available part(s) · {storefrontSummary.categories.length ? storefrontSummary.categories.join(' · ') : 'No categories yet'}{storefrontSummary.lowestPrice !== null ? ' · 
+      {!storeLoading && listings.length > 0 && <>
+        <Text style={styles.meta}>FILTER BY PART CATEGORY</Text>
+        <View style={styles.filters}>
+          {[{value:'all',label:'All parts'}, ...availableStoreCategories.map(value => ({value,label:value}))].map(option => <Pressable key={option.value} onPress={() => setStoreCategory(option.value)} style={[styles.filter, storeCategory === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+        </View>
+        <Text style={styles.meta}>SEARCH THIS STOREFRONT</Text>
+        <TextInput
+          value={storeQuery}
+          onChangeText={setStoreQuery}
+          placeholder="Search parts, brand or vehicle fitment…"
+          placeholderTextColor="#777"
+          accessibilityLabel="Search this seller's available inventory"
+          returnKeyType="search"
+          style={styles.input}
+        />
+        <Text style={styles.meta}>SORT INVENTORY</Text>
+        <View style={styles.filters}>
+          {[{value:'newest',label:'Newest'},{value:'price_low',label:'Price: low'},{value:'price_high',label:'Price: high'}].map(option => <Pressable key={option.value} onPress={() => setStoreSort(option.value)} style={[styles.filter, storeSort === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+        </View>
+      </>}
+      {visibleStoreListings.map(item => {
+        const photoUrl = storefrontListingPhotoUrl(supabase, item.photo_path);
+        return <View key={item.id} style={styles.listing}>
+          {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={storefrontListingPhotoLabel(item.title)} resizeMode="cover" style={styles.listingPhoto} />}
+          <Text style={styles.title}>{item.title}</Text>
+          <Text style={styles.accent}>{'
+      {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
+      {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts in this category.</Text>}
+      {!storeLoading && storeHasMore && <Pressable onPress={loadMoreStoreListings} disabled={storeLoadingMore} style={styles.button}><Text style={styles.buttonText}>{storeLoadingMore ? 'Loading more parts…' : 'Load more parts'}</Text></Pressable>}
+    </View>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  heading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},
+  muted:{color:'#aaa',fontSize:13,lineHeight:20,marginTop:8,marginBottom:12},
+  input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:14,color:'#fff',fontSize:15,borderRadius:8,marginBottom:8},
+  button:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  secondary:{backgroundColor:'#30391f',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  buttonText:{color:'#fff',fontWeight:'800'},
+  card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},
+  title:{color:'#fff',fontSize:15,fontWeight:'800'},
+  accent:{color:'#d7ff55',fontWeight:'800',marginTop:6},
+  meta:{color:'#888',fontSize:11,marginTop:8},
+  error:{color:'#ff8b8b',marginTop:10},
+  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10},
+  listingPhoto:{width:'100%',height:150,borderRadius:8,backgroundColor:'#242424',marginBottom:9},
+  filters:{flexDirection:'row',gap:8,marginBottom:8},
+  filter:{flex:1,backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:10,borderRadius:8,alignItems:'center'},
+  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'},
+  ratingBreakdown:{marginTop:9,gap:4},ratingRow:{flexDirection:'row',alignItems:'center',gap:7},ratingLabel:{color:'#aaa',width:22,fontSize:11},ratingTrack:{height:6,flex:1,backgroundColor:'#303030',borderRadius:5,overflow:'hidden'},ratingFill:{height:6,backgroundColor:'#d7ff55',borderRadius:5},ratingCount:{color:'#aaa',width:20,textAlign:'right',fontSize:10}
+});
+ + Number(item.price || 0).toFixed(2)}</Text>
+          {!!item.fitment && <Text style={styles.meta}>{item.fitment}</Text>}
+        </View>;
+      })}
+      {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
+      {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts in this category.</Text>}
+      {!storeLoading && storeHasMore && <Pressable onPress={loadMoreStoreListings} disabled={storeLoadingMore} style={styles.button}><Text style={styles.buttonText}>{storeLoadingMore ? 'Loading more parts…' : 'Load more parts'}</Text></Pressable>}
+    </View>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  heading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},
+  muted:{color:'#aaa',fontSize:13,lineHeight:20,marginTop:8,marginBottom:12},
+  input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:14,color:'#fff',fontSize:15,borderRadius:8,marginBottom:8},
+  button:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  secondary:{backgroundColor:'#30391f',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  buttonText:{color:'#fff',fontWeight:'800'},
+  card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},
+  title:{color:'#fff',fontSize:15,fontWeight:'800'},
+  accent:{color:'#d7ff55',fontWeight:'800',marginTop:6},
+  meta:{color:'#888',fontSize:11,marginTop:8},
+  error:{color:'#ff8b8b',marginTop:10},
+  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10},
+  filters:{flexDirection:'row',gap:8,marginBottom:8},
+  filter:{flex:1,backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:10,borderRadius:8,alignItems:'center'},
+  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'}
+});
+ + storefrontSummary.lowestPrice.toFixed(2) + '–
+      {!storeLoading && listings.length > 0 && <>
+        <Text style={styles.meta}>FILTER BY PART CATEGORY</Text>
+        <View style={styles.filters}>
+          {[{value:'all',label:'All parts'}, ...availableStoreCategories.map(value => ({value,label:value}))].map(option => <Pressable key={option.value} onPress={() => setStoreCategory(option.value)} style={[styles.filter, storeCategory === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+        </View>
+        <Text style={styles.meta}>SEARCH THIS STOREFRONT</Text>
+        <TextInput
+          value={storeQuery}
+          onChangeText={setStoreQuery}
+          placeholder="Search parts, brand or vehicle fitment…"
+          placeholderTextColor="#777"
+          accessibilityLabel="Search this seller's available inventory"
+          returnKeyType="search"
+          style={styles.input}
+        />
+        <Text style={styles.meta}>SORT INVENTORY</Text>
+        <View style={styles.filters}>
+          {[{value:'newest',label:'Newest'},{value:'price_low',label:'Price: low'},{value:'price_high',label:'Price: high'}].map(option => <Pressable key={option.value} onPress={() => setStoreSort(option.value)} style={[styles.filter, storeSort === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
+        </View>
+      </>}
+      {visibleStoreListings.map(item => {
+        const photoUrl = storefrontListingPhotoUrl(supabase, item.photo_path);
+        return <View key={item.id} style={styles.listing}>
+          {!!photoUrl && <Image source={{ uri: photoUrl }} accessibilityLabel={storefrontListingPhotoLabel(item.title)} resizeMode="cover" style={styles.listingPhoto} />}
+          <Text style={styles.title}>{item.title}</Text>
+          <Text style={styles.accent}>{'
+      {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
+      {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts in this category.</Text>}
+      {!storeLoading && storeHasMore && <Pressable onPress={loadMoreStoreListings} disabled={storeLoadingMore} style={styles.button}><Text style={styles.buttonText}>{storeLoadingMore ? 'Loading more parts…' : 'Load more parts'}</Text></Pressable>}
+    </View>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  heading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},
+  muted:{color:'#aaa',fontSize:13,lineHeight:20,marginTop:8,marginBottom:12},
+  input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:14,color:'#fff',fontSize:15,borderRadius:8,marginBottom:8},
+  button:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  secondary:{backgroundColor:'#30391f',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  buttonText:{color:'#fff',fontWeight:'800'},
+  card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},
+  title:{color:'#fff',fontSize:15,fontWeight:'800'},
+  accent:{color:'#d7ff55',fontWeight:'800',marginTop:6},
+  meta:{color:'#888',fontSize:11,marginTop:8},
+  error:{color:'#ff8b8b',marginTop:10},
+  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10},
+  listingPhoto:{width:'100%',height:150,borderRadius:8,backgroundColor:'#242424',marginBottom:9},
+  filters:{flexDirection:'row',gap:8,marginBottom:8},
+  filter:{flex:1,backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:10,borderRadius:8,alignItems:'center'},
+  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'},
+  ratingBreakdown:{marginTop:9,gap:4},ratingRow:{flexDirection:'row',alignItems:'center',gap:7},ratingLabel:{color:'#aaa',width:22,fontSize:11},ratingTrack:{height:6,flex:1,backgroundColor:'#303030',borderRadius:5,overflow:'hidden'},ratingFill:{height:6,backgroundColor:'#d7ff55',borderRadius:5},ratingCount:{color:'#aaa',width:20,textAlign:'right',fontSize:10}
+});
+ + Number(item.price || 0).toFixed(2)}</Text>
+          {!!item.fitment && <Text style={styles.meta}>{item.fitment}</Text>}
+        </View>;
+      })}
+      {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
+      {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts in this category.</Text>}
+      {!storeLoading && storeHasMore && <Pressable onPress={loadMoreStoreListings} disabled={storeLoadingMore} style={styles.button}><Text style={styles.buttonText}>{storeLoadingMore ? 'Loading more parts…' : 'Load more parts'}</Text></Pressable>}
+    </View>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  heading:{color:'#d7ff55',fontSize:16,fontWeight:'900',marginTop:34,marginBottom:8},
+  muted:{color:'#aaa',fontSize:13,lineHeight:20,marginTop:8,marginBottom:12},
+  input:{borderWidth:1,borderColor:'#393939',backgroundColor:'#1c1c1c',padding:14,color:'#fff',fontSize:15,borderRadius:8,marginBottom:8},
+  button:{backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  secondary:{backgroundColor:'#30391f',padding:13,borderRadius:8,alignItems:'center',marginTop:8},
+  buttonText:{color:'#fff',fontWeight:'800'},
+  card:{borderWidth:1,borderColor:'#393939',borderRadius:10,padding:14,marginTop:12},
+  title:{color:'#fff',fontSize:15,fontWeight:'800'},
+  accent:{color:'#d7ff55',fontWeight:'800',marginTop:6},
+  meta:{color:'#888',fontSize:11,marginTop:8},
+  error:{color:'#ff8b8b',marginTop:10},
+  listing:{borderTopWidth:1,borderTopColor:'#393939',paddingTop:10,marginTop:10},
+  filters:{flexDirection:'row',gap:8,marginBottom:8},
+  filter:{flex:1,backgroundColor:'#242424',borderWidth:1,borderColor:'#444',padding:10,borderRadius:8,alignItems:'center'},
+  filterActive:{backgroundColor:'#30391f',borderColor:'#d7ff55'}
+});
+ + storefrontSummary.highestPrice.toFixed(2) : ''}</Text>}
+      {!storeLoading && listings.length > 0 && <Text style={styles.meta}>THIS PAGE · Fitment on {storefrontSummary.fitmentCount}/{storefrontSummary.activeCount} part(s) ({storefrontSummary.fitmentPercent}%) · Photos on {storefrontSummary.photoCount}/{storefrontSummary.activeCount} part(s) ({storefrontSummary.photoPercent}%)</Text>}
+      {!storeLoading && storefrontSummary.conditionBreakdown.length > 0 && <Text style={styles.meta}>CONDITION · {storefrontSummary.conditionBreakdown.map(item => item.condition + ' ' + item.count).join(' · ')}</Text>}
       {!storeLoading && listings.length > 0 && <>
         <Text style={styles.meta}>FILTER BY PART CATEGORY</Text>
         <View style={styles.filters}>
