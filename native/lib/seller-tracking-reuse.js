@@ -1,7 +1,7 @@
 'use strict';
 
 function normalizeTracking(value) {
-  return typeof value === 'string' ? value.replace(/[\\s-]/g, '').toUpperCase() : '';
+  return typeof value === 'string' ? value.replace(/[\s-]/g, '').toUpperCase() : '';
 }
 
 // Detect duplicate active parcels in one seller's test-order queue. A newer

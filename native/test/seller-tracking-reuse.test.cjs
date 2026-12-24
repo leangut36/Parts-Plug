@@ -27,3 +27,7 @@ test('uses the latest correction and never falls back after an invalid correctio
 test('returns an empty result for missing seller identity or malformed collections', () => {
   assert.deepEqual(summarizeSellerTrackingReuse(null, null, '', now), { count: 0, orderIds: [] });
 });
+test('normalizes spaces and hyphens before comparing tracking numbers', () => {
+  const result = summarizeSellerTrackingReuse([order('a'), order('b', { tracking_number: '1Z999-AA10 1234-56784' })], [], 'seller-1', now);
+  assert.deepEqual(result, { count: 2, orderIds: ['a', 'b'] });
+});
