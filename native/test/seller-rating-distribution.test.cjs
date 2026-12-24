@@ -31,3 +31,14 @@ test('accumulates repeated seller and rating buckets', () => {
     { seller_id: 'x', rating: 5, review_count: 3 }
   ]).x[5], 5);
 });
+
+test('rejects unsafe integer counts and overflowing duplicate buckets', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.deepEqual(indexSellerRatingDistribution([
+    { seller_id: 'unsafe', rating: 5, review_count: max + 1 },
+    { seller_id: 'safe', rating: 5, review_count: max },
+    { seller_id: 'safe', rating: 5, review_count: 1 }
+  ]), {
+    safe: { 1: 0, 2: 0, 3: 0, 4: 0, 5: max }
+  });
+});
