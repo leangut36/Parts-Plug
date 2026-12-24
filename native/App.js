@@ -10,6 +10,7 @@ import { validateSellerAvatar } from './lib/seller-avatar';
 import { saveSellerProfileDraft, loadSellerProfileDraft, clearSellerProfileDraft } from './lib/seller-profile-draft';
 import { getSellerOnboardingProgress } from './lib/seller-onboarding';
 import { sellerListingQuality } from './lib/seller-listing-quality';
+import { summarizeSellerFitmentCoverage } from './lib/seller-fitment-coverage';
 import SellerDirectory from './SellerDirectory';
 import SellerShippingPreferences from './SellerShippingPreferences';
 import PushNotifications from './PushNotifications';
@@ -918,6 +919,7 @@ export default function App() {
   const discoveryBuilds = rankBuildsByEngagement(filterBuildsByCreator(builds, selectedBuildCreator), buildLikeCounts, buildSort);
   const sellerOnboarding = getSellerOnboardingProgress(profile, inventory);
   const listingQuality = sellerListingQuality(inventory);
+  const fitmentCoverage = summarizeSellerFitmentCoverage(inventory);
   const inventorySummary = summarizeInventory(inventory);
   if (loading) return <SafeAreaView style={styles.center}><ActivityIndicator color="#d7ff55" /></SafeAreaView>;
 
@@ -944,6 +946,11 @@ export default function App() {
             {!!sellerOnboarding.nextStep && <Text style={styles.success}>NEXT ACTION: {sellerOnboarding.nextStep.label}</Text>}
             <Text style={styles.muted}>Active listings: {sellerOnboarding.activeListings}</Text>
             <Text style={styles.muted}>Listing completeness: {listingQuality.completionPercent}% · {listingQuality.completeListings} ready · {listingQuality.needsWorkListings} need attention</Text>
+            <Text style={styles.sectionHeading}>VEHICLE FITMENT COVERAGE · {fitmentCoverage.coveragePercent}%</Text>
+            <Text style={styles.muted}>{fitmentCoverage.taggedListings} of {fitmentCoverage.activeListings} active listings include vehicle fitment · {fitmentCoverage.platformCount} distinct vehicle platforms</Text>
+            {fitmentCoverage.topPlatforms.map(item => <Text key={item.label} style={styles.muted}>{item.label} · {item.listings} listing(s)</Text>)}
+            {!!fitmentCoverage.universalListings && <Text style={styles.muted}>{fitmentCoverage.universalListings} listing(s) marked universal fit</Text>}
+            {fitmentCoverage.recommendations.map(item => <Text key={item.key} style={styles.success}>NEXT: {item.label} · {item.count} listing(s)</Text>)}
             <Text style={styles.sectionHeading}>LISTING QUALITY OPPORTUNITIES</Text>
             <Text style={styles.muted}>{listingQuality.headline}</Text>
             {listingQuality.recommendations.map(item => <Text key={item.key} style={styles.muted}>• {item.label}: {item.affected} listing(s)</Text>)}
