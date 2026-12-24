@@ -17,7 +17,7 @@ const completeProfile = {
 test('inventory projection includes every field needed for launch readiness', () => {
   assert.deepEqual(
     SELLER_ONBOARDING_LISTING_SELECT.split(','),
-    ['id', 'title', 'price', 'sold', 'photo_path', 'photos']
+    ['id', 'title', 'price', 'sold', 'photo_path', 'extra_photos']
   );
 });
 
@@ -176,4 +176,12 @@ test('malformed photo references do not unlock storefront readiness', () => {
     assert.equal(result.ready, false);
     assert.equal(result.nextStep.key, 'listingPhoto');
   }
+});
+
+test('accepts the actual extra_photos listing column for onboarding', () => {
+  const result = getSellerOnboardingProgress(completeProfile, [
+    { title: 'B58 charge pipe', price: 149.99, sold: false, extra_photos: ['listings/b58-extra.jpg'] }
+  ]);
+  assert.equal(result.items[5].complete, true);
+  assert.equal(result.ready, true);
 });
