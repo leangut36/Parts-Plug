@@ -56,6 +56,7 @@ import { createDisputeEvidenceLink } from './lib/dispute-evidence-link';
 import { summarizeSellerDispatchQueue } from './lib/seller-dispatch-queue';
 import { summarizeSellerDispatchPerformance } from './lib/seller-dispatch-performance';
 import { orderDispatchPromise } from './lib/order-dispatch-promise';
+import { buyerDispatchStatus } from './lib/buyer-dispatch-status';
 import { summarizeDispatchOutcome } from './lib/dispatch-outcome';
 import { shipmentAttention } from './lib/shipment-attention';
 import { inspectShipmentIntegrity } from './lib/shipment-integrity';
@@ -1148,16 +1149,29 @@ export default function App() {
               <Text style={styles.inventoryTitle}>{order.role === 'buyer' ? 'Purchase' : 'Sale'} · {order.status.toUpperCase()}</Text>
               <Text style={styles.inventoryPrice}>{formatOrderAmount(order)}</Text>
               <Action title="Share order activity" secondary onPress={() => shareOrderActivity(order)} />
-              {order.role === 'buyer' && order.status === 'paid' && order.testMode && order.dispatchPromise?.state !== 'unavailable' && <View style={styles.messageBubble}>
-                <Text style={styles.messageBody}>{order.dispatchPromise.state === 'dispatch_overdue' ? 'Seller dispatch deadline passed' : 'Seller dispatch promise'}</Text>
-                <Text style={order.dispatchPromise.state === 'dispatch_overdue' ? styles.error : styles.messageTime}>
-                  {order.dispatchPromise.state === 'dispatch_overdue'
-                    ? String(order.dispatchPromise.remainingHours) + ' hour(s) past the advertised handling deadline'
-                    : 'Dispatch expected by ' + new Date(order.dispatchPromise.dueAt).toLocaleString() + ' · ' + order.dispatchPromise.remainingHours + ' hour(s) remaining'}
-                </Text>
-                <Text style={styles.messageTime}>Based on the seller's public handling-time setting; this is not a carrier delivery estimate.</Text>
-              </View>}
-              {(() => { const outcome = summarizeDispatchOutcome(order, orderEvents, order.handlingDays); return outcome.state !== 'unavailable' ? <View style={styles.messageBubble}><Text style={styles.messageBody}>{outcome.title}</Text><Text style={styles.messageTime}>{outcome.detail}</Text></View> : null; })()}
+              {order.role === 'buyer' && (() => {
+                const dispatch = buyerDispatchStatus(order, order.handlingDays, orderEvents);
+                if (dispatch.state === 'unavailable') return null;
+                const late = dispatch.state === 'dispatch_overdue' || dispatch.state === 'dispatched_late';
+                const title = {
+                  within_window: 'Seller dispatch promise',
+                  dispatch_overdue: 'Seller dispatch deadline passed',
+                  dispatched_on_time: 'Seller dispatched within the promised window',
+                  dispatched_late: 'Seller dispatched after the promised deadline'
+                }[dispatch.state];
+                const detail = dispatch.state === 'within_window'
+                  ? 'Dispatch expected by ' + new Date(dispatch.dueAt).toLocaleString() + ' · ' + dispatch.remainingHours + ' hour(s) remaining'
+                  : dispatch.state === 'dispatch_overdue'
+                    ? dispatch.remainingHours + ' hour(s) past the advertised handling deadline; no dispatch event is recorded.'
+                    : dispatch.state === 'dispatched_late'
+                      ? 'First dispatch recorded ' + dispatch.latenessHours + ' hour(s) after the advertised deadline · ' + new Date(dispatch.dispatchedAt).toLocaleString()
+                      : 'First dispatch recorded ' + new Date(dispatch.dispatchedAt).toLocaleString() + ' · within the advertised handling deadline';
+                return <View style={styles.messageBubble}>
+                  <Text style={styles.messageBody}>{title}</Text>
+                  <Text style={late ? styles.error : styles.messageTime}>{detail}</Text>
+                  <Text style={styles.messageTime}>Based on the seller's public handling-time setting and the first recorded dispatch event. This is not a carrier delivery estimate.</Text>
+                </View>;
+              })()}
               {(() => { const progress = summarizeShipmentProgress(order, orderEvents); const durations = summarizeShipmentDurations(order, orderEvents); return <>
                 <Text style={styles.label}>SHIPMENT MILESTONES</Text>
                 {progress.terminalStatus && <Text style={styles.muted}>Order {progress.terminalStatus}; shipment progress is inactive.</Text>}
