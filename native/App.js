@@ -1116,6 +1116,9 @@ export default function App() {
               {queue.attentionCount > 0 && <Text style={styles.error}>{queue.attentionCount} overdue order(s) · {queue.overdueOrderIds.join(', ')}. Dispatch these first.</Text>}
               {queue.dueSoonOrderIds.length > 0 && <Text style={styles.footer}>{queue.dueSoonOrderIds.length} order(s) due within 24 hours: {queue.dueSoonOrderIds.join(', ')}.</Text>}
               <Text style={styles.footer}>{queue.onTrackCount} order(s) remain within the handling window. Queue order prioritizes overdue, then due-soon, then on-track orders.</Text>
+              {queue.items.map(item => <Text key={item.id} style={item.state === 'overdue' ? styles.error : styles.footer}>
+                {item.id} · {item.state === 'overdue' ? 'Overdue by ' + item.remainingHours + ' hour(s)' : item.state === 'due_soon' ? 'Dispatch due within ' + item.remainingHours + ' hour(s)' : 'Dispatch due in ' + item.remainingHours + ' hour(s)'} · Due {new Date(item.dueAt).toLocaleString()}
+              </Text>)}
             </View> : null}</>;
           })()}
           <Text style={styles.sectionHeading}>ORDERS & TRACKING</Text>

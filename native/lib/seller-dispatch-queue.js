@@ -1,13 +1,12 @@
 'use strict';
 const DEFAULT_HANDLING_DAYS = 3;
 const DAY_MS = 86400000;
-const URGENT_WINDOW_MS = 24 * 3600000;
+const HOUR_MS = 3600000;
+const URGENT_WINDOW_MS = 24 * HOUR_MS;
 function summarizeSellerDispatchQueue(orders, sellerId, now = Date.now(), handlingDays = DEFAULT_HANDLING_DAYS) {
-  const empty = { count: 0, oldestOrderId: null, oldestAgeHours: null, orderIds: [], attentionCount: 0, oldestDueAt: null, oldestOverdueHours: null, overdueOrderIds: [], dueSoonOrderIds: [], onTrackCount: 0 };
+  const empty = { count: 0, oldestOrderId: null, oldestAgeHours: null, orderIds: [], attentionCount: 0, oldestDueAt: null, oldestOverdueHours: null, overdueOrderIds: [], dueSoonOrderIds: [], onTrackCount: 0, items: [] };
   if (!Array.isArray(orders) || typeof sellerId !== 'string' || !sellerId.trim() || !Number.isFinite(now)) return empty;
   const slaDays = Number.isInteger(Number(handlingDays)) && Number(handlingDays) >= 1 && Number(handlingDays) <= 14 ? Number(handlingDays) : DEFAULT_HANDLING_DAYS;
-  // A join or retrying fetch can repeat the same order. Count each order once,
-  // retaining its earliest valid creation timestamp for conservative SLA tracking.
   const uniqueOrders = new Map();
   for (const order of orders) {
     if (!order || order.seller_id !== sellerId || order.test_mode !== true || String(order.status || '').toLowerCase() !== 'paid' || typeof order.id !== 'string' || !order.id.trim()) continue;
@@ -17,21 +16,25 @@ function summarizeSellerDispatchQueue(orders, sellerId, now = Date.now(), handli
     if (previous === undefined || createdAt < previous) uniqueOrders.set(order.id, createdAt);
   }
   const pending = Array.from(uniqueOrders, ([id, createdAt]) => ({ id, createdAt }))
-    .filter(order => Number.isFinite(order.createdAt) && order.createdAt <= now)
     .map(order => ({ ...order, dueAt: order.createdAt + slaDays * DAY_MS }))
-    .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-  const oldest = pending[0];
-  const overdue = pending.filter(item => now >= item.dueAt);
-  const dueSoon = pending.filter(item => item.dueAt > now && item.dueAt - now <= URGENT_WINDOW_MS);
-  const prioritized = [...overdue, ...dueSoon, ...pending.filter(item => item.dueAt - now > URGENT_WINDOW_MS)];
+    .map(order => {
+      const remainingHours = Math.ceil((order.dueAt - now) / HOUR_MS);
+      const state = remainingHours <= 0 ? 'overdue' : remainingHours <= 24 ? 'due_soon' : 'on_track';
+      return { id: order.id, createdAt: new Date(order.createdAt).toISOString(), dueAt: new Date(order.dueAt).toISOString(), state, remainingHours: Math.abs(remainingHours) };
+    })
+    .sort((a, b) => ({ overdue: 0, due_soon: 1, on_track: 2 }[a.state] - { overdue: 0, due_soon: 1, on_track: 2 }[b.state]) || a.dueAt.localeCompare(b.dueAt) || a.id.localeCompare(b.id));
+  const oldest = pending.reduce((result, item) => !result || item.createdAt < result.createdAt ? item : result, null);
+  const overdue = pending.filter(item => item.state === 'overdue');
+  const dueSoon = pending.filter(item => item.state === 'due_soon');
   return {
     count: pending.length, oldestOrderId: oldest?.id || null,
-    oldestAgeHours: oldest ? Math.max(0, Math.floor((now - oldest.createdAt) / 3600000)) : null,
-    orderIds: prioritized.map(item => item.id), attentionCount: overdue.length,
-    oldestDueAt: oldest ? new Date(oldest.dueAt).toISOString() : null,
-    oldestOverdueHours: oldest && now >= oldest.dueAt ? Math.floor((now - oldest.dueAt) / 3600000) : 0,
+    oldestAgeHours: oldest ? Math.max(0, Math.floor((now - Date.parse(oldest.createdAt)) / HOUR_MS)) : null,
+    orderIds: pending.map(item => item.id), attentionCount: overdue.length,
+    oldestDueAt: oldest ? oldest.dueAt : null,
+    oldestOverdueHours: oldest?.state === 'overdue' ? oldest.remainingHours : 0,
     overdueOrderIds: overdue.map(item => item.id), dueSoonOrderIds: dueSoon.map(item => item.id),
-    onTrackCount: pending.length - overdue.length - dueSoon.length
+    onTrackCount: pending.length - overdue.length - dueSoon.length,
+    items: pending
   };
 }
 module.exports = { DEFAULT_HANDLING_DAYS, summarizeSellerDispatchQueue };
