@@ -44,6 +44,7 @@ import { summarizeShipmentExceptions } from './lib/shipment-exception-inbox';
 import { disputeEvidenceChecklist } from './lib/dispute-evidence-checklist';
 import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } from './lib/order-reviews';
 import { verifiedOrderReviewLabel } from './lib/verified-order-review';
+import { reviewReceiptEligibility } from './lib/review-receipt-eligibility';
 import { validateShipment } from './lib/shipping';
 import { parseShipmentReference } from './lib/shipment-reference';
 import { orderEventRequest, orderNotificationTarget } from './lib/order-notification';
@@ -191,6 +192,8 @@ export default function App() {
   }
 
   async function submitOrderReview(order) {
+    const receiptGate = reviewReceiptEligibility(order, orderEvents, session.user.id);
+    if (!receiptGate.eligible) return Alert.alert('Review unavailable', receiptGate.reason);
     const availability = orderReviewAvailability({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, orderReviews, session.user.id);
     if (!availability.eligible) return Alert.alert('Review unavailable', availability.reason);
     const checked = validateOrderReview({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, reviewRating, reviewDraft, session.user.id);
@@ -1195,12 +1198,15 @@ export default function App() {
               {(() => { const review = orderReviews.find(r => r.orderId === order.id); return review ? <>
                 <Text style={styles.inventoryPrice}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} · {verifiedOrderReviewLabel(review, order, orderEvents)}</Text>
                 <Text style={styles.muted}>{review.body}</Text>
-              </> : order.role === 'buyer' && order.status === 'delivered' ? <>
-                <Text style={styles.muted}>Leave feedback after delivery. The database permits one review from the buyer for this test order.</Text>
-                <View style={styles.choices}>{[1,2,3,4,5].map(star=><Pressable key={star} accessibilityRole="button" onPress={()=>setReviewRating(star)} style={[styles.choice,reviewRating===star&&styles.selected]}><Text style={styles.choiceText}>{star} ★</Text></Pressable>)}</View>
-                <Field label="YOUR REVIEW (5–1,000 CHARACTERS)" value={reviewDraft} onChangeText={setReviewDraft} multiline maxLength={1000} placeholder="Describe the item and seller experience…" />
-                <Action title={reviewBusy?'Saving review…':'Submit test review'} disabled={reviewBusy} onPress={()=>submitOrderReview(order)} />
-              </> : <Text style={styles.footer}>A buyer review becomes available after delivery of an eligible test order.</Text>; })()}
+              </> : order.role === 'buyer' && order.status === 'delivered' ? (() => {
+                const gate = reviewReceiptEligibility(order, orderEvents, session?.user?.id);
+                return gate.eligible ? <>
+                  <Text style={styles.muted}>Leave feedback after confirming receipt. Only buyer-confirmed test purchases can submit a verified review.</Text>
+                  <View style={styles.choices}>{[1,2,3,4,5].map(star=><Pressable key={star} accessibilityRole="button" onPress={()=>setReviewRating(star)} style={[styles.choice,reviewRating===star&&styles.selected]}><Text style={styles.choiceText}>{star} ★</Text></Pressable>)}</View>
+                  <Field label="YOUR REVIEW (5–1,000 CHARACTERS)" value={reviewDraft} onChangeText={setReviewDraft} multiline maxLength={1000} placeholder="Describe the item and seller experience…" />
+                  <Action title={reviewBusy?'Saving review…':'Submit verified test review'} disabled={reviewBusy} onPress={()=>submitOrderReview(order)} />
+                </> : <Text style={styles.footer}>{gate.reason}</Text>;
+              })() : <Text style={styles.footer}>A buyer review becomes available after delivery of an eligible test order.</Text>; })()}
             </View>;
           })}
           <Text style={styles.sectionHeading}>MY GARAGE</Text>

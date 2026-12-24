@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');
+const {reviewReceiptEligibility}=require('../lib/review-receipt-eligibility');
+const order={id:'o1',buyerId:'b1',testMode:true,status:'delivered'};
+const event=(actor_id,created_at='2026-12-24T09:00:00Z',event_type='delivered')=>({id:'1',order_id:'o1',actor_id,event_type,to_status:'delivered',created_at});
+test('unlocks only after buyer receipt follows delivery',()=>assert.equal(reviewReceiptEligibility(order,[event('seller','2026-12-24T08:00:00Z'),event('b1','2026-12-24T09:00:00Z','delivery_confirmed')],'b1').eligible,true));
+test('seller or system delivery alone cannot unlock review',()=>{assert.equal(reviewReceiptEligibility(order,[event('seller')],'b1').eligible,false);assert.equal(reviewReceiptEligibility(order,[event(null)],'b1').eligible,false);});
+test('later delivery correction invalidates earlier buyer confirmation',()=>assert.equal(reviewReceiptEligibility(order,[event('b1','2026-12-24T08:00:00Z','delivery_confirmed'),event('seller','2026-12-24T09:00:00Z')],'b1').eligible,false));
+test('rejects future buyer receipt events',()=>assert.equal(reviewReceiptEligibility(order,[event('b1','2027-01-01T00:00:00Z','delivery_confirmed')],'b1',Date.parse('2026-12-24T10:00:00Z')).eligible,false));
+test('rejects non-buyers, non-test orders and undelivered orders',()=>{assert.equal(reviewReceiptEligibility(order,[event('b1')],'seller').eligible,false);assert.equal(reviewReceiptEligibility({...order,testMode:false},[event('b1')],'b1').eligible,false);assert.equal(reviewReceiptEligibility({...order,status:'shipped'},[event('b1')],'b1').eligible,false);});
+test('accepts raw Supabase snake_case order fields',()=>assert.equal(reviewReceiptEligibility({id:'o1',buyer_id:'b1',test_mode:true,status:'delivered'},[event('b1')],'b1').eligible,true));
