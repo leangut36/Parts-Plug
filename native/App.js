@@ -46,6 +46,7 @@ import { validateOrderReview, normalizeOrderReview, orderReviewAvailability } fr
 import { verifiedOrderReviewLabel } from './lib/verified-order-review';
 import { reviewReceiptEligibility } from './lib/review-receipt-eligibility';
 import { validateShipment } from './lib/shipping';
+import { validateTrackingCorrection } from './lib/tracking-correction';
 import { parseShipmentReference } from './lib/shipment-reference';
 import { orderEventRequest, orderNotificationTarget } from './lib/order-notification';
 import { deliveryConfirmationRequest } from './lib/delivery-confirmation';
@@ -263,6 +264,30 @@ export default function App() {
       await refreshOrders();
       Alert.alert('Test shipment recorded', 'The seller shipment and tracking details were saved to the test order timeline. No shipping label was purchased.');
     } catch (error) { Alert.alert('Shipment not saved', error.message); }
+    finally { setShipmentBusy(false); }
+  }
+
+  async function correctShipmentTracking(order) {
+    if (shipmentBusy) return;
+    const parsed = parseShipmentReference(shipmentCarrier, shipmentTracking);
+    if (!parsed.ok) return Alert.alert('Tracking not updated', parsed.error);
+    const checked = validateTrackingCorrection(order, parsed.value.carrier, parsed.value.trackingNumber);
+    if (!checked.ok) return Alert.alert('Tracking not updated', checked.error);
+    setShipmentBusy(true);
+    try {
+      const { error } = await supabase.rpc('update_test_order_tracking', checked.value);
+      if (error) throw error;
+      setShipmentTracking('');
+      try {
+        const { data: event } = await supabase.from('marketplace_order_events')
+          .select('id').eq('order_id', order.id).eq('actor_id', session.user.id)
+          .eq('event_type', 'tracking_updated').order('created_at', { ascending: false }).limit(1).maybeSingle();
+        const request = orderEventRequest(event?.id);
+        if (request.ok) await supabase.functions.invoke('dispatch-order-push', { body: request.value });
+      } catch (pushError) { console.warn('Tracking updated; notification could not be dispatched.', pushError); }
+      await refreshOrders();
+      Alert.alert('Tracking updated', 'The corrected tracking details were added to the test order timeline. No shipping label was purchased.');
+    } catch (error) { Alert.alert('Tracking not updated', error.message || 'Please try again.'); }
     finally { setShipmentBusy(false); }
   }
 
@@ -1154,6 +1179,13 @@ export default function App() {
               {!!shipmentTracking && <Text style={styles.muted}>{shipmentTracking.carrier || 'Carrier'} · {shipmentTracking.trackingNumber}</Text>}
               {!!trackingUrl && <Action title="Open carrier tracking" secondary onPress={() => Linking.openURL(trackingUrl).catch(error => Alert.alert('Tracking unavailable', error.message))} />}
               {order.role === 'buyer' && order.status === 'shipped' && order.testMode && <Action title={deliveryBusy ? 'Confirming delivery…' : 'Confirm package received'} secondary disabled={deliveryBusy} onPress={() => confirmDelivery(order)} />}
+              {order.role === 'seller' && order.status === 'shipped' && order.testMode && <>
+                <Text style={styles.label}>CORRECT TRACKING</Text>
+                <Text style={styles.muted}>Add corrected carrier details if the original tracking entry was wrong. The earlier shipment event remains in the order history.</Text>
+                <Field label="CARRIER (UPS, USPS, FEDEX, DHL)" value={shipmentCarrier} onChangeText={setShipmentCarrier} placeholder="UPS" autoCapitalize="characters" />
+                <Field label="CORRECTED TRACKING NUMBER" value={shipmentTracking} onChangeText={setShipmentTracking} placeholder="Enter 8–40 letters or numbers" autoCapitalize="characters" maxLength={40} />
+                <Action title={shipmentBusy ? 'Updating tracking…' : 'Save tracking correction'} secondary onPress={() => correctShipmentTracking(order)} disabled={shipmentBusy} />
+              </>}
               <Text style={styles.label}>ORDER ACTIVITY</Text>
               {timeline.map(event => <View key={event.id} style={styles.messageBubble}>
                 <Text style={styles.messageBody}>{orderEventLabel(event.type)}{event.status ? ` · ${event.status}` : ''}</Text>
