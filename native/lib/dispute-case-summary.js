@@ -22,7 +22,7 @@ function buildDisputeCaseSummary({ dispute, order, evidence = [], notes = [] } =
     evidenceWithinStorageLimit: evidenceManifest?.withinStorageLimit ?? true,
     evidenceManifest,
     noteCount: caseNotes.length,
-    latestNote: latest ? { authorRole: latest.author_id === buyerId ? 'buyer' : 'seller', createdAt: new Date(validDate(latest.created_at)).toISOString(), preview: latest.body.trim().replace(/\\s+/g, ' ').slice(0, 160) } : null
+    latestNote: latest ? { authorRole: latest.author_id === buyerId ? 'buyer' : 'seller', createdAt: new Date(validDate(latest.created_at)).toISOString(), preview: latest.body.trim().replace(/\s+/g, ' ').slice(0, 160) } : null
   };
 }
 module.exports = { buildDisputeCaseSummary };
