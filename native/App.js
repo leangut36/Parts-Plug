@@ -23,6 +23,7 @@ import { MESSAGE_THREAD_PAGE_SIZE, messagePageCursor, messagePageFilter, mergeMe
 import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle } from './lib/builds';
+import { recommendBuildsForVehicle } from './lib/build-vehicle-recommendations';
 import { rankBuildsByEngagement } from './lib/public-build-discovery';
 import { publicBuildShareMessage } from './lib/public-build-share';
 import { parsePublicBuildDeepLink } from './lib/public-build-deep-link';
@@ -1296,6 +1297,16 @@ export default function App() {
           <Action title={buildsLoading ? 'Loading builds…' : 'Refresh public builds'} secondary onPress={refreshBuilds} disabled={buildsLoading} />
           {!!buildsError && <Text style={styles.error}>{buildsError}</Text>}
           {buildsHasMore && <Action title={buildsLoading ? 'Loading more builds…' : 'Load more community builds'} secondary onPress={loadMoreBuilds} disabled={buildsLoading} />}
+          {!!selectedVehicleId && !buildsForGarageOnly && recommendBuildsForVehicle(discoveryBuilds, garage.find(vehicle => vehicle.id === selectedVehicleId), 5).length > 0 && <View style={styles.inventoryCard}>
+            <Text style={styles.inventoryTitle}>BUILDS FOR YOUR GARAGE VEHICLE</Text>
+            <Text style={styles.footer}>Community projects ranked by year, make, model, trim and engine details.</Text>
+            {recommendBuildsForVehicle(discoveryBuilds, garage.find(vehicle => vehicle.id === selectedVehicleId), 5).map(build => <View key={'garage-recommendation-' + build.id} style={styles.creatorProfile}>
+              <Text style={styles.inventoryTitle}>{build.title}</Text>
+              <Text style={styles.muted}>{build.vehicle}</Text>
+              <Text style={styles.creatorSpecialty}>{build.vehicleMatch.match.replace(/_/g, ' ').toUpperCase()}</Text>
+            </View>)}
+            <Text style={styles.footer}>These are community build similarities, not verified parts compatibility. Always check each listing's fitment declaration.</Text>
+          </View>}
           {groupBuildsByVehicle(buildsForGarageOnly ? filterBuildsForVehicle(discoveryBuilds, garage.find(vehicle => vehicle.id === selectedVehicleId)) : discoveryBuilds, buildQuery).map(group => <View key={group.key}>
             <Text style={styles.sectionHeading}>{group.vehicle} · {group.builds.length} build(s)</Text>
             {group.builds.map(build => {
