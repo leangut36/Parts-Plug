@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View, StyleSheet } from 'react-native';
 import { sellerDispatchDashboard } from './lib/seller-dispatch-dashboard';
+import { summarizeSellerDisputePerformance } from './lib/seller-dispute-performance';
 export default function SellerDispatchDashboard({ supabase, session }) {
- const [summary,setSummary]=useState(null); const [loading,setLoading]=useState(false); const [error,setError]=useState('');
+ const [summary,setSummary]=useState(null); const [disputePerformance,setDisputePerformance]=useState(null); const [loading,setLoading]=useState(false); const [error,setError]=useState('');
  const refresh=useCallback(async()=>{
-  const sellerId=session?.user?.id; if(!sellerId){setSummary(null);return;}
+  const sellerId=session?.user?.id; if(!sellerId){setSummary(null);setDisputePerformance(null);return;}
   setLoading(true);setError('');
   try{
    const [ordersResult,prefsResult]=await Promise.all([
@@ -12,8 +13,9 @@ export default function SellerDispatchDashboard({ supabase, session }) {
     supabase.from('seller_shipping_preferences').select('handling_days').eq('user_id',sellerId).maybeSingle()
    ]);
    if(ordersResult.error)throw ordersResult.error;if(prefsResult.error)throw prefsResult.error;
-   const orders=ordersResult.data||[];const ids=orders.map(o=>o.id).filter(Boolean);let events=[];
-   if(ids.length){const result=await supabase.from('marketplace_order_events').select('order_id,event_type,created_at').in('order_id',ids).in('event_type',['tracking_added','tracking_updated','status_changed']);if(result.error)throw result.error;events=result.data||[];}
+   const orders=ordersResult.data||[];const ids=orders.map(o=>o.id).filter(Boolean);let events=[];let disputes=[];
+   if(ids.length){const result=await supabase.from('marketplace_order_events').select('order_id,event_type,created_at').in('order_id',ids).in('event_type',['tracking_added','tracking_updated','status_changed']);if(result.error)throw result.error;events=result.data||[];const disputeResult=await supabase.from('test_order_disputes').select('order_id,status,created_at,seller_responded_at').in('order_id',ids);if(disputeResult.error)throw disputeResult.error;disputes=disputeResult.data||[];}
+   setDisputePerformance(summarizeSellerDisputePerformance(disputes,ids,Date.now()));
    setSummary(sellerDispatchDashboard(orders,events,sellerId,Date.now(),prefsResult.data?.handling_days||3));
   }catch(e){setError(e.message||'Dispatch dashboard could not load.');}finally{setLoading(false);}
  },[supabase,session?.user?.id]);
@@ -30,7 +32,9 @@ export default function SellerDispatchDashboard({ supabase, session }) {
    <Text style={styles.subheading}>DISPATCH PERFORMANCE · TEST ORDERS</Text>
    {summary.hasSample?<Text style={styles.copy}>{summary.performance.onTimeRate}% dispatched within target across {summary.performance.sampleSize} sample(s) · {summary.performance.averageDispatchHours}h average</Text>:<Text style={styles.copy}>Performance appears after a tracking event is recorded for a test order.</Text>}
    {summary.orderIds.slice(0,5).map(id=><View key={id} style={styles.orderRow}><Text style={styles.orderId}>Order {id.slice(0,8)}</Text><Text style={styles.orderState}>{summary.overdueOrderIds.includes(id)?'OVERDUE':summary.dueSoonOrderIds.includes(id)?'DUE SOON':'ON TRACK'}</Text></View>)}
-   <Text style={styles.note}>Test-mode orders only. Dispatch targets use saved handling days; carrier scans are not independently verified.</Text>
+   <Text style={styles.subheading}>BUYER PROTECTION · DISPUTE RESPONSES</Text>
+   {disputePerformance?.hasSample?<><View style={styles.metrics}><View style={styles.metric}><Text style={styles.number}>{disputePerformance.responseRate}%</Text><Text style={styles.caption}>Response rate</Text></View><View style={styles.metric}><Text style={styles.number}>{disputePerformance.averageResponseHours ?? '—'}h</Text><Text style={styles.caption}>Average response</Text></View><View style={styles.metric}><Text style={styles.number}>{disputePerformance.awaitingCount}</Text><Text style={styles.caption}>Awaiting reply</Text></View></View><Text style={styles.copy}>{disputePerformance.respondedCount} responded · {disputePerformance.closedCount} closed cases. Based on recorded seller response timestamps.</Text></>:<Text style={styles.copy}>Dispute response insights appear when test orders have an open case or a recorded seller response.</Text>}
+   <Text style={styles.note}>Dispatch and dispute metrics use test-mode orders only. Carrier scans are not independently verified.</Text>
   </>:<Text style={styles.copy}>No dispatch data available.</Text>}
   {!!error&&<Text style={styles.error}>{error}</Text>}
  </View>;
