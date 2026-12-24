@@ -96,6 +96,7 @@ export default function App() {
   const [threadLoading, setThreadLoading] = useState(false);
   const [olderMessagesLoading, setOlderMessagesLoading] = useState(false);
   const [olderMessagesHasMore, setOlderMessagesHasMore] = useState(false);
+  const [olderMessagesCursor, setOlderMessagesCursor] = useState(null);
   const [builds, setBuilds] = useState([]);
   const [buildCursor, setBuildCursor] = useState(null);
   const [buildsHasMore, setBuildsHasMore] = useState(false);
@@ -476,6 +477,7 @@ export default function App() {
     setMessageDraft('');
     setThreadLoading(true);
     setOlderMessagesHasMore(false);
+    setOlderMessagesCursor(null);
     setMessagesError('');
     try {
       const { data, error } = await supabase.from('listing_messages')
@@ -488,6 +490,7 @@ export default function App() {
       if (error) throw error;
       const page = data || [];
       setMessages(current => mergeMessagePages(current, page));
+      setOlderMessagesCursor(messagePageCursor(page));
       setOlderMessagesHasMore(page.length === MESSAGE_THREAD_PAGE_SIZE);
       await markConversationRead(conversation);
     } catch (error) {
@@ -499,11 +502,7 @@ export default function App() {
 
   async function loadOlderMessages() {
     if (!activeConversation || olderMessagesLoading || !olderMessagesHasMore) return;
-    const threadRows = messages.filter(message =>
-      message.listing_id === activeConversation.listing_id && message.buyer === activeConversation.buyer
-    );
-    const cursor = messagePageCursor(threadRows);
-    const filter = messagePageFilter(cursor);
+    const filter = messagePageFilter(olderMessagesCursor);
     if (!filter) {
       setMessagesError('Older messages could not be paged safely. Refresh this conversation and try again.');
       setOlderMessagesHasMore(false);
@@ -523,6 +522,7 @@ export default function App() {
       if (error) throw error;
       const page = data || [];
       setMessages(current => mergeMessagePages(current, page));
+      setOlderMessagesCursor(messagePageCursor(page));
       setOlderMessagesHasMore(page.length === MESSAGE_THREAD_PAGE_SIZE);
     } catch (error) {
       setMessagesError(error.message || 'Older messages could not be loaded.');
