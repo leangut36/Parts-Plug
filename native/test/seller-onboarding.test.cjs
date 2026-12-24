@@ -8,6 +8,7 @@ const {
 
 const completeProfile = {
   display_name: 'Northside Parts',
+  avatar_path: 'seller-avatars/test/shop.jpg',
   bio: 'Quality OEM and performance parts for enthusiasts.',
   specialty: 'BMW and Honda',
   fulfillment_method: 'shipping',
@@ -30,8 +31,8 @@ test('empty seller profile starts at zero', () => {
 
 test('complete profile without inventory leaves listing steps outstanding', () => {
   const result = getSellerOnboardingProgress(completeProfile, []);
-  assert.equal(result.completed, 4);
-  assert.equal(result.total, 6);
+  assert.equal(result.completed, 5);
+  assert.equal(result.total, 7);
   assert.equal(result.nextStep.key, 'firstListing');
 });
 
