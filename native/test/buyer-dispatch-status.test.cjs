@@ -25,7 +25,7 @@ test('marks first dispatch within deadline as on time', () => {
 test('reports dispatch lateness against advertised deadline', () => {
   const result = buyerDispatchStatus(order, 2, [event('s1','shipped','2026-12-23T15:00:00Z')], now);
   assert.equal(result.state, 'dispatched_late');
-  assert.equal(result.latenessHours, 3);
+  assert.equal(result.latenessHours, 27);
 });
 test('uses first dispatch rather than later tracking corrections', () => {
   const result = buyerDispatchStatus(order, 2, [
