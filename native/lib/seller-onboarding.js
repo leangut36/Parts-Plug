@@ -20,9 +20,11 @@ function hasListingPhoto(item){
  const hasPhoto=photo=>typeof photo==='string'?isUsablePhotoReference(photo):Boolean(photo&&typeof photo==='object'&&isUsablePhotoReference(photo.path));
  return isUsablePhotoReference(item?.photo_path)||(Array.isArray(item?.extra_photos)&&item.extra_photos.some(hasPhoto))||(Array.isArray(item?.photos)&&item.photos.some(hasPhoto));
 }
-function getSellerOnboardingProgress(profile,listings){
+function getSellerOnboardingProgress(profile,listings,avatarPath){
  const safeProfile=profile&&typeof profile==='object'?profile:{};const safeListings=Array.isArray(listings)?listings:[];
  const items=steps.map(step=>({key:step.key,label:step.label,action:step.action,complete:Boolean(step.complete(safeProfile,safeListings))}));
+ const hasAvatar=isUsablePhotoReference(avatarPath ?? safeProfile.avatar_path);
+ items.push({key:'shopPhoto',label:'Add a shop profile photo',action:'Upload a clear shop logo or seller photo so buyers can recognize your storefront.',complete:hasAvatar});
  const completed=items.filter(item=>item.complete).length;const remainingItems=items.filter(item=>!item.complete);const nextStep=remainingItems[0]||null;const activeListings=safeListings.filter(isLaunchReadyListing).length;
  return {items,completed,total:items.length,percent:Math.round(completed/items.length*100),ready:completed===items.length,remainingItems,nextStep,nextAction:nextStep?{key:nextStep.key,title:nextStep.label,instruction:nextStep.action}:null,activeListings,readiness:{state:completed===items.length?'ready':'incomplete',headline:completed===items.length?'Your storefront is ready for buyers.':(items.length-completed)+' launch requirements remaining',detail:completed===items.length?activeListings+' active priced listing(s) meet the launch checklist.':nextStep.action,blockingKeys:remainingItems.map(item=>item.key)}};
 }
