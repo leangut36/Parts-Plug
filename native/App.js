@@ -53,6 +53,7 @@ import { createDisputeEvidenceLink } from './lib/dispute-evidence-link';
 import { summarizeSellerDispatchQueue } from './lib/seller-dispatch-queue';
 import { summarizeSellerDispatchPerformance } from './lib/seller-dispatch-performance';
 import { orderDispatchPromise } from './lib/order-dispatch-promise';
+import { summarizeDispatchOutcome } from './lib/dispatch-outcome';
 import { shipmentAttention } from './lib/shipment-attention';
 import { inspectShipmentIntegrity } from './lib/shipment-integrity';
 import { deliveryVerification } from './lib/delivery-verification';
@@ -318,7 +319,8 @@ export default function App() {
       }
       const ordersWithPromises = normalized.map(order => ({
         ...order,
-        dispatchPromise: orderDispatchPromise(order, handlingBySeller[order.sellerId])
+        dispatchPromise: orderDispatchPromise(order, handlingBySeller[order.sellerId]),
+        handlingDays: handlingBySeller[order.sellerId]
       }));
       setOrders(ordersWithPromises);
       const ids = normalized.map(order => order.id);
@@ -1123,6 +1125,7 @@ export default function App() {
                 </Text>
                 <Text style={styles.messageTime}>Based on the seller's public handling-time setting; this is not a carrier delivery estimate.</Text>
               </View>}
+              {(() => { const outcome = summarizeDispatchOutcome(order, orderEvents, order.handlingDays); return outcome.state !== 'unavailable' ? <View style={styles.messageBubble}><Text style={styles.messageBody}>{outcome.title}</Text><Text style={styles.messageTime}>{outcome.detail}</Text></View> : null; })()}
               {(() => { const progress = summarizeShipmentProgress(order, orderEvents); const durations = summarizeShipmentDurations(order, orderEvents); return <>
                 <Text style={styles.label}>SHIPMENT MILESTONES</Text>
                 {progress.terminalStatus && <Text style={styles.muted}>Order {progress.terminalStatus}; shipment progress is inactive.</Text>}
