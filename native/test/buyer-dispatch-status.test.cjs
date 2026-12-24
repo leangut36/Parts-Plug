@@ -52,3 +52,22 @@ test('fails closed for non-test orders and invalid seller promises', () => {
   assert.equal(buyerDispatchStatus({...order,testMode:false},2,[],now).state,'unavailable');
   assert.equal(buyerDispatchStatus(order,15,[],now).state,'unavailable');
 });
+
+test('keeps dispatch accountability visible after order becomes shipped', () => {
+  const result = buyerDispatchStatus({...order,status:'shipped'}, 2, [
+    event('s1','tracking_added','2026-12-23T15:00:00Z')
+  ], now);
+  assert.equal(result.state, 'dispatched_late');
+  assert.equal(result.latenessHours, 27);
+});
+test('keeps on-time dispatch outcome visible after delivery confirmation', () => {
+  const result = buyerDispatchStatus({...order,status:'delivered'}, 2, [
+    event('s1','shipped','2026-12-22T11:59:00Z')
+  ], now);
+  assert.equal(result.state, 'dispatched_on_time');
+  assert.equal(result.latenessHours, 0);
+});
+test('does not calculate a promise for cancelled or refunded orders', () => {
+  assert.equal(buyerDispatchStatus({...order,status:'cancelled'},2,[],now).state,'unavailable');
+  assert.equal(buyerDispatchStatus({...order,status:'refunded'},2,[],now).state,'unavailable');
+});
