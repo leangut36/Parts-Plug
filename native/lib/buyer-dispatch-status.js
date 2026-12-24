@@ -5,7 +5,12 @@ const { orderDispatchPromise } = require('./order-dispatch-promise');
 // Buyer-facing dispatch status combines the seller's advertised handling window
 // with the first persisted dispatch event. It never treats carrier scans as proof.
 function buyerDispatchStatus(order, sellerHandlingDays, events = [], nowMs = Date.now()) {
-  const promise = orderDispatchPromise(order, sellerHandlingDays, nowMs);
+  // Preserve the advertised promise after shipment so buyers can still see whether dispatch met it.
+  const status = String(order?.status || '').toLowerCase();
+  if (!['paid', 'shipped', 'delivered'].includes(status)) {
+    return { state: 'unavailable', dueAt: null, dispatchedAt: null, latenessHours: null };
+  }
+  const promise = orderDispatchPromise({ ...order, status: 'paid' }, sellerHandlingDays, nowMs);
   if (promise.state === 'unavailable') {
     return { state: 'unavailable', dueAt: null, dispatchedAt: null, latenessHours: null };
   }
