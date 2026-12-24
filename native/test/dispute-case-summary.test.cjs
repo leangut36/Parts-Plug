@@ -6,13 +6,13 @@ const { buildDisputeCaseSummary } = require('../lib/dispute-case-summary');
 const order = { id: 'order-1', buyer_id: 'buyer-1', seller_id: 'seller-1' };
 const dispute = { order_id: 'order-1', status: 'open', response_due_at: '2026-12-23T10:00:00Z' };
 
-test('builds a buyer case summary with participant evidence and latest note', () => {
+test('builds a buyer case summary from validated participant evidence and latest note', () => {
   const result = buildDisputeCaseSummary({
     order, dispute,
     evidence: [
-      { order_id: 'order-1', uploader_id: 'buyer-1', object_path: 'proof/a.jpg', mime_type: 'image/jpeg' },
-      { order_id: 'order-1', uploader_id: 'stranger', object_path: 'proof/x.jpg', mime_type: 'image/jpeg' },
-      { order_id: 'other', uploader_id: 'seller-1', object_path: 'proof/b.pdf', mime_type: 'application/pdf' }
+      { order_id: 'order-1', uploader_id: 'buyer-1', object_path: 'proof/a.jpg', mime_type: 'image/jpeg', size_bytes: 1024 },
+      { order_id: 'order-1', uploader_id: 'stranger', object_path: 'proof/x.jpg', mime_type: 'image/jpeg', size_bytes: 1024 },
+      { order_id: 'other', uploader_id: 'seller-1', object_path: 'proof/b.pdf', mime_type: 'application/pdf', size_bytes: 1024 }
     ],
     notes: [
       { order_id: 'order-1', author_id: 'buyer-1', body: 'Original note', created_at: '2026-12-20T10:00:00Z' },
@@ -23,6 +23,7 @@ test('builds a buyer case summary with participant evidence and latest note', ()
   assert.equal(result.nextAction, 'wait_or_add_evidence');
   assert.equal(result.evidenceCount, 1);
   assert.deepEqual(result.evidenceByType, { image: 1 });
+  assert.equal(result.evidenceRejectedCount, 0);
   assert.equal(result.noteCount, 2);
   assert.equal(result.latestNote.authorRole, 'seller');
   assert.equal(result.latestNote.preview, 'Tracking details attached');
@@ -53,14 +54,32 @@ test('marks an unanswered expired response deadline overdue', () => {
   assert.equal(result.nextAction, 'respond_urgently');
 });
 
-test('bounds note previews and ignores malformed evidence and notes', () => {
+test('excludes unsupported MIME types and reports rejected evidence consistently', () => {
   const result = buildDisputeCaseSummary({
     order, dispute,
-    evidence: [{ order_id: 'order-1', uploader_id: 'buyer-1', object_path: 'x', mime_type: 'bad' }],
+    evidence: [{ order_id: 'order-1', uploader_id: 'buyer-1', object_path: 'x', mime_type: 'text/html', size_bytes: 500 }],
     notes: [{ order_id: 'order-1', author_id: 'buyer-1', body: 'x'.repeat(300), created_at: '2026-12-20T10:00:00Z' },
       { order_id: 'order-1', author_id: 'seller-1', body: 'bad date', created_at: 'invalid' }]
   }, 'buyer-1');
-  assert.equal(result.evidenceByType.other, 1);
+  assert.deepEqual(result.evidenceByType, {});
+  assert.equal(result.evidenceCount, 0);
+  assert.equal(result.evidenceRejectedCount, 1);
   assert.equal(result.latestNote.preview.length, 160);
   assert.equal(result.noteCount, 1);
+});
+
+test('deduplicates evidence consistently across summary counters and manifest', () => {
+  const file = { order_id: 'order-1', uploader_id: 'buyer-1', object_path: 'proof/a.jpg', mime_type: 'image/jpeg', size_bytes: 2048 };
+  const result = buildDisputeCaseSummary({ order, dispute, evidence: [file, { ...file }] }, 'buyer-1');
+  assert.equal(result.evidenceCount, 1);
+  assert.equal(result.evidenceManifest.count, 1);
+  assert.equal(result.evidenceDuplicateCount, 1);
+  assert.deepEqual(result.evidenceByType, { image: 1 });
+});
+
+test('exposes aggregate storage limit state from the validated manifest', () => {
+  const evidence = [1, 2, 3].map(n => ({ order_id: 'order-1', uploader_id: n === 2 ? 'seller-1' : 'buyer-1', object_path: 'proof/' + n, mime_type: 'application/pdf', size_bytes: 9 * 1024 * 1024 }));
+  const result = buildDisputeCaseSummary({ order, dispute, evidence }, 'seller-1');
+  assert.equal(result.evidenceCount, 3);
+  assert.equal(result.evidenceWithinStorageLimit, false);
 });
