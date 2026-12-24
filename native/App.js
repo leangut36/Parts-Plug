@@ -19,6 +19,7 @@ import * as Notifications from 'expo-notifications';
 import { notificationConversationTarget, findConversationForNotification } from './lib/notification-routing';
 import { summarizeInventory } from './lib/inventory';
 import { validateMessage, groupConversations, sortThreadMessages, MAX_MESSAGE_LENGTH } from './lib/messages';
+import { MESSAGE_THREAD_PAGE_SIZE, messagePageCursor, messagePageFilter, mergeMessagePages } from './lib/message-pagination';
 import { listingConversation } from './lib/listing-inquiry';
 import { isListingMessageInsert } from './lib/realtime-messages';
 import { filterBuilds, filterBuildsForVehicle, groupBuildsByVehicle } from './lib/builds';
@@ -92,6 +93,9 @@ export default function App() {
   const [activeConversation, setActiveConversation] = useState(null);
   const [messageDraft, setMessageDraft] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [threadLoading, setThreadLoading] = useState(false);
+  const [olderMessagesLoading, setOlderMessagesLoading] = useState(false);
+  const [olderMessagesHasMore, setOlderMessagesHasMore] = useState(false);
   const [builds, setBuilds] = useState([]);
   const [buildCursor, setBuildCursor] = useState(null);
   const [buildsHasMore, setBuildsHasMore] = useState(false);
@@ -465,6 +469,67 @@ export default function App() {
     })();
     return () => { alive = false; };
   }, [session?.user?.id]);
+
+  async function openConversation(conversation) {
+    if (!session?.user?.id || !conversation || threadLoading) return;
+    setActiveConversation(conversation);
+    setMessageDraft('');
+    setThreadLoading(true);
+    setOlderMessagesHasMore(false);
+    setMessagesError('');
+    try {
+      const { data, error } = await supabase.from('listing_messages')
+        .select('id,listing_id,buyer,sender,body,created_at,listings(title)')
+        .eq('listing_id', conversation.listing_id)
+        .eq('buyer', conversation.buyer)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(MESSAGE_THREAD_PAGE_SIZE);
+      if (error) throw error;
+      const page = data || [];
+      setMessages(current => mergeMessagePages(current, page));
+      setOlderMessagesHasMore(page.length === MESSAGE_THREAD_PAGE_SIZE);
+      await markConversationRead(conversation);
+    } catch (error) {
+      setMessagesError(error.message || 'Conversation could not be loaded.');
+    } finally {
+      setThreadLoading(false);
+    }
+  }
+
+  async function loadOlderMessages() {
+    if (!activeConversation || olderMessagesLoading || !olderMessagesHasMore) return;
+    const threadRows = messages.filter(message =>
+      message.listing_id === activeConversation.listing_id && message.buyer === activeConversation.buyer
+    );
+    const cursor = messagePageCursor(threadRows);
+    const filter = messagePageFilter(cursor);
+    if (!filter) {
+      setMessagesError('Older messages could not be paged safely. Refresh this conversation and try again.');
+      setOlderMessagesHasMore(false);
+      return;
+    }
+    setOlderMessagesLoading(true);
+    setMessagesError('');
+    try {
+      const { data, error } = await supabase.from('listing_messages')
+        .select('id,listing_id,buyer,sender,body,created_at,listings(title)')
+        .eq('listing_id', activeConversation.listing_id)
+        .eq('buyer', activeConversation.buyer)
+        .or(filter)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(MESSAGE_THREAD_PAGE_SIZE);
+      if (error) throw error;
+      const page = data || [];
+      setMessages(current => mergeMessagePages(current, page));
+      setOlderMessagesHasMore(page.length === MESSAGE_THREAD_PAGE_SIZE);
+    } catch (error) {
+      setMessagesError(error.message || 'Older messages could not be loaded.');
+    } finally {
+      setOlderMessagesLoading(false);
+    }
+  }
 
   async function markConversationRead(conversation) {
     if (!session?.user?.id || !conversation) return;
@@ -1222,6 +1287,8 @@ export default function App() {
           </Pressable>)}
           {activeConversation && <>
             <Text style={styles.label}>CONVERSATION · {activeConversation.title}</Text>
+            {threadLoading && <ActivityIndicator color="#d7ff55" />}
+            {olderMessagesHasMore && <Action title={olderMessagesLoading ? 'Loading older messages…' : 'Load older messages'} secondary onPress={loadOlderMessages} disabled={olderMessagesLoading || threadLoading} />}
             {sortThreadMessages(messages.filter(m => m.listing_id === activeConversation.listing_id && m.buyer === activeConversation.buyer)).map(m => <View key={m.id} style={[styles.messageBubble, m.sender === session.user.id && styles.myMessage]}>
               <Text style={styles.messageBody}>{m.body}</Text>
               <Text style={styles.messageTime}>{new Date(m.created_at).toLocaleString()}</Text>
@@ -1282,7 +1349,7 @@ const styles = StyleSheet.create({
           <Text style={styles.muted}>Conversations are grouped by listing and buyer. Access is controlled by your Supabase participant policies.</Text>
           <Action title={messagesLoading ? 'Refreshing messages…' : 'Refresh messages'} secondary onPress={refreshMessages} disabled={messagesLoading} />
           {!!messagesError && <Text style={styles.error}>{messagesError}</Text>}
-          {groupConversations(messages, session.user.id).map(conversation => <Pressable key={conversation.key} accessibilityRole="button" onPress={() => { setActiveConversation(conversation); setMessageDraft(''); }} style={[styles.inventoryCard, activeConversation?.key === conversation.key && styles.selectedConversation]}>
+          {groupConversations(messages, session.user.id).map(conversation => <Pressable key={conversation.key} accessibilityRole="button" onPress={() => openConversation(conversation)} style={[styles.inventoryCard, activeConversation?.key === conversation.key && styles.selectedConversation]}>
             <Text style={styles.inventoryTitle}>{conversation.title}</Text>
             <Text style={styles.muted}>{conversation.sentByMe ? 'You: ' : 'Buyer: '}{conversation.preview}</Text>
             <Text style={styles.footer}>{conversation.count} loaded message(s) · {new Date(conversation.latest.created_at).toLocaleString()}</Text>

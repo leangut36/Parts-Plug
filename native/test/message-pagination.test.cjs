@@ -1,0 +1,12 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {MESSAGE_THREAD_PAGE_SIZE,messagePageCursor,messagePageFilter,mergeMessagePages}=require('../lib/message-pagination');
+const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222';
+const row=(id,created_at,body=id)=>({id,created_at,body});
+test('uses a stable composite cursor for the oldest valid row',()=>assert.deepEqual(messagePageCursor([row(b,'2026-12-23T02:00:00Z'),row(a,'2026-12-23T01:00:00Z')]),{createdAt:'2026-12-23T01:00:00.000Z',id:a}));
+test('builds a keyset filter that does not skip equal-timestamp messages',()=>assert.equal(messagePageFilter({createdAt:'2026-12-23T01:00:00.000Z',id:b}),`created_at.lt.2026-12-23T01:00:00.000Z,and(created_at.eq.2026-12-23T01:00:00.000Z,id.lt.${b})`));
+test('rejects malformed or injection-shaped cursors',()=>{assert.equal(messagePageCursor([{id:'bad',created_at:'2026-12-23T00:00:00Z'}]),null);assert.equal(messagePageFilter({createdAt:'2026-12-23T00:00:00Z',id:'x),or(id.not.is.null'}),null);assert.equal(messagePageFilter(null),null);});
+test('merges overlapping pages by id and keeps newest row copy',()=>assert.equal(mergeMessagePages([row(a,'2026-12-23T00:00:00Z','old')],[row(a,'2026-12-23T00:00:00Z','canonical')])[0].body,'canonical'));
+test('orders pages newest-first with deterministic equal-time ordering',()=>assert.deepEqual(mergeMessagePages([row(a,'2026-12-23T00:00:00Z'),row(b,'2026-12-23T00:00:00Z')],[]).map(x=>x.id),[b,a]));
+test('drops malformed rows and preserves input arrays',()=>{const input=[row(a,'2026-12-23T00:00:00Z'),{id:'bad',body:'x',created_at:'bad'}],copy=input.slice();assert.equal(mergeMessagePages(input,[]).length,1);assert.deepEqual(input,copy);});
+test('uses a bounded conversation page size',()=>assert.equal(MESSAGE_THREAD_PAGE_SIZE,50));
