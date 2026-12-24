@@ -13,6 +13,7 @@ import { indexSellerFollowerCounts, sellerFollowerCount, adjustSellerFollowerCou
 import { filterFollowedSellers } from './lib/followed-seller-filter';
 import { storefrontCategories, discoverStorefrontListings } from './lib/storefront-discovery';
 import { searchStorefrontListings } from './lib/storefront-search';
+import { filterStorefrontByFitment } from './lib/storefront-fitment-filter';
 import { STOREFRONT_PAGE_SIZE, storefrontPageRange, mergeStorefrontPages } from './lib/storefront-pagination';
 import { SELLER_DIRECTORY_PAGE_SIZE, sellerDirectoryPageRange, mergeSellerDirectoryPages } from './lib/seller-directory-pagination';
 
@@ -38,6 +39,7 @@ export default function SellerDirectory({ supabase, session }) {
   const [storeCategory, setStoreCategory] = useState('all');
   const [storeSort, setStoreSort] = useState('newest');
   const [storeQuery, setStoreQuery] = useState('');
+  const [vehicleFitmentQuery, setVehicleFitmentQuery] = useState('');
   const [storePage, setStorePage] = useState(0);
   const [storeHasMore, setStoreHasMore] = useState(false);
   const [storeLoadingMore, setStoreLoadingMore] = useState(false);
@@ -134,7 +136,7 @@ export default function SellerDirectory({ supabase, session }) {
   }
 
   async function openStore(seller) {
-    setActiveSeller(seller); setListings([]); setStoreCategory('all'); setStoreSort('newest'); setStoreQuery(''); setStorePage(0); setStoreHasMore(false); setStoreLoading(true);
+    setActiveSeller(seller); setListings([]); setStoreCategory('all'); setStoreSort('newest'); setStoreQuery(''); setVehicleFitmentQuery(''); setStorePage(0); setStoreHasMore(false); setStoreLoading(true);
     const range = storefrontPageRange(0);
     const { data, error: queryError } = await supabase.from('listings')
       .select('id,user_id,title,price,brand,category,fitment,condition,photo_path,created_at')
@@ -162,7 +164,8 @@ export default function SellerDirectory({ supabase, session }) {
   const visible = filterFollowedSellers(rankSellerDirectory(searchSellers(rows, query, fulfillment).filter(s => s.userId !== session?.user?.id), reviewSummaries, { sort: sellerSort, minReviews: minimumReviews }), followed, followingOnly);
   const storefrontSummary = summarizeStorefrontInventory(listings);
   const availableStoreCategories = storefrontCategories(listings);
-  const visibleStoreListings = searchStorefrontListings(discoverStorefrontListings(listings, { category: storeCategory, sort: storeSort }), storeQuery);
+  const searchedStoreListings = searchStorefrontListings(discoverStorefrontListings(listings, { category: storeCategory, sort: storeSort }), storeQuery);
+  const visibleStoreListings = filterStorefrontByFitment(searchedStoreListings, vehicleFitmentQuery);
   const trustFor = sellerId => sellerTrustLabel(reviewSummaries[sellerId]);
   return <View>
     <Text style={styles.heading}>SELLER STOREFRONTS</Text>
@@ -225,6 +228,9 @@ export default function SellerDirectory({ supabase, session }) {
           returnKeyType="search"
           style={styles.input}
         />
+        <Text style={styles.meta}>FILTER BY VEHICLE FITMENT</Text>
+        <TextInput value={vehicleFitmentQuery} onChangeText={setVehicleFitmentQuery} placeholder="e.g. BMW G01 X3 or Honda Civic Si" placeholderTextColor="#777" accessibilityLabel="Filter by seller-declared vehicle fitment" returnKeyType="search" style={styles.input} />
+        <Text style={styles.meta}>Matches seller-entered fitment text; verify compatibility before purchase.</Text>
         <Text style={styles.meta}>SORT INVENTORY</Text>
         <View style={styles.filters}>
           {[{value:'newest',label:'Newest'},{value:'price_low',label:'Price: low'},{value:'price_high',label:'Price: high'}].map(option => <Pressable key={option.value} onPress={() => setStoreSort(option.value)} style={[styles.filter, storeSort === option.value && styles.filterActive]}><Text style={styles.buttonText}>{option.label}</Text></Pressable>)}
@@ -237,7 +243,7 @@ export default function SellerDirectory({ supabase, session }) {
           <Text style={styles.title}>{item.title}</Text>
           <Text style={styles.accent}>{'
       {!storeLoading && listings.length === 0 && <Text style={styles.muted}>No available listings right now.</Text>}
-      {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts in this category.</Text>}
+      {!storeLoading && listings.length > 0 && visibleStoreListings.length === 0 && <Text style={styles.muted}>No available parts match these filters.</Text>}
       {!storeLoading && storeHasMore && <Pressable onPress={loadMoreStoreListings} disabled={storeLoadingMore} style={styles.button}><Text style={styles.buttonText}>{storeLoadingMore ? 'Loading more parts…' : 'Load more parts'}</Text></Pressable>}
     </View>}
   </View>;
