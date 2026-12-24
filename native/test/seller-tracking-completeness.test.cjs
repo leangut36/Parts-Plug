@@ -1,0 +1,12 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { summarizeSellerTrackingCompleteness } = require('../lib/seller-tracking-completeness');
+const now = Date.parse('2026-12-24T12:00:00Z');
+const order = (id, extra = {}) => ({ id, seller_id: 'seller-1', status: 'shipped', test_mode: true, carrier: 'UPS', tracking_number: '1Z1234567890123456', ...extra });
+test('finds shipped test orders missing carrier or tracking number', () => assert.deepEqual(summarizeSellerTrackingCompleteness([order('a',{tracking_number:''}),order('b',{carrier:''})],[],'seller-1',now),{count:2,orderIds:['a','b']}));
+test('does not flag complete tracking records', () => assert.deepEqual(summarizeSellerTrackingCompleteness([order('a')],[],'seller-1',now),{count:0,orderIds:[]}));
+test('latest tracking correction supersedes order values even when incomplete', () => assert.deepEqual(summarizeSellerTrackingCompleteness([order('a')],[{order_id:'a',event_type:'tracking_updated',created_at:'2026-12-24T11:00:00Z',carrier:'UPS',tracking_number:''}],'seller-1',now),{count:1,orderIds:['a']}));
+test('ignores future events and uses last known valid event', () => assert.deepEqual(summarizeSellerTrackingCompleteness([order('a')],[{order_id:'a',event_type:'tracking_updated',created_at:'2026-12-25T11:00:00Z',carrier:'',tracking_number:''}],'seller-1',now),{count:0,orderIds:[]}));
+test('excludes delivered, live, duplicate and other-seller orders', () => assert.deepEqual(summarizeSellerTrackingCompleteness([order('a',{tracking_number:''}),order('a',{tracking_number:''}),order('b',{status:'delivered',tracking_number:''}),order('c',{test_mode:false,tracking_number:''}),order('d',{seller_id:'seller-2',tracking_number:''})],[],'seller-1',now),{count:1,orderIds:['a']}));
+test('returns empty result for malformed inputs', () => {assert.deepEqual(summarizeSellerTrackingCompleteness(null,[],'seller-1',now),{count:0,orderIds:[]});assert.deepEqual(summarizeSellerTrackingCompleteness([],[],'',now),{count:0,orderIds:[]});});
