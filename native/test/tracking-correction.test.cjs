@@ -1,0 +1,11 @@
+'use strict';
+const test=require('node:test'); const assert=require('node:assert/strict');
+const {validateTrackingCorrection}=require('../lib/tracking-correction');
+const order={id:'o1',role:'seller',status:'shipped',testMode:true};
+test('normalizes valid seller tracking corrections',()=>assert.deepEqual(validateTrackingCorrection(order,'fedex',' ab12-3456 '),{ok:true,value:{p_order:'o1',p_carrier:'FedEx',p_tracking:'AB123456'}}));
+test('rejects buyers',()=>assert.equal(validateTrackingCorrection({...order,role:'buyer'},'UPS','12345678').ok,false));
+test('rejects orders not yet shipped',()=>assert.equal(validateTrackingCorrection({...order,status:'paid'},'UPS','12345678').ok,false));
+test('rejects non-test orders',()=>assert.equal(validateTrackingCorrection({...order,testMode:false},'UPS','12345678').ok,false));
+test('rejects unsupported carriers',()=>assert.equal(validateTrackingCorrection(order,'Other','12345678').ok,false));
+test('rejects malformed and out-of-range tracking',()=>{for(const v of ['1234567','1'.repeat(41),'1234/6789']) assert.equal(validateTrackingCorrection(order,'UPS',v).ok,false)});
+test('rejects missing order identity',()=>assert.equal(validateTrackingCorrection({...order,id:' '},'UPS','12345678').ok,false));
