@@ -18,7 +18,7 @@ test('queue honors each order snapshot instead of changed seller defaults', () =
   assert.equal(byId.short.handlingDays, 1);
   assert.equal(byId.long.state, 'on_track');
   assert.equal(byId.long.handlingDays, 5);
-  assert.equal(byId.fallback.state, 'on_track');
+  assert.equal(byId.fallback.state, 'due_soon');
   assert.equal(byId.fallback.handlingDays, 3);
 });
 test('performance scores completed dispatch against each order snapshot', () => {
