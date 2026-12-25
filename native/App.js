@@ -1177,6 +1177,7 @@ export default function App() {
               {(() => { const progress = summarizeShipmentProgress(order, orderEvents); const durations = summarizeShipmentDurations(order, orderEvents); return <>
                 <Text style={styles.label}>SHIPMENT MILESTONES</Text>
                 {progress.terminalStatus && <Text style={styles.muted}>Order {progress.terminalStatus}; shipment progress is inactive.</Text>}
+                {progress.integrityWarnings?.map(warning => <View key={warning.code} style={styles.messageBubble}><Text style={styles.error}>{warning.title}</Text><Text style={styles.messageTime}>{warning.detail}</Text></View>)}
                 {(durations?.dispatchLabel || durations?.transitLabel) && <View style={styles.messageBubble}>
                   <Text style={styles.messageBody}>RECORDED SHIPPING TIMES</Text>
                   {!!durations.dispatchLabel && <Text style={styles.messageTime}>Order to dispatch · {durations.dispatchLabel}</Text>}
