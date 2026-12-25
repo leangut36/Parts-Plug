@@ -37,7 +37,13 @@ function disputeNextActionBase(dispute, viewerId, now = Date.now()) {
 function disputeNextAction(dispute, viewerId, now = Date.now()) {
   const result = disputeNextActionBase(dispute, viewerId, now);
   if (!result) return null;
-  return { ...result, responseDeadline: disputeResponseDeadline(dispute, now) };
+  const responseDeadline = disputeResponseDeadline(dispute, now);
+  const deadlineDetail = responseDeadline?.deadline
+    ? ` Response target: ${new Date(responseDeadline.deadline).toLocaleString()} (${responseDeadline.remainingHours} hour(s) ${responseDeadline.kind === 'overdue' ? 'overdue' : 'remaining'}).`
+    : responseDeadline?.kind === 'deadline_unavailable'
+      ? ' A response target has not been recorded.'
+      : '';
+  return { ...result, detail: result.detail + deadlineDetail, responseDeadline };
 }
 
 module.exports = { disputeNextAction };
