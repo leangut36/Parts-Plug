@@ -3,15 +3,15 @@
 function normalizeVehicleFitment(value) {
   return String(value ?? '')
     .normalize('NFKD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase()
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
 // Seller-entered text is discovery metadata, not OEM-confirmed compatibility.
 function vehicleFitmentTokens(value) {
-  return normalizeVehicleFitment(value).split(/\\s+/).filter(Boolean);
+  return normalizeVehicleFitment(value).split(/\s+/).filter(Boolean);
 }
 
 function filterStorefrontByFitment(rows, vehicleQuery) {
