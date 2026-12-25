@@ -40,6 +40,7 @@ import { summarizeShipmentDurations } from './lib/shipment-duration-summary';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { disputeResponseState } from './lib/dispute-response';
 import { disputeNextAction } from './lib/dispute-next-action';
+import { buildDisputeActivity } from './lib/dispute-activity';
 import { summarizeDisputeInbox } from './lib/dispute-inbox-summary';
 import { summarizeShipmentExceptions } from './lib/shipment-exception-inbox';
 import { disputeEvidenceChecklist } from './lib/dispute-evidence-checklist';
@@ -1227,8 +1228,18 @@ export default function App() {
                   {(() => { const checklist = disputeEvidenceChecklist(dispute, order, disputeEvidence, notes, orderEvents); return checklist ? <View style={styles.onboardingCard}><Text style={styles.inventoryTitle}>Evidence checklist · {checklist.summary}</Text>{checklist.items.map(item => <Text key={item.key} style={styles.messageTime}>{item.complete ? '✓' : '○'} {item.label} · {item.complete ? 'Recorded' : item.detail}</Text>)}{checklist.nextAction && <Text style={styles.creatorSpecialty}>Next: {checklist.nextAction.label}</Text>}</View> : null; })()}
                   <Text style={styles.messageTime}>{disputeResponseState(dispute)?.label}{disputeResponseState(dispute)?.timestamp ? ' · ' + new Date(disputeResponseState(dispute).timestamp).toLocaleString() : ''}</Text>
                   <Text style={styles.muted}>{dispute.details}</Text>
-                  {notes.map(note => <View key={note.id} style={styles.messageBubble}><Text style={styles.messageTime}>{disputeNoteAuthorLabel(note, order)} · {new Date(note.created_at).toLocaleString()}</Text><Text style={styles.messageBody}>{note.body}</Text></View>)}
-                  {disputeEvidence.filter(file => file.order_id === order.id).map(file => <View key={file.id} style={styles.messageBubble}><Text style={styles.messageBody}>Private evidence · {file.mime_type} · {(file.size_bytes / 1024).toFixed(0)} KB</Text><Text style={styles.messageTime}>{new Date(file.created_at).toLocaleString()}</Text><Action title="View private evidence" secondary onPress={() => openDisputeEvidence(file, order)} /></View>)}
+                  {(() => {
+                    const activity = buildDisputeActivity({ ...dispute, orderId: order.id }, notes, disputeEvidence);
+                    return activity.map(item => {
+                      const file = item.type === 'evidence' ? disputeEvidence.find(entry => entry.id === item.evidenceId) : null;
+                      return <View key={item.id} style={styles.messageBubble}>
+                        <Text style={styles.messageTime}>{item.actor} · {new Date(item.timestamp).toLocaleString()}</Text>
+                        <Text style={styles.messageBody}>{item.title}</Text>
+                        {!!item.body && <Text style={styles.messageTime}>{item.body}</Text>}
+                        {file && <Action title="View private evidence" secondary onPress={() => openDisputeEvidence(file, order)} />}
+                      </View>;
+                    });
+                  })()}
                   {['open','reviewing'].includes(dispute.status) && <Action title={evidenceBusy ? 'Uploading evidence…' : 'Attach dispute photos'} secondary disabled={evidenceBusy} onPress={() => addDisputeEvidence(order)} />}
                   {['open','reviewing'].includes(dispute.status) && <>
                     <Field label="ADD DISPUTE RESPONSE" value={disputeNoteDraft} onChangeText={setDisputeNoteDraft} placeholder="Share information with the other participant…" multiline maxLength={2000} />
