@@ -59,6 +59,7 @@ function normalizeDispute(row) {
   return {
     orderId:row.order_id, reason:row.reason, details:row.details, status:row.status,
     createdAt:row.created_at || null, resolutionNote:row.resolution_note || null,
+    responseDueAt:row.response_due_at || null, sellerRespondedAt:row.seller_responded_at || null,
     isTerminal:terminal, canRespond:!terminal
   };
 }
