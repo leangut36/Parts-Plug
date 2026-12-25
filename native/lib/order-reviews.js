@@ -22,11 +22,13 @@ function validateOrderReview(order, rating, body, viewerId) {
   if (!normalized.ok) return {ok:false,error:normalized.error};
   return {ok:true,value:{order_id:order.id,rating:stars,body:normalized.value}};
 }
-function orderReviewAvailability(order, existingReviews = [], viewerId) {
+function orderReviewAvailability(order, existingReviews = [], viewerId, disputes = []) {
   if (!order || order.test_mode !== true) return { eligible:false, reason:'Test orders only.' };
   if (!viewerId || order.buyer_id !== viewerId) return { eligible:false, reason:'Only the buyer can review.' };
   if (order.status !== 'delivered') return { eligible:false, reason:'Review unlocks after delivery.' };
   if (existingReviews.some(review => review && (review.orderId === order.id || review.order_id === order.id))) return { eligible:false, reason:'This order already has a review.', reviewed:true };
+  const activeDispute = Array.isArray(disputes) && disputes.some(dispute => dispute && (dispute.orderId === order.id || dispute.order_id === order.id) && ['open', 'reviewing'].includes(String(dispute.status || '').toLowerCase()));
+  if (activeDispute) return { eligible:false, reason:'A review unlocks after the open order dispute is resolved or declined.', disputed:true };
   return { eligible:true, reason:null, reviewed:false };
 }
 function normalizeOrderReview(row) {
