@@ -13,11 +13,11 @@ function summarizeSellerDispatchQueue(orders, sellerId, now = Date.now(), handli
     const createdAt = Date.parse(order.created_at);
     if (!Number.isFinite(createdAt) || createdAt > now) continue;
     const previous = uniqueOrders.get(order.id);
-    if (previous === undefined || createdAt < previous) uniqueOrders.set(order.id, createdAt);
+    if (previous === undefined || createdAt < previous.createdAt) uniqueOrders.set(order.id, { createdAt, promisedHandlingDays: order.promised_handling_days ?? order.promisedHandlingDays ?? null });
   }
-  const pending = Array.from(uniqueOrders, ([id, createdAt]) => ({ id, createdAt }))
+  const pending = Array.from(uniqueOrders, ([id, value]) => ({ id, createdAt: value.createdAt, promisedHandlingDays: value.promisedHandlingDays }))
     .map(order => {
-      const snapshot = Number(order.promised_handling_days ?? order.promisedHandlingDays);
+      const snapshot = Number(order.promisedHandlingDays);
       const days = Number.isInteger(snapshot) && snapshot >= 1 && snapshot <= 14 ? snapshot : slaDays;
       return { ...order, handlingDays: days, dueAt: order.createdAt + days * DAY_MS };
     })
