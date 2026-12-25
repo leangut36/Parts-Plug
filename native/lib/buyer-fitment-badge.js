@@ -4,9 +4,9 @@ function buyerFitmentBadge(result) {
   if (!result || result.compatible !== true) return null;
   if (result.confidence === 'listed') {
     return {
-      level: 'confirmed',
-      label: 'Seller-listed fitment',
-      detail: 'The seller listed your vehicle details, including supplied trim and engine.'
+      level: 'seller_listed',
+      label: 'Seller-listed fitment · verify before ordering',
+      detail: 'The seller entered matching vehicle details. PartsPlug has not independently verified OEM or physical compatibility; confirm the exact part number, trim and engine with the seller.'
     };
   }
   if (result.confidence === 'partial' && result.reason === 'variant_unconfirmed') {
