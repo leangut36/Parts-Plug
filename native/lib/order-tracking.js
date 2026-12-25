@@ -33,6 +33,28 @@ const ORDER_EVENT_LABELS = Object.freeze({
   return_to_sender: 'Returning to sender',
 });
 
+const TRACKING_EVENT_STATUS = Object.freeze({
+  delivery_attempted: { category: 'attention', attentionRequired: true, terminal: false },
+  exception: { category: 'attention', attentionRequired: true, terminal: false },
+  delayed: { category: 'attention', attentionRequired: true, terminal: false },
+  customs_hold: { category: 'attention', attentionRequired: true, terminal: false },
+  return_to_sender: { category: 'attention', attentionRequired: true, terminal: true },
+  delivered: { category: 'delivered', attentionRequired: false, terminal: true },
+  delivery_confirmed: { category: 'delivered', attentionRequired: false, terminal: true },
+  pickup_complete: { category: 'delivered', attentionRequired: false, terminal: true },
+  out_for_delivery: { category: 'out_for_delivery', attentionRequired: false, terminal: false },
+  available_for_pickup: { category: 'pickup', attentionRequired: false, terminal: false },
+  in_transit: { category: 'in_transit', attentionRequired: false, terminal: false },
+  arrived_at_facility: { category: 'in_transit', attentionRequired: false, terminal: false },
+  departed_facility: { category: 'in_transit', attentionRequired: false, terminal: false },
+  customs_clearance: { category: 'in_transit', attentionRequired: false, terminal: false }
+});
+
+function trackingEventStatus(eventType) {
+  const key = typeof eventType === 'string' ? eventType.trim().toLowerCase() : '';
+  return TRACKING_EVENT_STATUS[key] || { category: 'update', attentionRequired: false, terminal: false };
+}
+
 function orderEventLabel(eventType) {
   const key = typeof eventType === 'string' ? eventType.trim().toLowerCase() : '';
   return ORDER_EVENT_LABELS[key] || (key ? key.replace(/_/g, ' ') : 'Order update');
@@ -72,6 +94,7 @@ function buildOrderTimeline(order, events = []) {
         carrier: e.carrier || null,
         trackingNumber: e.tracking_number || null,
         trackingUrl: carrierTrackingUrl(e.carrier, e.tracking_number),
+        ...trackingEventStatus(e.event_type),
         createdAt: e.created_at,
         _timestamp: timestamp,
         _index: index
@@ -162,4 +185,4 @@ function latestShipmentTracking(order, events = [], nowMs = Date.now()) {
   } : null;
 }
 
-module.exports = { orderEventLabel, normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking };
+module.exports = { orderEventLabel, trackingEventStatus, normalizeOrder, buildOrderTimeline, carrierTrackingUrl, formatOrderAmount, latestShipmentTracking };
