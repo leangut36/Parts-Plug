@@ -1229,7 +1229,7 @@ export default function App() {
                   <Text style={styles.messageTime}>{disputeResponseState(dispute)?.label}{disputeResponseState(dispute)?.timestamp ? ' · ' + new Date(disputeResponseState(dispute).timestamp).toLocaleString() : ''}</Text>
                   <Text style={styles.muted}>{dispute.details}</Text>
                   {(() => {
-                    const activity = buildDisputeActivity({ ...dispute, orderId: order.id }, notes, disputeEvidence);
+                    const activity = buildDisputeActivity({ ...dispute, orderId: order.id }, notes.map(note => ({ ...note, authorLabel: disputeNoteAuthorLabel(note, order) })), disputeEvidence);
                     return activity.map(item => {
                       const file = item.type === 'evidence' ? disputeEvidence.find(entry => entry.id === item.evidenceId) : null;
                       return <View key={item.id} style={styles.messageBubble}>
