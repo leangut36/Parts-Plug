@@ -5,7 +5,8 @@ const requirements = [
   { key: 'description', label: 'Shop description', complete: seller => typeof seller?.bio === 'string' && seller.bio.trim().length >= 20 && seller.bio.trim().length <= 500 },
   { key: 'specialty', label: 'Parts specialty', complete: seller => typeof seller?.specialty === 'string' && seller.specialty.trim().length >= 2 && seller.specialty.trim().length <= 80 },
   { key: 'fulfillment', label: 'Fulfillment method', complete: seller => ['shipping', 'pickup', 'both'].includes(seller?.fulfillmentMethod) },
-  { key: 'handlingTime', label: 'Handling time', complete: seller => Number.isInteger(seller?.handlingDays) && seller.handlingDays >= 1 && seller.handlingDays <= 14 }
+  { key: 'handlingTime', label: 'Handling time', complete: seller => Number.isInteger(seller?.handlingDays) && seller.handlingDays >= 1 && seller.handlingDays <= 14 },
+  { key: 'avatar', label: 'Shop photo', complete: seller => typeof seller?.avatarPath === 'string' && seller.avatarPath.trim().length > 0 }
 ];
 
 // A descriptive completeness indicator, never a verification, safety, or quality badge.
