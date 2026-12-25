@@ -40,7 +40,7 @@ import { summarizeShipmentDurations } from './lib/shipment-duration-summary';
 import { REASONS, validateDispute, disputeRpcArgs, validateDisputeNote, normalizeDispute, disputeNoteAuthorLabel } from './lib/disputes';
 import { disputeResponseState } from './lib/dispute-response';
 import { disputeNextAction } from './lib/dispute-next-action';
-import { buildDisputeActivity } from './lib/dispute-activity';
+import { buildDisputeActivity, summarizeDisputeTiming } from './lib/dispute-activity';
 import { summarizeDisputeInbox } from './lib/dispute-inbox-summary';
 import { summarizeShipmentExceptions } from './lib/shipment-exception-inbox';
 import { disputeEvidenceChecklist } from './lib/dispute-evidence-checklist';
@@ -1228,6 +1228,7 @@ export default function App() {
                   {(() => { const checklist = disputeEvidenceChecklist(dispute, order, disputeEvidence, notes, orderEvents); return checklist ? <View style={styles.onboardingCard}><Text style={styles.inventoryTitle}>Evidence checklist · {checklist.summary}</Text>{checklist.items.map(item => <Text key={item.key} style={styles.messageTime}>{item.complete ? '✓' : '○'} {item.label} · {item.complete ? 'Recorded' : item.detail}</Text>)}{checklist.nextAction && <Text style={styles.creatorSpecialty}>Next: {checklist.nextAction.label}</Text>}</View> : null; })()}
                   <Text style={styles.messageTime}>{disputeResponseState(dispute)?.label}{disputeResponseState(dispute)?.timestamp ? ' · ' + new Date(disputeResponseState(dispute).timestamp).toLocaleString() : ''}</Text>
                   <Text style={styles.muted}>{dispute.details}</Text>
+                  {(() => { const timing = summarizeDisputeTiming(dispute); if (!timing) return null; const target = { met: 'Response target met', missed: 'Response target missed', overdue: 'Response overdue', open: 'Response window open', unavailable: 'Response target unavailable' }[timing.responseTarget]; const duration = timing.resolutionMinutes !== null ? ` · Resolved in ${Math.round(timing.resolutionMinutes / 60)}h` : timing.responseMinutes !== null ? ` · First response in ${Math.round(timing.responseMinutes / 60)}h` : ''; return <View style={styles.onboardingCard}><Text style={styles.inventoryTitle}>Case timing · {target}</Text><Text style={styles.messageTime}>Opened {new Date(timing.openedAt).toLocaleString()}{duration}</Text></View>; })()}
                   {(() => {
                     const activity = buildDisputeActivity({ ...dispute, orderId: order.id }, notes.map(note => ({ ...note, authorLabel: disputeNoteAuthorLabel(note, order) })), disputeEvidence);
                     return activity.map(item => {

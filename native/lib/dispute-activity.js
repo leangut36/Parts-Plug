@@ -24,4 +24,4 @@ function buildDisputeActivity(dispute, notes = [], evidence = []) {
   return items.sort((a, b) => a.timestamp - b.timestamp || a.id.localeCompare(b.id));
 }
 
-module.exports = { buildDisputeActivity };
+module.exports = { buildDisputeActivity, summarizeDisputeTiming };
