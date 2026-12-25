@@ -71,3 +71,15 @@ test('does not calculate a promise for cancelled or refunded orders', () => {
   assert.equal(buyerDispatchStatus({...order,status:'cancelled'},2,[],now).state,'unavailable');
   assert.equal(buyerDispatchStatus({...order,status:'refunded'},2,[],now).state,'unavailable');
 });
+
+test('uses immutable order-time handling promise instead of a seller profile edit', () => {
+  const orderWithSnapshot = { ...order, promisedHandlingDays: 2 };
+  const result = buyerDispatchStatus(orderWithSnapshot, 5, [], now);
+  assert.equal(result.state, 'dispatch_overdue');
+  assert.equal(result.dueAt, '2026-12-22T12:00:00.000Z');
+});
+test('accepts database snake_case handling promise snapshot', () => {
+  const result = buyerDispatchStatus({ ...order, promised_handling_days: 4 }, 2, [], now);
+  assert.equal(result.state, 'within_window');
+  assert.equal(result.dueAt, '2026-12-24T12:00:00.000Z');
+});
