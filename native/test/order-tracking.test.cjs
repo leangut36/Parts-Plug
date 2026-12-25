@@ -275,3 +275,25 @@ test('uses buyer-readable labels for common carrier scan milestones', () => {
   };
   for (const [event, label] of Object.entries(cases)) assert.equal(orderEventLabel(event), label);
 });
+
+
+test('closes active outbound tracking after a return-to-sender scan but preserves the audit timeline', () => {
+  const { latestShipmentTracking, buildOrderTimeline } = require('../lib/order-tracking');
+  const order = { id: 'o-return', status: 'shipped', carrier: 'UPS', trackingNumber: '1Z999AA123' };
+  const events = [
+    { id: 'dispatch', order_id: 'o-return', event_type: 'tracking_added', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-20T10:00:00Z' },
+    { id: 'return', order_id: 'o-return', event_type: 'return_to_sender', carrier: 'UPS', tracking_number: '1Z999AA123', created_at: '2026-12-22T10:00:00Z' }
+  ];
+  const now = Date.parse('2026-12-23T10:00:00Z');
+  assert.equal(latestShipmentTracking(order, events, now), null);
+  assert.deepEqual(buildOrderTimeline(order, events).map(event => event.id), ['dispatch', 'return']);
+});
+
+test('does not close active tracking for a future-dated return-to-sender scan', () => {
+  const { latestShipmentTracking } = require('../lib/order-tracking');
+  const order = { id: 'o-future-return', status: 'shipped', carrier: 'UPS', trackingNumber: '1Z999AA123' };
+  const events = [
+    { id: 'return-future', order_id: 'o-future-return', event_type: 'return_to_sender', created_at: '2026-12-25T12:00:00Z' }
+  ];
+  assert.equal(latestShipmentTracking(order, events, Date.parse('2026-12-25T10:00:00Z')).carrier, 'UPS');
+});
