@@ -151,6 +151,14 @@ function latestShipmentTracking(order, events = [], nowMs = Date.now()) {
   if (orderStatus === 'cancelled' || orderStatus === 'refunded') return null;
   // A recorded delivery is terminal even when the order row's status update lags.
   // Keep historical tracking in the timeline, but never present it as an active parcel.
+  // A carrier return-to-sender scan closes the active outbound shipment too.
+  // Keep the historical event visible, but do not offer the old parcel as active tracking.
+  const returnedToSender = (Array.isArray(events) ? events : []).some(event =>
+    event && event.order_id === order.id &&
+    String(event.event_type || '').trim().toLowerCase() === 'return_to_sender' &&
+    Number.isFinite(Date.parse(event.created_at)) && Date.parse(event.created_at) <= nowMs
+  );
+  if (returnedToSender) return null;
   const delivered = (Array.isArray(events) ? events : []).some(event =>
     event && event.order_id === order.id &&
     ['delivered', 'delivery_confirmed'].includes(String(event.event_type || '').toLowerCase()) &&
