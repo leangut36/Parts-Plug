@@ -11,7 +11,7 @@ export default function SellerDispatchDashboard({ supabase, session }) {
   setLoading(true);setError('');
   try{
    const [ordersResult,prefsResult]=await Promise.all([
-    supabase.from('marketplace_orders').select('id,seller_id,status,test_mode,created_at,carrier,tracking_number').eq('seller_id',sellerId).eq('test_mode',true).in('status',['paid','shipped','delivered']).order('created_at',{ascending:false}).limit(100),
+    supabase.from('marketplace_orders').select('id,seller_id,status,test_mode,created_at,carrier,tracking_number,promised_handling_days').eq('seller_id',sellerId).eq('test_mode',true).in('status',['paid','shipped','delivered']).order('created_at',{ascending:false}).limit(100),
     supabase.from('seller_shipping_preferences').select('handling_days').eq('user_id',sellerId).maybeSingle()
    ]);
    if(ordersResult.error)throw ordersResult.error;if(prefsResult.error)throw prefsResult.error;
