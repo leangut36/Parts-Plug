@@ -10,7 +10,8 @@ function buyerDispatchStatus(order, sellerHandlingDays, events = [], nowMs = Dat
   if (!['paid', 'shipped', 'delivered'].includes(status)) {
     return { state: 'unavailable', dueAt: null, dispatchedAt: null, latenessHours: null };
   }
-  const promise = orderDispatchPromise({ ...order, status: 'paid' }, sellerHandlingDays, nowMs);
+  const promisedDays = order.promisedHandlingDays ?? order.promised_handling_days ?? sellerHandlingDays;
+  const promise = orderDispatchPromise({ ...order, status: 'paid' }, promisedDays, nowMs);
   if (promise.state === 'unavailable') {
     return { state: 'unavailable', dueAt: null, dispatchedAt: null, latenessHours: null };
   }
