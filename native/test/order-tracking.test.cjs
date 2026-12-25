@@ -255,3 +255,23 @@ test('future delivery events do not prematurely stop active tracking', () => {
   ];
   assert.equal(latestShipmentTracking(order, events, Date.parse('2026-12-20T10:00:00Z')).sourceEventId, 'ship');
 });
+
+
+test('uses buyer-readable labels for common carrier scan milestones', () => {
+  const { orderEventLabel } = require('../lib/order-tracking');
+  const cases = {
+    in_transit: 'Package in transit',
+    arrived_at_facility: 'Arrived at carrier facility',
+    departed_facility: 'Departed carrier facility',
+    out_for_delivery: 'Out for delivery',
+    delivery_attempted: 'Delivery attempted',
+    available_for_pickup: 'Ready for pickup',
+    pickup_complete: 'Package picked up',
+    exception: 'Carrier reported a shipment exception',
+    delayed: 'Shipment delayed',
+    customs_clearance: 'Customs clearance in progress',
+    customs_hold: 'Held by customs',
+    return_to_sender: 'Returning to sender'
+  };
+  for (const [event, label] of Object.entries(cases)) assert.equal(orderEventLabel(event), label);
+});
