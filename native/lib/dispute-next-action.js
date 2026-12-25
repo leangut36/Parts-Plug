@@ -1,18 +1,8 @@
 'use strict';
 
+const { disputeResponseDeadline } = require('./dispute-response-deadline');
 const OPEN = new Set(['open', 'reviewing']);
 const CLOSED = new Set(['resolved', 'declined']);
-
-function responseDeadline(dispute, now) {
-  const raw = dispute?.response_due_at || dispute?.responseDueAt;
-  if (typeof raw !== 'string' || !raw.trim()) return { state: 'unscheduled', dueAt: null, hoursRemaining: null, overdueHours: null };
-  const due = Date.parse(raw);
-  if (!Number.isFinite(due)) return { state: 'invalid', dueAt: null, hoursRemaining: null, overdueHours: null };
-  const delta = due - now;
-  if (delta < 0) return { state: 'overdue', dueAt: new Date(due).toISOString(), hoursRemaining: 0, overdueHours: Math.ceil(-delta / 3600000) };
-  const hours = Math.ceil(delta / 3600000);
-  return { state: hours <= 24 ? 'due_soon' : 'on_track', dueAt: new Date(due).toISOString(), hoursRemaining: hours, overdueHours: 0 };
-}
 
 function disputeNextActionBase(dispute, viewerId, now = Date.now()) {
   if (!dispute || typeof dispute !== 'object' || Array.isArray(dispute)) return null;
@@ -47,9 +37,7 @@ function disputeNextActionBase(dispute, viewerId, now = Date.now()) {
 function disputeNextAction(dispute, viewerId, now = Date.now()) {
   const result = disputeNextActionBase(dispute, viewerId, now);
   if (!result) return null;
-  const current = typeof now === 'number' ? now : Date.parse(now);
-  if (!Number.isFinite(current)) throw new TypeError('now must be a valid timestamp');
-  return { ...result, responseDeadline: CLOSED.has(String(dispute.status || '').trim().toLowerCase()) || result.state === 'seller_responded' ? null : responseDeadline(dispute, current) };
+  return { ...result, responseDeadline: disputeResponseDeadline(dispute, now) };
 }
 
-module.exports = { disputeNextAction, responseDeadline };
+module.exports = { disputeNextAction };
