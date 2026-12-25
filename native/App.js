@@ -197,7 +197,7 @@ export default function App() {
   async function submitOrderReview(order) {
     const receiptGate = reviewReceiptEligibility(order, orderEvents, session.user.id);
     if (!receiptGate.eligible) return Alert.alert('Review unavailable', receiptGate.reason);
-    const availability = orderReviewAvailability({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, orderReviews, session.user.id);
+    const availability = orderReviewAvailability({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, orderReviews, session.user.id, disputes);
     if (!availability.eligible) return Alert.alert('Review unavailable', availability.reason);
     const checked = validateOrderReview({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, reviewRating, reviewDraft, session.user.id);
     if (!checked.ok) return Alert.alert('Review not submitted', checked.error);
@@ -1251,7 +1251,8 @@ export default function App() {
                 <Text style={styles.muted}>{review.body}</Text>
               </> : order.role === 'buyer' && order.status === 'delivered' ? (() => {
                 const gate = reviewReceiptEligibility(order, orderEvents, session?.user?.id);
-                return gate.eligible ? <>
+                const reviewGate = orderReviewAvailability({id:order.id,buyer_id:order.buyerId,status:order.status,test_mode:order.testMode}, orderReviews, session?.user?.id, disputes);
+                return !reviewGate.eligible ? <Text style={styles.footer}>{reviewGate.reason}</Text> : gate.eligible ? <>
                   <Text style={styles.muted}>Leave feedback after confirming receipt. Only buyer-confirmed test purchases can submit a verified review.</Text>
                   <View style={styles.choices}>{[1,2,3,4,5].map(star=><Pressable key={star} accessibilityRole="button" onPress={()=>setReviewRating(star)} style={[styles.choice,reviewRating===star&&styles.selected]}><Text style={styles.choiceText}>{star} ★</Text></Pressable>)}</View>
                   <Field label="YOUR REVIEW (5–1,000 CHARACTERS)" value={reviewDraft} onChangeText={setReviewDraft} multiline maxLength={1000} placeholder="Describe the item and seller experience…" />
