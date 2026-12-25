@@ -22,3 +22,6 @@ test('a prior buyer receipt confirmation prevents duplicate confirmation', () =>
 test('a buyer status-transition receipt event prevents duplicate confirmation', () => assert.equal(deliveryConfirmationRequest(order, [...shipment,event('confirmed-2','status_changed','buyer-1','2026-12-21T11:00:00Z','delivered')], now).ok,false));
 test('a future buyer receipt event does not prevent a current confirmation', () => assert.equal(deliveryConfirmationRequest(order, [...shipment,event('future','delivery_confirmed','buyer-1','2026-12-22T12:00:00Z')], now).ok,true));
 test('delivery event from another order does not prevent confirmation', () => assert.equal(deliveryConfirmationRequest(order, [...shipment,{...event('other','delivered','seller-1'),order_id:'other-order'}], now).ok,true));
+
+test('delivered order status cannot be confirmed again', () => assert.equal(deliveryConfirmationRequest({...order,status:'delivered'}, shipment, now).ok,false));
+test('role and status matching is case-insensitive after normalization', () => assert.equal(deliveryConfirmationRequest({...order,role:' BUYER ',status:' SHIPPED '}, shipment, now).ok,true));
