@@ -332,7 +332,7 @@ export default function App() {
     setOrdersLoading(true); setOrdersError('');
     try {
       const { data, error } = await supabase.from('marketplace_orders')
-        .select('id,listing_id,buyer_id,seller_id,amount_cents,currency,status,test_mode,carrier,tracking_number,created_at')
+        .select('id,listing_id,buyer_id,seller_id,amount_cents,currency,status,test_mode,carrier,tracking_number,created_at,promised_handling_days')
         .or(`buyer_id.eq.${session.user.id},seller_id.eq.${session.user.id}`)
         .order('created_at', { ascending: false }).limit(50);
       if (error) throw error;
@@ -347,11 +347,12 @@ export default function App() {
         if (sellerError) throw sellerError;
         handlingBySeller = Object.fromEntries((sellerRows || []).map(row => [row.user_id, row.handling_days]));
       }
-      const ordersWithPromises = normalized.map(order => ({
-        ...order,
-        dispatchPromise: orderDispatchPromise(order, handlingBySeller[order.sellerId]),
-        handlingDays: handlingBySeller[order.sellerId]
-      }));
+      const ordersWithPromises = normalized.map(order => {
+        const promiseSnapshot = (data || []).find(row => row.id === order.id)?.promised_handling_days ?? null;
+        const handlingDays = promiseSnapshot ?? handlingBySeller[order.sellerId];
+        return { ...order, promisedHandlingDays: promiseSnapshot,
+          dispatchPromise: orderDispatchPromise(order, handlingDays), handlingDays };
+      });
       setOrders(ordersWithPromises);
       const ids = normalized.map(order => order.id);
       if (!ids.length) { setOrderEvents([]); setDisputes([]); setDisputeNotes([]); setOrderReviews([]); setDisputeEvidence([]); return; }
