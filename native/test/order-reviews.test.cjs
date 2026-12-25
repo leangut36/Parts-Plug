@@ -14,3 +14,22 @@ test('duplicate review detection ignores unrelated and malformed rows',()=>{asse
 test('review text collapses whitespace and normalizes Unicode NFC',()=>{const result=validateOrderReview(order,5,'  Great   fitment\n and delivery  ','b1');assert.equal(result.ok,true);assert.equal(result.value.body,'Great fitment and delivery');assert.equal(normalizeReviewBody('Cafe\u0301 parts').value,'Café parts');});
 test('review text rejects invisible control characters',()=>{assert.equal(validateOrderReview(order,5,'Great\u200B review','b1').ok,false);assert.equal(validateOrderReview(order,5,'Great\u0007 review','b1').ok,false);});
 test('persisted review normalization rejects malformed text',()=>{assert.equal(normalizeOrderReview({order_id:'o1',rating:5,body:'bad\u200Btext'}),null);assert.equal(normalizeOrderReview({order_id:'o1',rating:5,body:'  Great   part  '}).body,'Great part');});
+
+test('review remains locked while the same order has an open dispute',()=>{ 
+  const state=orderReviewAvailability(order,[],'b1',[{orderId:'o1',status:'open'}]);
+  assert.equal(state.eligible,false); assert.equal(state.disputed,true);
+});
+test('review remains locked while a dispute is being reviewed',()=>{ 
+  const state=orderReviewAvailability(order,[],'b1',[{order_id:'o1',status:'reviewing'}]);
+  assert.equal(state.eligible,false); assert.equal(state.disputed,true);
+});
+test('review unlocks after dispute is resolved or declined',()=>{ 
+  for (const status of ['resolved','declined']) {
+    const state=orderReviewAvailability(order,[],'b1',[{orderId:'o1',status}]);
+    assert.equal(state.eligible,true);
+  }
+});
+test('disputes on other orders and malformed rows do not block reviews',()=>{ 
+  const state=orderReviewAvailability(order,[],'b1',[null,{}, {orderId:'other',status:'open'}]);
+  assert.equal(state.eligible,true);
+});
