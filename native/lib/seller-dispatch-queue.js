@@ -16,11 +16,15 @@ function summarizeSellerDispatchQueue(orders, sellerId, now = Date.now(), handli
     if (previous === undefined || createdAt < previous) uniqueOrders.set(order.id, createdAt);
   }
   const pending = Array.from(uniqueOrders, ([id, createdAt]) => ({ id, createdAt }))
-    .map(order => ({ ...order, dueAt: order.createdAt + slaDays * DAY_MS }))
+    .map(order => {
+      const snapshot = Number(order.promised_handling_days ?? order.promisedHandlingDays);
+      const days = Number.isInteger(snapshot) && snapshot >= 1 && snapshot <= 14 ? snapshot : slaDays;
+      return { ...order, handlingDays: days, dueAt: order.createdAt + days * DAY_MS };
+    })
     .map(order => {
       const remainingHours = Math.ceil((order.dueAt - now) / HOUR_MS);
       const state = remainingHours <= 0 ? 'overdue' : remainingHours <= 24 ? 'due_soon' : 'on_track';
-      return { id: order.id, createdAt: new Date(order.createdAt).toISOString(), dueAt: new Date(order.dueAt).toISOString(), state, remainingHours: Math.abs(remainingHours) };
+      return { id: order.id, handlingDays: order.handlingDays, createdAt: new Date(order.createdAt).toISOString(), dueAt: new Date(order.dueAt).toISOString(), state, remainingHours: Math.abs(remainingHours) };
     })
     .sort((a, b) => ({ overdue: 0, due_soon: 1, on_track: 2 }[a.state] - { overdue: 0, due_soon: 1, on_track: 2 }[b.state]) || a.dueAt.localeCompare(b.dueAt) || a.id.localeCompare(b.id));
   const oldest = pending.reduce((result, item) => !result || item.createdAt < result.createdAt ? item : result, null);
