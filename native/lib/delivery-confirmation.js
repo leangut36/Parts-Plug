@@ -8,18 +8,19 @@ function deliveryConfirmationRequest(order, events = [], nowMs = Date.now()) {
   if (role !== 'buyer' || order.testMode !== true || status !== 'shipped') {
     return { ok: false, error: 'Only the buyer can confirm delivery of a shipped test order.' };
   }
-  // A status label alone is not enough to ask a buyer to attest to delivery.
-  // Require a persisted, order-scoped shipment event and ignore future-dated records.
   const validEvents = Array.isArray(events) ? events : [];
-  const alreadyDelivered = validEvents.some(event => {
-    if (!event || event.order_id !== orderId) return false;
+  const buyerId = typeof order.buyerId === 'string' ? order.buyerId : (typeof order.buyer_id === 'string' ? order.buyer_id : '');
+  // A seller/carrier delivery record is not the buyer's receipt attestation.
+  const alreadyBuyerConfirmed = validEvents.some(event => {
+    if (!event || event.order_id !== orderId || !buyerId || event.actor_id !== buyerId) return false;
     const type = String(event.event_type || '').trim().toLowerCase();
     const timestamp = Date.parse(event.created_at);
-    return ['delivered', 'delivery_confirmed'].includes(type) &&
-      Number.isFinite(timestamp) && timestamp <= nowMs;
+    return Number.isFinite(timestamp) && timestamp <= nowMs && (
+      ['delivered', 'delivery_confirmed'].includes(type) || String(event.to_status || '').trim().toLowerCase() === 'delivered'
+    );
   });
-  if (alreadyDelivered) {
-    return { ok: false, error: 'Delivery has already been recorded for this order.' };
+  if (alreadyBuyerConfirmed) {
+    return { ok: false, error: 'You have already confirmed receipt of this order.' };
   }
   const hasShipmentRecord = validEvents.some(event => {
     if (!event || event.order_id !== orderId) return false;
