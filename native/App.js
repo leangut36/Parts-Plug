@@ -356,7 +356,7 @@ export default function App() {
       setOrders(ordersWithPromises);
       const ids = normalized.map(order => order.id);
       if (!ids.length) { setOrderEvents([]); setDisputes([]); setDisputeNotes([]); setOrderReviews([]); setDisputeEvidence([]); return; }
-      const disputeResult = await supabase.from('test_order_disputes').select('order_id,reason,details,status,created_at,resolution_note,seller_responded_at').in('order_id', ids);
+      const disputeResult = await supabase.from('test_order_disputes').select('order_id,reason,details,status,created_at,resolution_note,seller_responded_at,response_due_at').in('order_id', ids);
       if (disputeResult.error) throw disputeResult.error;
       const normalizedDisputes = (disputeResult.data || []).map(normalizeDispute).filter(Boolean);
       setDisputes(normalizedDisputes);
