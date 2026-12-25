@@ -17,7 +17,20 @@ const ORDER_EVENT_LABELS = Object.freeze({
   shipped: 'Shipment dispatched',
   delivered: 'Package delivered',
   cancelled: 'Order cancelled',
-  refunded: 'Order refunded'
+  refunded: 'Order refunded',
+
+  in_transit: 'Package in transit',
+  arrived_at_facility: 'Arrived at carrier facility',
+  departed_facility: 'Departed carrier facility',
+  out_for_delivery: 'Out for delivery',
+  delivery_attempted: 'Delivery attempted',
+  available_for_pickup: 'Ready for pickup',
+  pickup_complete: 'Package picked up',
+  exception: 'Carrier reported a shipment exception',
+  delayed: 'Shipment delayed',
+  customs_clearance: 'Customs clearance in progress',
+  customs_hold: 'Held by customs',
+  return_to_sender: 'Returning to sender',
 });
 
 function orderEventLabel(eventType) {
