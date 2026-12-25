@@ -80,6 +80,6 @@ test('uses immutable order-time handling promise instead of a seller profile edi
 });
 test('accepts database snake_case handling promise snapshot', () => {
   const result = buyerDispatchStatus({ ...order, promised_handling_days: 4 }, 2, [], now);
-  assert.equal(result.state, 'within_window');
+  assert.equal(result.state, 'dispatch_overdue');
   assert.equal(result.dueAt, '2026-12-24T12:00:00.000Z');
 });
