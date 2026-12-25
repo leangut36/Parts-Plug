@@ -24,7 +24,7 @@ test('queue honors each order snapshot instead of changed seller defaults', () =
 test('performance scores completed dispatch against each order snapshot', () => {
   const orders = [order('short', 48, 1, 'shipped'), order('long', 48, 5, 'shipped')];
   const events = [
-    {order_id:'short',event_type:'shipped',created_at:new Date(now-24*3600000).toISOString()},
+    {order_id:'short',event_type:'shipped',created_at:new Date(now-12*3600000).toISOString()},
     {order_id:'long',event_type:'shipped',created_at:new Date(now-24*3600000).toISOString()}
   ];
   const result = summarizeSellerDispatchPerformance(orders, events, seller, now, 3);
