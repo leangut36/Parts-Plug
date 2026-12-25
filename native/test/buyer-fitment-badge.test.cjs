@@ -3,11 +3,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buyerFitmentBadge } = require('../lib/buyer-fitment-badge');
 
-test('labels seller-listed fitment without claiming guaranteed compatibility', () => {
+test('labels matching seller-entered fitment without implying independent verification', () => {
   assert.deepEqual(buyerFitmentBadge({ compatible: true, confidence: 'listed' }), {
-    level: 'confirmed',
-    label: 'Seller-listed fitment',
-    detail: 'The seller listed your vehicle details, including supplied trim and engine.'
+    level: 'seller_listed',
+    label: 'Seller-listed fitment · verify before ordering',
+    detail: 'The seller entered matching vehicle details. PartsPlug has not independently verified OEM or physical compatibility; confirm the exact part number, trim and engine with the seller.'
   });
 });
 
@@ -33,4 +33,10 @@ test('uses a safe fallback when partial result has no explanation', () => {
     buyerFitmentBadge({ compatible: true, confidence: 'partial', reason: 'variant_unconfirmed' }).detail,
     'Trim or engine compatibility has not been confirmed by the seller.'
   );
+});
+
+test('does not claim seller-listed fitment is OEM-certified or guaranteed', () => {
+  const badge = buyerFitmentBadge({ compatible: true, confidence: 'listed' });
+  assert.notEqual(badge.level, 'confirmed');
+  assert.match(badge.detail, /not independently verified OEM or physical compatibility/i);
 });
