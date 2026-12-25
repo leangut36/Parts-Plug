@@ -16,3 +16,9 @@ test('does not treat missing fitment as a confirmed match',()=>{assert.deepEqual
 test('empty query returns a copy',()=>{const result=filterStorefrontByFitment(rows,' ');assert.deepEqual(result,rows);assert.notEqual(result,rows);});
 test('handles malformed collections and rows',()=>{assert.deepEqual(filterStorefrontByFitment(null,'bmw'),[]);assert.deepEqual(filterStorefrontByFitment([null,'BMW',{fitment:'BMW G01'}],'bmw'),[{fitment:'BMW G01'}]);});
 test('does not mutate listing data',()=>{const input=[{id:'a',fitment:'BMW X3'}];const before=JSON.stringify(input);filterStorefrontByFitment(input,'bmw');assert.equal(JSON.stringify(input),before);});
+
+test('requires whole vehicle tokens and avoids partial numeric or model matches',()=>{
+ const candidates=[{id:'exact',fitment:'BMW 328i E90'},{id:'partial',fitment:'BMW 1328i E90'},{id:'model',fitment:'BMW X3 M40i'}];
+ assert.deepEqual(filterStorefrontByFitment(candidates,'328i').map(x=>x.id),['exact']);
+ assert.deepEqual(filterStorefrontByFitment(candidates,'x3').map(x=>x.id),['model']);
+});
