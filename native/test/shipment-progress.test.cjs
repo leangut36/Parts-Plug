@@ -118,3 +118,24 @@ test('a delivered event type completes buyer progress without a to_status field'
   assert.deepEqual(result.stages.map(stage => stage.complete), [true, true, true]);
   assert.equal(result.stages[2].timestamp, '2026-12-18T10:00:00.000Z');
 });
+
+test('warns when order row says delivered but the delivery audit event is missing', () => {
+  const result = summarizeShipmentProgress({ ...order, status: 'delivered' }, events.slice(0, 2), Date.parse('2026-12-19T12:00:00Z'));
+  assert.equal(result.currentStage, 'delivered');
+  assert.equal(result.integrityWarnings[0].code, 'delivered_status_without_event');
+});
+test('warns when a delivery event exists but order status has not synchronized', () => {
+  const result = summarizeShipmentProgress({ ...order, status: 'shipped' }, events, Date.parse('2026-12-19T12:00:00Z'));
+  assert.equal(result.currentStage, 'delivered');
+  assert.equal(result.integrityWarnings[0].code, 'delivery_event_status_mismatch');
+});
+test('warns when shipped status has no shipment activity event', () => {
+  const result = summarizeShipmentProgress({ ...order, status: 'shipped' }, events.slice(0, 1), Date.parse('2026-12-19T12:00:00Z'));
+  assert.equal(result.integrityWarnings[0].code, 'shipped_status_without_event');
+});
+test('does not flag consistent delivered records or terminal cancellation', () => {
+  const delivered = summarizeShipmentProgress({ ...order, status: 'delivered' }, events, Date.parse('2026-12-19T12:00:00Z'));
+  const cancelled = summarizeShipmentProgress({ ...order, status: 'cancelled' }, events, Date.parse('2026-12-19T12:00:00Z'));
+  assert.deepEqual(delivered.integrityWarnings, []);
+  assert.deepEqual(cancelled.integrityWarnings, []);
+});
