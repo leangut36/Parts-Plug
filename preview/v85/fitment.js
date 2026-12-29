@@ -40,13 +40,19 @@
    if(exRanges.some(([a,b])=>a<=year&&year<=b))return 'year-mismatch';
   }
   if(excluded.includes(year))return 'year-mismatch';
-  const included=ranges.some(([a,b])=>year>=a&&year<=b)||years.includes(year);
+  const positive=clauses[0];
+  const positiveRanges=[...positive.matchAll(rangePattern)].map(m=>[Number(m[1]),Number(m[2])]);
+  const positiveYears=[...positive.replace(rangePattern,' ').matchAll(/\b(?:19|20)\d{2}\b/g)].map(m=>Number(m[0]));
+  if(!positiveRanges.length&&!positiveYears.length)return 'unknown';
+  if(clauses.slice(1).some(c=>! /\b(?:19|20)\d{2}\b/.test(c)))return 'unknown';
+  const included=positiveRanges.some(([a,b])=>year>=a&&year<=b)||positiveYears.includes(year);
   if(!included)return 'year-mismatch';
   const engine=normalize(car?.engine);
   const declared=raw.match(/\bengines?\s*:\s*([^;|\n]+)/i);
+  if(declared&&!engine)return 'unknown';
   if(declared&&engine){
    const options=declared[1].split(/[,/]| \bor\b/i).map(normalize).filter(Boolean);
-   if(options.length&&!options.some(option=>tokensContain(option,engine)||tokensContain(engine,option)))return 'engine-mismatch';
+   if(options.length&&!options.some(option=>option===engine))return 'engine-mismatch';
   }
   return 'possible';
  }
