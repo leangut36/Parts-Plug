@@ -9,7 +9,7 @@
     "test:fitment": "node --test test/fitment.test.cjs",
     "test:order-activity": "node --test test/order-activity-migration.test.cjs",
     "test:seller-trust": "node --test test/seller-trust.test.cjs",
-    "test": "npm run test:fitment && npm run test:order-activity && npm run test:seller-trust"
+    "test": "npm run test:fitment && npm run test:order-activity && npm run test:seller-trust && node --test test/preview-orders.test.cjs"
   },
   "engines": {
     "node": ">=20"
