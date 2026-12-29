@@ -7,6 +7,24 @@
   const make=normalize(car?.make),model=normalize(car?.model),year=Number(car?.year);
   if(!raw||!make||!model||!Number.isInteger(year)||year<1900||year>2100)return 'unknown';
   if(!tokensContain(text,make)||!tokensContain(text,model))return 'unknown';
+  // Never infer compatibility from a different vehicle's year range.
+  const vehicleClauses=raw.split(/[;|\n]/).filter(s=>s.trim());
+  if(vehicleClauses.length>1){
+   const relevant=vehicleClauses.filter(s=>tokensContain(normalize(s),make)&&tokensContain(normalize(s),model));
+   if(relevant.length!==1)return 'unknown';
+   if(vehicleClauses.some(s=>/\b(?:except|excluding|not for|does not fit|doesn't fit)\b/i.test(s)))return 'unknown';
+   return assess(relevant[0],car);
+  }
+  // Explicit trim and drivetrain requirements must be confirmed.
+  for(const [field,pattern] of [['trim',/\btrim\s*:\s*([^;|\n]+)/i],['drivetrain',/\bdrivetrain\s*:\s*([^;|\n]+)/i]]){
+   const requirement=raw.match(pattern);
+   if(requirement){
+    const actual=normalize(car?.[field]);
+    if(!actual)return 'unknown';
+    const options=requirement[1].split(/[,/]/).map(normalize);
+    if(!options.includes(actual))return 'unknown';
+   }
+  }
   const rangePattern=/\b((?:19|20)\d{2})\s*[-–—]\s*((?:19|20)\d{2})\b/g;
   const ranges=[...raw.matchAll(rangePattern)].map(m=>[Number(m[1]),Number(m[2])]);
   if(ranges.some(([a,b])=>a>b))return 'unknown';
