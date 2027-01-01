@@ -639,10 +639,10 @@ async function myOrders(){
  const status=document.createElement('p');status.setAttribute('role','status');target.append(status);
  const list=document.createElement('div');target.append(list);
  let filter='all', sequence=0;
- function orderMatches(o,query,state){const q=query.trim().toLowerCase();return (state==='all'||o.status===state)&&[o.id,o.carrier,o.tracking_number,o.status].some(v=>String(v||'').toLowerCase().includes(q))}
+ function orderMatches(o,query,state){const q=query.trim().toLowerCase();return (state==='all'||(state==='action'?(o.seller_id===uid&&o.status==='paid')||(o.buyer_id===uid&&o.status==='shipped'):o.status===state))&&[o.id,o.carrier,o.tracking_number,o.status].some(v=>String(v||'').toLowerCase().includes(q))}
  const search=document.createElement('input'),state=document.createElement('select');
  search.type='search';search.placeholder='Order ID, carrier or tracking';search.setAttribute('aria-label','Search recent orders');
- state.setAttribute('aria-label','Order status');for(const v of ['all','paid','shipped','delivered','refunded','cancelled'])state.add(new Option(v==='all'?'All statuses':v,v));
+ state.setAttribute('aria-label','Order status');for(const v of ['all','action','paid','shipped','delivered','refunded','cancelled'])state.add(new Option(v==='all'?'All statuses':v==='action'?'Needs my action':v,v));
  target.insertBefore(search,list);target.insertBefore(state,list);
  const cards=new Map();
  const exportOrders=()=>{
@@ -675,6 +675,10 @@ async function myOrders(){
  line(card,(o.buyer_id===uid?'Purchase':'Sale')+' · '+o.id.slice(0,8));
  line(card,new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(o.amount_cents/100)+' · '+o.status);
  line(card,new Date(o.created_at).toLocaleDateString());
+ if(o.seller_id===uid&&o.status==='paid')line(card,'Next step: pack the item and add carrier tracking.');
+ if(o.buyer_id===uid&&o.status==='shipped')line(card,'Next step: track the parcel and confirm only after receipt.');
+ if(o.buyer_id===uid&&o.status==='paid')line(card,'Waiting for seller shipment.');
+ if(o.seller_id===uid&&o.status==='shipped')line(card,'Waiting for buyer confirmation.');
  const summary='PartsPlug test order\nOrder: '+o.id+'\nStatus: '+o.status+'\nAmount: '+new Intl.NumberFormat('en-US',{style:'currency',currency:o.currency||'USD'}).format(o.amount_cents/100)+'\nCarrier: '+(o.carrier||'Not assigned')+'\nTracking: '+(o.tracking_number||'Not assigned');
  btn(card,'Save order receipt',()=>{
  if(user?.id!==uid)return;
